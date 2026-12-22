@@ -73,18 +73,17 @@ first complete run for a new product.
 | Generated product | 007, 014 |
 | Your CI/CD feedback | 013 |
 
-## Decide before starting
+## Decisions
 
-These block the milestone shown. Each PRD lists its other open questions. PRD-001's questions are
-settled by [DEC-016](../../knowledge/decisions/DEC-016-factory-identity.md): the service is
-`factory`, with Keycloak as its identity provider. PRD-002's are settled by
-[DEC-017](../../knowledge/decisions/DEC-017-factory-object-storage-and-retention.md). PRD-003's are
-settled by [DEC-019](../../knowledge/decisions/DEC-019-factory-run-limits-and-transitions.md).
+PRD-001 to PRD-014 are approved and have no open questions. Their choices are recorded in:
 
-| Before | Question |
+| PRDs | Decisions |
 |---|---|
-| 004 | Is Spring AI approved as a dependency, and does it support the current Spring Boot parent? |
-| 006 | How does the console authenticate people, given that production code keeps no HTTP session (DEC-013 K30 Q2)? |
-| 007 | Which standards do generated products follow? |
-| 009 | Which sandbox isolation technology is used? |
-| 012 | Which Git host comes first? |
+| 001 | [DEC-016](../../knowledge/decisions/DEC-016-factory-identity.md): the service is `factory`, with Keycloak as its identity provider |
+| 002 | [DEC-017](../../knowledge/decisions/DEC-017-factory-object-storage-and-retention.md): object storage and retention; [DEC-018](../../knowledge/decisions/DEC-018-factory-malware-scanning.md): no malware scanning until artifacts are served |
+| 003 | [DEC-019](../../knowledge/decisions/DEC-019-factory-run-limits-and-transitions.md): run limits and transitions |
+| 004 | [DEC-020](../../knowledge/decisions/DEC-020-factory-agent-access.md): Spring AI and agent authentication through Keycloak |
+| 005, 006 | [DEC-021](../../knowledge/decisions/DEC-021-factory-design-review.md): React console and passkeys verified by the factory |
+| 007, 008, 010 | [DEC-022](../../knowledge/decisions/DEC-022-factory-generated-code-rules.md): standards and review gates of generated products |
+| 009 | [DEC-023](../../knowledge/decisions/DEC-023-factory-build-sandbox.md): hardened Docker sandbox and library mirror |
+| 011 to 014 | [DEC-024](../../knowledge/decisions/DEC-024-factory-shipping-and-returns.md): GitHub, email reminders, CLI and returns |

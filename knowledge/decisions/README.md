@@ -49,8 +49,13 @@ schemas, contracts, or profiles within the same service.
 | [DEC-015](DEC-015-base-image-updates.md) Keeping digest-pinned base images up to date | PC-062 | Repository GitHub configuration and service Dockerfiles: deferred: no update tool; digests updated by hand | decided |
 | [DEC-016](DEC-016-factory-identity.md) Identity provider, service name and project creation of the factory | STC-047 | `factory` service, its local deployment and tests: local Keycloak, any authenticated person creates projects; changes DEC-013 K11 Q13e | decided |
 | [DEC-017](DEC-017-factory-object-storage-and-retention.md) Object storage and artifact retention of the factory | none | `factory` service: SeaweedFS locally through the S3 API and AWS SDK for Java; build logs and superseded code expire after 90 days, approved code after 365 | decided |
-| [DEC-018](DEC-018-factory-malware-scanning.md) Malware scanning of content submitted to the factory | none | `factory` service: input endpoints and artifact use cases; OWASP ASVS V5.4.3 | pending |
+| [DEC-018](DEC-018-factory-malware-scanning.md) Malware scanning of content submitted to the factory | none | `factory` service: input endpoints and artifact use cases; OWASP ASVS V5.4.3 | decided |
 | [DEC-019](DEC-019-factory-run-limits-and-transitions.md) Run limits, stopping and pausing of the factory | none | `factory` service run orchestrator: 3 attempts per step and 5 active runs per project, set by the operator only; every unfinished run can be stopped | decided |
+| [DEC-020](DEC-020-factory-agent-access.md) MCP server, agent authentication and limits of the factory | STC-047 | `factory` MCP server: Spring AI, OAuth through Keycloak, one project per token; the request limit is on the MCP endpoint (exception to DEC-013 K11 Q13b) | decided |
+| [DEC-021](DEC-021-factory-design-review.md) Design submission, console and approval of the factory | none | `factory` design stages and console: SQL migrations, React, passkeys verified by the factory, open questions block approval | decided |
+| [DEC-022](DEC-022-factory-generated-code-rules.md) Standards, starters and review gates for generated products | none | Generated products: full repository standards, `@Tag` rule names, secrets, High findings and mutation score below 60% block | decided |
+| [DEC-023](DEC-023-factory-build-sandbox.md) Build sandbox and library mirror of the factory | none | `sandbox-runner` service: hardened Docker containers, Reposilite proxy with an approved list | decided |
+| [DEC-024](DEC-024-factory-shipping-and-returns.md) Pauses, publishing, events and existing projects of the factory | none | `factory`: email reminders, GitHub REST API, Java CLI, no automatic runs, pause on contract or migration changes on `main` | decided |
 
 Statuses: `pending` awaits a user decision; `decided` records an explicit answer;
 `superseded` links to a replacement; `withdrawn` explains why the choice is no

@@ -2,12 +2,19 @@
 id: PRD-014
 title: Existing projects and returns to the latest main
 service: factory
-status: draft
+status: approved
 owner: "@khoatx95"
+reviewers:
+  - "@khoatx95 (security)"
+approvers:
+  - "@khoatx95"
+approved_at: "2026-12-22"
+target_release: "0.14.0"
 security_impact: true
 data_classification: confidential
 related_decisions:
   - DEC-013
+  - DEC-024
 tags:
   - brownfield
 ---
@@ -39,7 +46,8 @@ Most work after the first release changes existing code. Regenerating from a sta
 
 - **FR-001**: For an existing product, scaffolding MUST start from the latest `main`, and the current spec MUST be the one in `main`.
 - **FR-002**: On a return to step 3 the factory MUST reapply the run's code onto the latest `main` and mark conflicts for the agent.
-- **FR-003**: If `main` no longer fits the approved design, the run MUST pause.
+- **FR-003**: If the contract or the migrations on `main` changed after the design was approved, the run
+  MUST pause. This takes precedence over the return to step 3 for migration order in PRD-012 FR-002.
 - **FR-004**: New migrations MUST only add, and existing migrations MUST NOT change.
 - **FR-005**: The design review MUST show breaking changes against the contract in `main`.
 
@@ -51,7 +59,8 @@ Most work after the first release changes existing code. Regenerating from a sta
 
 - **AC-001** (Refs: FR-001, FR-005): A second run shows as breaking a field removal against the contract in `main`.
 - **AC-002** (Refs: FR-002, NFR-001): A conflicting change on `main` yields marked conflicts in the agent's files.
-- **AC-003** (Refs: FR-003): Removing on `main` an entity that the design extends pauses the run.
+- **AC-003** (Refs: FR-003): A change to the contract or a new migration on `main` after design approval pauses
+  the run.
 - **AC-004** (Refs: FR-004): A submission that edits an existing migration is refused.
 
 ## Rollout and Metrics
@@ -60,5 +69,4 @@ Ship behind the `factory.features.brownfield` feature flag, default off. Roll ba
 
 ## Open Questions
 
-- How does the factory decide that `main` no longer fits the design?
-- Will importing existing repositories be a later milestone?
+None. DEC-024 resolved that any change to the contract or migrations on `main` since approval pauses the run, and that importing repositories is not planned.

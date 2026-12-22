@@ -460,7 +460,7 @@
       "id": "V5.1.1",
       "level": 2,
       "status": "manual",
-      "note": "factory accepts UTF-8 Markdown inputs of at most 1 MiB, returned as attachments to project members; its README and API contract say so. Artifacts of at most 64 MiB have no endpoint yet. What happens to malicious content is open (V5.4.3)."
+      "note": "factory accepts UTF-8 Markdown inputs of at most 1 MiB, returned as attachments to project members; its README and API contract say so. Artifacts of at most 64 MiB have no endpoint yet. Content is not scanned for malware (V5.4.3, DEC-018)."
     },
     {
       "id": "V5.2.1",
@@ -517,7 +517,7 @@
       "id": "V5.4.3",
       "level": 2,
       "status": "gap",
-      "note": "factory does not scan submitted content for malware; whether it must is pending in DEC-018."
+      "note": "factory does not scan submitted content for malware; DEC-018 excepts it until an endpoint serves artifacts or a non-text upload is accepted."
     },
     {
       "id": "V6.1.1",

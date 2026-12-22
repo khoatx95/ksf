@@ -2,8 +2,14 @@
 id: PRD-012
 title: Publish a pull request
 service: factory
-status: draft
+status: approved
 owner: "@khoatx95"
+reviewers:
+  - "@khoatx95 (security)"
+approvers:
+  - "@khoatx95"
+approved_at: "2026-12-22"
+target_release: "0.12.0"
 security_impact: true
 data_classification: confidential
 external_side_effects:
@@ -12,6 +18,7 @@ external_side_effects:
     on_failure: transactional-outbox
 related_decisions:
   - DEC-013
+  - DEC-024
 tags:
   - publish
 ---
@@ -41,12 +48,14 @@ The approved content has to reach the repository unchanged, without overwriting 
 
 ## Functional Requirements
 
-- **FR-001**: Publishing MUST create or update one pull request per run that contains the approved code and the spec.
+- **FR-001**: Publishing MUST create or update one GitHub pull request per run that contains the approved
+  code and the spec, through the GitHub REST API.
 - **FR-002**: Publishing MUST check the latest `main` for conflicts, including migration order, and return a conflicting run to step 3.
 - **FR-003**: A republish MUST add commits and MUST NOT force-push.
 - **FR-004**: A branch edited by hand MUST pause the run without overwriting the edit.
 - **FR-005**: A publish step that is rerun after a crash MUST NOT create a second pull request.
-- **FR-006**: The factory's Git credential MUST be limited to the project's repository.
+- **FR-006**: The factory's Git credential MUST be a GitHub App installation token limited to the project's
+  repository.
 
 ## Non-Functional Requirements
 
@@ -66,5 +75,4 @@ Ship behind the `factory.features.publish` feature flag, default off. Roll back 
 
 ## Open Questions
 
-- Which Git hosts are supported first?
-- How is the Git client dependency approved (DEC-013 K23 Q2)?
+None. DEC-024 resolved the first Git host (GitHub) and the client (the GitHub REST API, with no new dependency).

@@ -2,14 +2,21 @@
 id: PRD-005
 title: Requirements analysis and design submissions
 service: factory
-status: draft
+status: approved
 owner: "@khoatx95"
+reviewers:
+  - "@khoatx95 (security)"
+approvers:
+  - "@khoatx95"
+approved_at: "2026-12-22"
+target_release: "0.5.0"
 security_impact: true
 data_classification: confidential
 capabilities:
   - idempotency
 related_decisions:
   - DEC-013
+  - DEC-021
 tags:
   - pipeline
 ---
@@ -40,10 +47,13 @@ Code generated from free text drifts from intent. A structured spec with numbere
 ## Functional Requirements
 
 - **FR-001**: `submit_spec` MUST accept entities, numbered rules, use cases, assumptions and open questions, and store them as a new spec version.
-- **FR-002**: `submit_design` MUST accept an OpenAPI contract and a database schema tied to one spec version.
+- **FR-002**: `submit_design` MUST accept an OpenAPI contract and a database schema, as PostgreSQL Flyway
+  migration files, tied to one spec version.
 - **FR-003**: The service MUST validate each submission on arrival and return every error with its location, without changing run state when validation fails.
 - **FR-004**: A submission repeated with the same request ID MUST return the first result without storing a second version.
 - **FR-005**: Only the claim holder MUST be able to submit.
+- **FR-006**: Each open question in a spec MUST have an answer field; a question with an empty one is
+  unanswered, and the design cannot be approved (PRD-006 FR-008).
 
 ## Non-Functional Requirements
 
@@ -55,6 +65,7 @@ Code generated from free text drifts from intent. A structured spec with numbere
 - **AC-002** (Refs: FR-003, NFR-001): A design with an invalid OpenAPI document returns the error location, and the run still waits for a design.
 - **AC-003** (Refs: FR-004): Sending the same request twice stores one version.
 - **AC-004** (Refs: FR-005): A submission from an agent without the claim is refused.
+- **AC-005** (Refs: FR-006): A stored spec shows which of its open questions are unanswered.
 
 ## Rollout and Metrics
 
@@ -62,5 +73,4 @@ Ship behind the `factory.features.design-stages` feature flag, default off. Roll
 
 ## Open Questions
 
-- What form does the database schema take: SQL migration files or a neutral model?
-- Do unanswered open questions in a spec block design approval, or are they only shown to the approver?
+None. DEC-021 resolved the schema format (PostgreSQL Flyway migration files) and that unanswered open questions block design approval.

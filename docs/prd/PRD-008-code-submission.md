@@ -2,14 +2,22 @@
 id: PRD-008
 title: Code submission
 service: factory
-status: draft
+status: approved
 owner: "@khoatx95"
+reviewers:
+  - "@khoatx95 (security)"
+approvers:
+  - "@khoatx95"
+approved_at: "2026-12-22"
+target_release: "0.8.0"
 security_impact: true
 data_classification: confidential
 capabilities:
   - idempotency
 related_decisions:
   - DEC-013
+  - DEC-018
+  - DEC-022
 tags:
   - pipeline
 ---
@@ -43,7 +51,8 @@ Code arrives from an untrusted client over an unreliable connection, sometimes l
 - **FR-003**: A large change MUST be accepted in parts, and MUST take effect only when all parts are present and their digest matches.
 - **FR-004**: A repeated request ID MUST return the first result.
 - **FR-005**: Late work, sent after the claim expired, MUST be accepted only if the base version is unchanged and no other agent holds the claim.
-- **FR-006**: The task MUST require each test to name the numbered rule it covers.
+- **FR-006**: The task MUST require each test to name the numbered rule it covers with a JUnit `@Tag`,
+  for example `@Tag("BR-001")`.
 
 ## Non-Functional Requirements
 
@@ -62,6 +71,10 @@ Code arrives from an untrusted client over an unreliable connection, sometimes l
 
 Ship behind the `factory.features.code-submission` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.factory.code.submissions` and `kbi.factory.code.refused`.
 
+Submitted content is not scanned for malware under the exception of DEC-018. The exception ends when
+an endpoint serves artifacts or a non-text upload is accepted: decide the scanning again before
+turning on any such endpoint.
+
 ## Open Questions
 
-- How is a numbered rule named in a test: a JUnit tag or another convention?
+None. DEC-022 resolved how a test names its rule (`@Tag`).

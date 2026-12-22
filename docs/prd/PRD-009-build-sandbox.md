@@ -2,12 +2,19 @@
 id: PRD-009
 title: Build sandbox, tests and reports
 service: factory
-status: draft
+status: approved
 owner: "@khoatx95"
+reviewers:
+  - "@khoatx95 (security)"
+approvers:
+  - "@khoatx95"
+approved_at: "2026-12-22"
+target_release: "0.9.0"
 security_impact: true
 data_classification: confidential
 related_decisions:
   - DEC-013
+  - DEC-023
 tags:
   - sandbox
 ---
@@ -37,12 +44,17 @@ The factory executes code that nobody has read yet. It needs isolation, and fail
 
 ## Functional Requirements
 
-- **FR-001**: Each build MUST run in a new isolated sandbox with no secrets, a time limit and a throwaway database, then be destroyed.
-- **FR-002**: The sandbox MUST obtain libraries only from a read-only mirror, and the factory MUST add the requested libraries to the build.
+- **FR-001**: Each build MUST run in a new container with no secrets, no Linux capabilities, a time
+  limit and a throwaway database, then be destroyed. The container runtime MUST be configurable.
+- **FR-002**: The sandbox MUST obtain libraries only from a read-only mirror, a Reposilite proxy of
+  Maven Central limited to an approved list in the repository, which the operator extends by pull
+  request. The factory MUST add the requested libraries to the build.
 - **FR-003**: A library missing from the mirror MUST pause the run for a person.
 - **FR-004**: The build MUST compile, run unit tests, apply database migrations and run the API tests from outside the application.
 - **FR-005**: A failed build MUST return the run to the agent, and `get_report` MUST give errors first and the full log on request.
 - **FR-006**: A sandbox outage MUST be retried without consuming an agent retry, and repeated outages MUST pause the run.
+- **FR-007**: A separate service, `sandbox-runner`, MUST be the only one with access to the Docker
+  socket. The factory and the build containers MUST NOT have it.
 
 ## Non-Functional Requirements
 
@@ -57,6 +69,7 @@ The factory executes code that nobody has read yet. It needs isolation, and fail
 - **AC-003** (Refs: FR-003): Requesting a library absent from the mirror pauses the run and names the library.
 - **AC-004** (Refs: FR-004, FR-005): A wrong response status fails an API test, and the report lists that error first.
 - **AC-005** (Refs: FR-006, NFR-003): Three simulated outages pause the run with the agent retry count unchanged.
+- **AC-006** (Refs: FR-007): Neither the factory container nor a build container can reach the Docker socket.
 
 ## Rollout and Metrics
 
@@ -64,6 +77,4 @@ Ship behind the `factory.features.sandbox` feature flag, default off. Roll back 
 
 ## Open Questions
 
-- Which isolation technology is used? Giving the service the Docker socket of the Compose host would give it control of that host.
-- Is the sandbox runner a separate service with its own `services/` folder?
-- What fills the library mirror, and who approves a new library?
+None. DEC-023 resolved the isolation (hardened Docker containers), the runner (a separate service) and the library mirror (a Reposilite proxy limited to an approved list).
