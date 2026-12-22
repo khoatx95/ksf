@@ -1,7 +1,11 @@
 package com.kbi.factory.bootstrap;
 
 import com.kbi.factory.adapter.in.scheduling.ArtifactPurgeScheduler;
+import com.kbi.factory.adapter.in.scheduling.JobScheduler;
 import com.kbi.factory.application.port.in.PurgeExpiredArtifactsUseCase;
+import com.kbi.factory.application.port.in.RenewJobLeasesUseCase;
+import com.kbi.factory.application.port.in.RunDueJobsUseCase;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -17,5 +21,15 @@ class SchedulingConfig {
   @Bean
   ArtifactPurgeScheduler artifactPurgeScheduler(PurgeExpiredArtifactsUseCase purge) {
     return new ArtifactPurgeScheduler(purge);
+  }
+
+  /**
+   * Off with the flag: queued jobs stay queued until the feature is on again. {@code
+   * factory.runs.worker=false} leaves the jobs to other instances.
+   */
+  @Bean
+  @ConditionalOnBooleanProperty(name = {"factory.features.runs", "factory.runs.worker"})
+  JobScheduler jobScheduler(RunDueJobsUseCase runJobs, RenewJobLeasesUseCase renewLeases) {
+    return new JobScheduler(runJobs, renewLeases);
   }
 }

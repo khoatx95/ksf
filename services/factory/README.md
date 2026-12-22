@@ -3,8 +3,11 @@
 The control plane of the AI Software Factory: who may use it, which projects they belong to and who
 changed what ([PRD-001](../../docs/prd/PRD-001-access-and-projects.md)). It keeps each version of a
 project's input, and the artifacts later milestones produce, with their retention
-([PRD-002](../../docs/prd/PRD-002-versioned-specs-and-storage.md)). Later milestones add to this
-service ([roadmap](../../docs/prd/ROADMAP.md)).
+([PRD-002](../../docs/prd/PRD-002-versioned-specs-and-storage.md)). It runs the pipeline: a run
+moves through its states, and factory steps run from a job queue in PostgreSQL
+([PRD-003](../../docs/prd/PRD-003-run-orchestrator-and-job-queue.md)); the steps are stubs until the
+milestones that define them. Later milestones add to this service
+([roadmap](../../docs/prd/ROADMAP.md)).
 
 People sign in at a single sign-on provider over OpenID Connect; factory validates the access token
 and stores no password. The local deployment runs Keycloak
@@ -17,17 +20,19 @@ Base package `com.kbi.factory`, one Maven module,
 
 | Package | Content |
 |---|---|
-| `domain.model`, `domain.exception` | Projects, members, roles, input versions, artifacts and their retention, audit events |
+| `domain.model`, `domain.exception` | Projects, members, roles, input versions, artifacts and their retention, runs and their state machine, audit events |
 | `application.port.in`, `application.service` | The use cases; `ProjectAccess` is the one place that decides who may do what |
 | `application.port.out`, `application.model` | What the use cases need and exchange |
 | `adapter.in.web` | REST controllers, request and response types, error answers |
-| `adapter.in.scheduling` | The hourly purge of expired artifact content |
+| `adapter.in.scheduling` | The hourly purge of expired artifact content and the worker of the job queue |
+| `adapter.out.pipeline` | The work of the factory steps |
 | `adapter.out.persistence` | JPA entities, repositories, the transactional stores and object storage over the S3 API |
 | `adapter.out.crypto`, `.logging`, `.metrics`, `.tracing` | SHA-256 digests, audit log lines, business counters, the trace ID |
 | `bootstrap` | Entry point, configuration, security and wiring |
 
-Data: PostgreSQL tables `project`, `project_member`, `input_sequence`, `input_version`, `artifact`
-and the append-only `audit_event`, changed only by the Flyway migrations in
+Data: PostgreSQL tables `project`, `project_member`, `input_sequence`, `input_version`, `artifact`,
+`run_sequence`, `pipeline_run`, `run_transition`, `run_job`, `run_step` and the append-only
+`audit_event`, changed only by the Flyway migrations in
 `src/main/resources/db/migration`; artifact content in object storage
 ([DEC-017](../../knowledge/decisions/DEC-017-factory-object-storage-and-retention.md)), under
 `projects/<project id>/artifacts/<artifact id>`.
@@ -43,6 +48,10 @@ Contract: [api/openapi.yaml](api/openapi.yaml).
 | `PATCH /v1/projects/{id}`, `PUT /v1/projects/{id}/members` | Project administrators |
 | `POST /v1/projects/{id}/inputs` (`text/markdown`) | Members with the role `DEVELOPER` |
 | `GET /v1/projects/{id}/inputs`, `GET /v1/projects/{id}/inputs/{version}` | Members |
+| `POST /v1/projects/{id}/runs` | Members with the role `DEVELOPER` |
+| `GET /v1/projects/{id}/runs`, `.../runs/{run}`, `.../runs/{run}/history` | Members |
+| `POST .../runs/{run}/stop` | `DEVELOPER` or `ADMINISTRATOR` |
+| `POST .../runs/{run}/approval` | `APPROVER`, while the run waits for approval |
 
 - A project the caller does not belong to answers exactly like a missing one (404).
 - A change names the `version` it was based on; a stale one answers 409 and changes nothing.
@@ -52,6 +61,21 @@ Contract: [api/openapi.yaml](api/openapi.yaml).
   version, numbered from 1 within the project, and no stored version ever changes: the database role
   of the service cannot update or delete one. A read returns the bytes as submitted, with their
   SHA-256 digest as `ETag`.
+
+## Runs
+
+A run starts from an input version and moves only through the state machine of PRD-003; any other
+change answers 409. Every change writes a history entry and an audit event.
+
+- A project has at most 5 unfinished runs, and each step of a run 3 attempts
+  ([DEC-019](../../knowledge/decisions/DEC-019-factory-run-limits-and-transitions.md)). A failed
+  step, a worker that stopped responding and work sent back to the agent each use one. After the
+  third the run is `PAUSED`.
+- A factory step is a job in `run_job`, written in the same transaction as the state that requires
+  it. A worker holds a job under a lease that it renews; another worker takes the job over when the
+  lease expires, within 2 minutes. A result is written only by the current holder, so it applies
+  once.
+- Stopping a run cancels its jobs; the result of a step that is still running is discarded.
 
 ## Artifacts and retention
 
@@ -85,6 +109,11 @@ storing, replacing, naming or deleting an artifact write one too.
 | `FACTORY_SECURITY_AUDIENCE` | Audience every token must name | none |
 | `FACTORY_FEATURES_PROJECTS` | Whether the project endpoints exist | `false` (`true` in the local deployment) |
 | `FACTORY_FEATURES_SPECS` | Whether the input endpoints exist | `false` (`true` in the local deployment) |
+| `FACTORY_FEATURES_RUNS` | Whether the run endpoints and the job worker exist | `false` (`true` in the local deployment) |
+| `FACTORY_RUNS_MAX_ATTEMPTS`, `_MAX_ACTIVE` | Attempts per step of a run; unfinished runs per project | `3`, `5` |
+| `FACTORY_RUNS_WORKER` | Whether this instance takes jobs | `true` |
+| `FACTORY_RUNS_LEASE`, `_HEARTBEAT_INTERVAL`, `_POLL_INTERVAL` | Job lease (at most 110 s), its renewal and the idle poll (at most 4 s) | `60s`, `15s`, `1s` |
+| `FACTORY_RUNS_MAX_STEP_DURATION`, `_RETRY_DELAY` | Longest step whose lease is renewed; pause before a retry | `20m`, `2s` |
 | `FACTORY_STORAGE_ENDPOINT` | S3-compatible object storage | none |
 | `FACTORY_STORAGE_ACCESS_KEY`, `_SECRET_KEY` | Its credentials | none |
 | `FACTORY_STORAGE_BUCKET`, `_REGION` | The bucket, which the deployment creates, and its region | `factory-artifacts`, `us-east-1` |

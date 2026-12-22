@@ -16,6 +16,7 @@
     "persistence/audit-trail",
     "persistence/cursor-pagination",
     "persistence/database-per-service",
+    "resilience/retry",
     "security-observability/rbac",
     "security-observability/tenant-isolation",
     "security-observability/token-based-authentication"

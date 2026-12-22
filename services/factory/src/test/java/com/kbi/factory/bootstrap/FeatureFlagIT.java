@@ -6,8 +6,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.kbi.factory.adapter.in.scheduling.ArtifactPurgeScheduler;
+import com.kbi.factory.adapter.in.scheduling.JobScheduler;
 import com.kbi.factory.adapter.in.web.controller.InputController;
 import com.kbi.factory.adapter.in.web.controller.ProjectController;
+import com.kbi.factory.adapter.in.web.controller.RunController;
 import com.kbi.factory.support.Database;
 import com.kbi.factory.support.ObjectStorage;
 import com.kbi.factory.support.TokenIssuer;
@@ -66,5 +68,17 @@ class FeatureFlagIT {
         .andExpect(status().isNotFound());
     // Retention applies to what is stored, whether or not the feature is on.
     assertThat(context.getBeanNamesForType(ArtifactPurgeScheduler.class)).hasSize(1);
+  }
+
+  @Test
+  @Tag("CFG-007")
+  void hasNoRunApiAndNoWorker() throws Exception {
+    assertThat(context.getBeanNamesForType(RunController.class)).isEmpty();
+    assertThat(context.getBeanNamesForType(JobScheduler.class)).isEmpty();
+    String token = TokenIssuer.shared().token("admin");
+    mvc.perform(
+            get("/v1/projects/{id}/runs", UUID.randomUUID())
+                .header("Authorization", "Bearer " + token))
+        .andExpect(status().isNotFound());
   }
 }

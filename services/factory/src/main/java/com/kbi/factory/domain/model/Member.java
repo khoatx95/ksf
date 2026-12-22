@@ -29,4 +29,9 @@ public record Member(String subject, Set<ProjectRole> roles) {
   public boolean isDeveloper() {
     return roles.contains(ProjectRole.DEVELOPER);
   }
+
+  /** Whether this member decides on what a run waits for. */
+  public boolean isApprover() {
+    return roles.contains(ProjectRole.APPROVER);
+  }
 }

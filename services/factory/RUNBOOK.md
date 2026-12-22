@@ -75,6 +75,9 @@ The realm is imported only when it does not exist: a change to
 | 404 for a project that exists | The caller is not a member of it. |
 | 404 on every `/v1/projects` request | `FACTORY_FEATURES_PROJECTS` is not `true`. |
 | 404 on every `/inputs` request of a project you can read | `FACTORY_FEATURES_SPECS` is not `true`. |
+| 404 on every `/runs` request of a project you can read | `FACTORY_FEATURES_RUNS` is not `true`. |
+| A run stays `FACTORY_RUNNING` | Look for `factory step failed` in the log. A job of a stopped instance is taken again when its lease expires, within 2 minutes; `FACTORY_RUNS_WORKER=false` on every instance leaves all jobs queued. |
+| A run is `PAUSED` | A step used up its 3 attempts; `GET .../history` shows when. Stop the run and start another. |
 | 403 when submitting an input | The caller is a member without the role `DEVELOPER`. |
 | 413 `REQUEST_TOO_LARGE` | An input above 1 MiB, or another request above 64 KiB. |
 | `Object storage failed` in the log | `factory-store` is down or refuses the credentials: `docker logs kbi-local-factory-store-1`. After a stall it may refuse writes for a few seconds. |

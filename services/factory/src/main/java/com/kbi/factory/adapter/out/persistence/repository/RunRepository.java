@@ -1,0 +1,65 @@
+package com.kbi.factory.adapter.out.persistence.repository;
+
+import com.kbi.factory.adapter.out.persistence.entity.RunEntity;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.data.domain.Limit;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
+
+/** The run rows. */
+public interface RunRepository extends Repository<RunEntity, UUID> {
+
+  /** Inserts a new run. */
+  void save(RunEntity run);
+
+  /** The run with this ID in this project. */
+  Optional<RunEntity> findByIdAndProjectId(UUID id, UUID projectId);
+
+  /** The runs of a project below a number, newest first. */
+  List<RunEntity> findByProjectIdAndRunNumberLessThanOrderByRunNumberDesc(
+      UUID projectId, int beforeNumber, Limit limit);
+
+  /** How many runs of the project are in none of the given states. */
+  long countByProjectIdAndRunStateNotIn(UUID projectId, List<String> states);
+
+  /** Changes the state only if the run still has the expected version; returns the rows changed. */
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Query(
+      """
+      update RunEntity r
+      set r.runState = :state, r.rowVersion = r.rowVersion + 1, r.updatedAt = :at,
+          r.updatedBy = :actor
+      where r.id = :id and r.rowVersion = :expected
+      """)
+  int updateIfUnchanged(
+      @Param("id") UUID id,
+      @Param("expected") long expected,
+      @Param("state") String state,
+      @Param("at") Instant at,
+      @Param("actor") String actor);
+
+  /**
+   * Takes the project's next run number. The row stays locked until the transaction ends, so
+   * concurrent starts count the unfinished runs one after another.
+   */
+  @Query(
+      nativeQuery = true,
+      value =
+          """
+          insert into run_sequence
+            (project_id, last_number, created_at, updated_at, created_by, updated_by)
+          values (:projectId, 1, :at, :at, :actor, :actor)
+          on conflict (project_id) do update
+            set last_number = run_sequence.last_number + 1,
+                updated_at = excluded.updated_at,
+                updated_by = excluded.updated_by
+          returning last_number
+          """)
+  int nextNumber(
+      @Param("projectId") UUID projectId, @Param("at") Instant at, @Param("actor") String actor);
+}

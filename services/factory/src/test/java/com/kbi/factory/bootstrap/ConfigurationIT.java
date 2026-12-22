@@ -3,6 +3,7 @@ package com.kbi.factory.bootstrap;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.kbi.factory.bootstrap.properties.FeatureProperties;
+import com.kbi.factory.bootstrap.properties.RunProperties;
 import com.kbi.factory.bootstrap.properties.SecurityProperties;
 import com.kbi.factory.bootstrap.properties.StorageProperties;
 import java.util.Map;
@@ -22,7 +23,8 @@ class ConfigurationIT {
   @EnableConfigurationProperties({
     SecurityProperties.class,
     FeatureProperties.class,
-    StorageProperties.class
+    StorageProperties.class,
+    RunProperties.class
   })
   static class BoundProperties {}
 
@@ -42,7 +44,14 @@ class ConfigurationIT {
     "factory.storage.secret-key=very-secret",
     "factory.storage.max-input-bytes=1048576",
     "factory.storage.max-artifact-bytes=67108864",
-    "factory.storage.purge-cron=0 17 * * * *"
+    "factory.storage.purge-cron=0 17 * * * *",
+    "factory.runs.max-attempts=3",
+    "factory.runs.max-active=5",
+    "factory.runs.lease=60s",
+    "factory.runs.heartbeat-interval=15s",
+    "factory.runs.max-step-duration=20m",
+    "factory.runs.poll-interval=1s",
+    "factory.runs.retry-delay=2s"
   };
 
   @Test
@@ -55,6 +64,11 @@ class ConfigurationIT {
           assertThat(security.issuer()).isEqualTo("https://sso.test/realms/factory");
           assertThat(context.getBean(FeatureProperties.class).projects()).isFalse();
           assertThat(context.getBean(FeatureProperties.class).specs()).isFalse();
+          assertThat(context.getBean(FeatureProperties.class).runs()).isFalse();
+          RunProperties runs = context.getBean(RunProperties.class);
+          assertThat(runs.maxAttempts()).isEqualTo(3);
+          assertThat(runs.maxActive()).isEqualTo(5);
+          assertThat(runs.worker()).isTrue();
           StorageProperties storage = context.getBean(StorageProperties.class);
           assertThat(storage.maxInputBytes()).isEqualTo(1 << 20);
           assertThat(storage.maxArtifactBytes()).isEqualTo(64 << 20);
@@ -87,6 +101,11 @@ class ConfigurationIT {
     runner
         .withPropertyValues(REQUIRED)
         .withPropertyValues("factory.storage.max-input-bytes=0")
+        .run(context -> assertThat(context).hasFailed());
+    // A lease this long would leave a dead worker's job waiting over 2 minutes (PRD-003 NFR-001).
+    runner
+        .withPropertyValues(REQUIRED)
+        .withPropertyValues("factory.runs.lease=3m")
         .run(context -> assertThat(context).hasFailed());
   }
 

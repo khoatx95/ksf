@@ -30,8 +30,10 @@ import tools.jackson.databind.json.JsonMapper;
     properties = {
       "factory.features.projects=true",
       "factory.features.specs=true",
-      // No scheduled run interferes with a test; the purge tests start it themselves.
-      "factory.storage.purge-cron=-"
+      "factory.features.runs=true",
+      // No scheduled run interferes with a test; the purge and queue tests start it themselves.
+      "factory.storage.purge-cron=-",
+      "factory.runs.worker=false"
     })
 @AutoConfigureMockMvc
 @AutoConfigureMetrics
@@ -100,6 +102,34 @@ public abstract class ApiTest {
             .andExpect(status().isCreated())
             .andReturn();
     return body(result).get("id").asString();
+  }
+
+  /** A project in which {@code admin} administers and {@code developer} develops and approves. */
+  protected String projectWithTeam(String admin, String developer) throws Exception {
+    String id = createProject(admin);
+    putMembers(
+            issuer.token(admin),
+            id,
+            "{\"version\":0,\"members\":[{\"subject\":\""
+                + admin
+                + "\",\"roles\":[\"ADMINISTRATOR\"]},{\"subject\":\""
+                + developer
+                + "\",\"roles\":[\"DEVELOPER\",\"APPROVER\"]}]}")
+        .andExpect(status().isOk());
+    return id;
+  }
+
+  /** Submits an input as the developer and returns its version number. */
+  protected int submitInput(String developer, String projectId) throws Exception {
+    MvcResult result =
+        perform(
+                post("/v1/projects/{id}/inputs", projectId)
+                    .contentType("text/markdown")
+                    .content("# Input"),
+                issuer.token(developer))
+            .andExpect(status().isCreated())
+            .andReturn();
+    return body(result).get("version").asInt();
   }
 
   /** A member list in which one person administers and develops. */

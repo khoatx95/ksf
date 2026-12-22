@@ -46,6 +46,25 @@ final class ProjectAccess {
     return project;
   }
 
+  Project requireApprover(Caller caller, ProjectId id) {
+    Project project = requireMember(caller, id);
+    if (project.member(caller.subject()).filter(Member::isApprover).isEmpty()) {
+      throw denied();
+    }
+    return project;
+  }
+
+  Project requireDeveloperOrAdministrator(Caller caller, ProjectId id) {
+    Project project = requireMember(caller, id);
+    if (project
+        .member(caller.subject())
+        .filter(member -> member.isDeveloper() || member.isAdministrator())
+        .isEmpty()) {
+      throw denied();
+    }
+    return project;
+  }
+
   private OperationNotPermittedException denied() {
     metrics.accessDenied();
     return new OperationNotPermittedException();

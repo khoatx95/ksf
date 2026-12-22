@@ -2,6 +2,7 @@ package com.kbi.factory.bootstrap;
 
 import com.kbi.factory.adapter.out.logging.AuditLogJournal;
 import com.kbi.factory.adapter.out.metrics.MicrometerProjectMetrics;
+import com.kbi.factory.adapter.out.metrics.MicrometerRunMetrics;
 import com.kbi.factory.adapter.out.metrics.MicrometerStorageMetrics;
 import com.kbi.factory.adapter.out.tracing.MicrometerTraceContext;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -30,5 +31,10 @@ class ObservabilityConfig {
   @Bean
   MicrometerStorageMetrics storageMetrics(MeterRegistry registry) {
     return new MicrometerStorageMetrics(registry);
+  }
+
+  @Bean
+  MicrometerRunMetrics runMetrics(MeterRegistry registry) {
+    return new MicrometerRunMetrics(registry);
   }
 }

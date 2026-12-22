@@ -2,12 +2,18 @@ package com.kbi.factory.bootstrap;
 
 import com.kbi.factory.adapter.out.persistence.adapter.ArtifactStoreAdapter;
 import com.kbi.factory.adapter.out.persistence.adapter.InputStoreAdapter;
+import com.kbi.factory.adapter.out.persistence.adapter.JobStoreAdapter;
 import com.kbi.factory.adapter.out.persistence.adapter.ProjectStoreAdapter;
+import com.kbi.factory.adapter.out.persistence.adapter.RunStoreAdapter;
 import com.kbi.factory.adapter.out.persistence.repository.ArtifactRepository;
 import com.kbi.factory.adapter.out.persistence.repository.AuditEventRepository;
 import com.kbi.factory.adapter.out.persistence.repository.InputVersionRepository;
 import com.kbi.factory.adapter.out.persistence.repository.ProjectMemberRepository;
 import com.kbi.factory.adapter.out.persistence.repository.ProjectRepository;
+import com.kbi.factory.adapter.out.persistence.repository.RunJobRepository;
+import com.kbi.factory.adapter.out.persistence.repository.RunRepository;
+import com.kbi.factory.adapter.out.persistence.repository.RunStepRepository;
+import com.kbi.factory.adapter.out.persistence.repository.RunTransitionRepository;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -44,5 +50,25 @@ class PersistenceConfig {
       AuditEventRepository events,
       PlatformTransactionManager transactionManager) {
     return new ArtifactStoreAdapter(artifacts, events, new TransactionTemplate(transactionManager));
+  }
+
+  @Bean
+  RunStoreAdapter runStore(
+      RunRepository runs,
+      RunTransitionRepository transitions,
+      RunJobRepository jobs,
+      RunStepRepository steps,
+      AuditEventRepository events,
+      PlatformTransactionManager transactionManager) {
+    return new RunStoreAdapter(
+        runs, transitions, jobs, steps, events, new TransactionTemplate(transactionManager));
+  }
+
+  @Bean
+  JobStoreAdapter jobStore(
+      RunJobRepository jobs,
+      RunStepRepository steps,
+      PlatformTransactionManager transactionManager) {
+    return new JobStoreAdapter(jobs, steps, new TransactionTemplate(transactionManager));
   }
 }

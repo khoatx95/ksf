@@ -1658,10 +1658,9 @@
         "WireMock",
         "Resilience4j"
       ],
-      "state": "not-yet-applicable",
+      "state": "manual",
       "verifiers": [],
-      "trigger": "pattern-adoption",
-      "applicableWhen": "A service uses the pattern. Tests assert the exact attempt count, retryable exceptions and terminal behavior (PAT-012, PAT-016 to PAT-021, PAT-050)."
+      "manualReview": "Review that a service declaring retries tests the exact attempt count, what is retried and what happens after the last attempt. In factory: the job queue of factory steps (RunQueueIT, JobServiceTest; PRD-003, DEC-019)."
     },
     {
       "id": "resilience/exponential-backoff",

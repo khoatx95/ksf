@@ -2,16 +2,24 @@ package com.kbi.factory.bootstrap;
 
 import com.kbi.factory.adapter.in.web.controller.InputController;
 import com.kbi.factory.adapter.in.web.controller.ProjectController;
+import com.kbi.factory.adapter.in.web.controller.RunController;
 import com.kbi.factory.adapter.in.web.error.ApiExceptionHandler;
 import com.kbi.factory.adapter.in.web.error.InputExceptionHandler;
 import com.kbi.factory.adapter.in.web.error.ProblemWriter;
+import com.kbi.factory.adapter.in.web.error.RunExceptionHandler;
 import com.kbi.factory.adapter.in.web.filter.RequestSizeLimitFilter;
+import com.kbi.factory.application.port.in.ApproveRunUseCase;
 import com.kbi.factory.application.port.in.CreateProjectUseCase;
 import com.kbi.factory.application.port.in.GetProjectUseCase;
+import com.kbi.factory.application.port.in.GetRunUseCase;
 import com.kbi.factory.application.port.in.ListInputsUseCase;
 import com.kbi.factory.application.port.in.ListProjectsUseCase;
+import com.kbi.factory.application.port.in.ListRunsUseCase;
 import com.kbi.factory.application.port.in.ReadInputUseCase;
+import com.kbi.factory.application.port.in.ReadRunHistoryUseCase;
 import com.kbi.factory.application.port.in.SetProjectMembersUseCase;
+import com.kbi.factory.application.port.in.StartRunUseCase;
+import com.kbi.factory.application.port.in.StopRunUseCase;
 import com.kbi.factory.application.port.in.SubmitInputUseCase;
 import com.kbi.factory.application.port.in.UpdateProjectSettingsUseCase;
 import com.kbi.factory.bootstrap.properties.StorageProperties;
@@ -47,6 +55,23 @@ class WebConfig {
   InputController inputController(
       SubmitInputUseCase submitInput, ListInputsUseCase listInputs, ReadInputUseCase readInput) {
     return new InputController(submitInput, listInputs, readInput);
+  }
+
+  @Bean
+  @ConditionalOnBooleanProperty("factory.features.runs")
+  RunController runController(
+      StartRunUseCase startRun,
+      GetRunUseCase getRun,
+      ListRunsUseCase listRuns,
+      ReadRunHistoryUseCase readHistory,
+      StopRunUseCase stopRun,
+      ApproveRunUseCase approveRun) {
+    return new RunController(startRun, getRun, listRuns, readHistory, stopRun, approveRun);
+  }
+
+  @Bean
+  RunExceptionHandler runExceptionHandler() {
+    return new RunExceptionHandler();
   }
 
   @Bean

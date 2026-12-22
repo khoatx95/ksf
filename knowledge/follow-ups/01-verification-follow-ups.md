@@ -108,7 +108,7 @@ of the service that will bring those tests back.
 | Trigger | Principles | Architecture constraints | Architecture tests | Standards | Security gates | Patterns |
 |---|---|---|---|---|---|---|
 | [A decision adopts the rule or tool; nothing else blocks it](#decision) | 3 | 0 | 0 | 0 | 0 | 0 |
-| [A service declares the pattern in architecture.json patterns (DEC-005)](#pattern-adoption) | 0 | 1 | 1 | 0 | 0 | 39 |
+| [A service declares the pattern in architecture.json patterns (DEC-005)](#pattern-adoption) | 0 | 1 | 1 | 0 | 0 | 38 |
 | [The first service exists under services/, with its build and behavior tests](#first-service) | 2 | 0 | 1 | 4 | 0 | 3 |
 | [A service exposes HTTP endpoints](#http-api) | 0 | 0 | 0 | 0 | 0 | 2 |
 | [A service owns a database](#database) | 1 | 0 | 0 | 2 | 0 | 0 |
@@ -124,7 +124,7 @@ of the service that will bring those tests back.
 | [A service runs in an environment where load, benchmarks, metrics and fault injection can run](#load-environment) | 13 | 0 | 0 | 2 | 0 | 2 |
 | [The factory provisions services from templates or collects delivery metrics](#factory-templates) | 4 | 0 | 0 | 0 | 0 | 0 |
 | [A security vulnerability in a service is fixed and needs a regression test](#security-fix) | 0 | 0 | 0 | 0 | 1 | 0 |
-| **Total** | 40 | 3 | 7 | 23 | 1 | 89 |
+| **Total** | 40 | 3 | 7 | 23 | 1 | 88 |
 
 <a id="decision"></a>
 
@@ -166,7 +166,6 @@ of the service that will bring those tests back.
 | `persistence/batch-processing` | not-yet-applicable | Batch Processing ([04-data-persistence-patterns.md](../../knowledge/patterns/04-data-persistence-patterns.md)) | Assert configured batch size, SQL execution counts and partial-failure policy | JUnit; Testcontainers; datasource-proxy. A service declares the pattern in architecture.json. |
 | `persistence/read-replica` | not-yet-applicable | Read Replica ([04-data-persistence-patterns.md](../../knowledge/patterns/04-data-persistence-patterns.md)) | Validate routing configuration and replica read-only policy; assert routing and declared lag behavior | Open Policy Agent/Conftest; integration tests with replicated DB. A service declares the pattern in architecture.json. |
 | `persistence/sharding` | not-yet-applicable | Sharding ([04-data-persistence-patterns.md](../../knowledge/patterns/04-data-persistence-patterns.md)) | Assert routing function, shard ownership and cross-shard restrictions; load balance requires operational evidence | JUnit; Testcontainers; Open Policy Agent/Conftest. A service declares the pattern in architecture.json. |
-| `resilience/retry` | not-yet-applicable | Retry ([07-resilience-patterns.md](../../knowledge/patterns/07-resilience-patterns.md)) | Assert exact attempt count, retryable exceptions and terminal behavior | JUnit; WireMock; Resilience4j. A service uses the pattern. Tests assert the exact attempt count, retryable exceptions and terminal behavior (PAT-012, PAT-016 to PAT-021, PAT-050). |
 | `resilience/exponential-backoff` | not-yet-applicable | Exponential Backoff ([07-resilience-patterns.md](../../knowledge/patterns/07-resilience-patterns.md)) | Assert delay sequence and maximum delay without real sleeping | JUnit; injected clock/scheduler. A service uses the pattern. Tests with an injected clock assert the delay sequence and maximum delay (PAT-034). |
 | `resilience/jitter` | not-yet-applicable | Jitter ([07-resilience-patterns.md](../../knowledge/patterns/07-resilience-patterns.md)) | Assert delay bounds and seeded output; not proof of fleet-wide randomness | JUnit; seeded RNG or injected random source. A service uses the pattern. Tests with a seeded random source assert delay bounds (PAT-035). |
 | `resilience/bulkhead` | not-yet-applicable | Bulkhead ([07-resilience-patterns.md](../../knowledge/patterns/07-resilience-patterns.md)) | Hold permits and assert excess work rejected/queued; verify separate pools or semaphores | JUnit; Resilience4j; latches. A service uses the pattern. Tests holding permits assert that excess work is rejected or queued (PAT-019, PAT-037, PAT-048). |

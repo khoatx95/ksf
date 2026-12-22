@@ -1,5 +1,6 @@
 # Settings shared by every environment; environments differ only through environment variables
-# (SPRING_DATASOURCE_*, SPRING_FLYWAY_*, FACTORY_SECURITY_*, FACTORY_FEATURES_*, FACTORY_STORAGE_*)
+# (SPRING_DATASOURCE_*, SPRING_FLYWAY_*, FACTORY_SECURITY_*, FACTORY_FEATURES_*, FACTORY_STORAGE_*,
+# FACTORY_RUNS_*)
 # (DEC-013 K11 Q13c).
 spring:
   application:
@@ -24,6 +25,15 @@ spring:
       enabled: false
   lifecycle:
     timeout-per-shutdown-phase: 20s
+  task:
+    scheduling:
+      # The purge, one running job and the renewal of its lease each need a thread.
+      pool:
+        size: 3
+      # A step in progress is finished before the service stops.
+      shutdown:
+        await-termination: true
+        await-termination-period: 20s
 
 server:
   shutdown: graceful
@@ -69,6 +79,17 @@ factory:
   features:
     projects: false
     specs: false
+    runs: false
+  runs:
+    # Only an operator changes these two limits (DEC-019): FACTORY_RUNS_MAX_ATTEMPTS, _MAX_ACTIVE.
+    max-attempts: 3
+    max-active: 5
+    lease: 60s
+    heartbeat-interval: 15s
+    max-step-duration: 20m
+    poll-interval: 1s
+    retry-delay: 2s
+    worker: true
   storage:
     # Endpoint and keys come from FACTORY_STORAGE_* (DEC-017).
     region: us-east-1
