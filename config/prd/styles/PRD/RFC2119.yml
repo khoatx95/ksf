@@ -1,0 +1,9 @@
+extends: existence
+message: "Use uppercase RFC 2119 modal '%s' (MUST, SHALL, SHOULD, MAY) when expressing normative requirements."
+level: error
+ignorecase: false
+nonword: false
+tokens:
+  - \bmust\b
+  - \bshall\b
+  - \bshould\b

@@ -1,0 +1,9 @@
+# Image builds use the repository root as context (services/<name>/Dockerfile). Send only what a
+# build needs: never build output, local credentials or the root application.
+*
+!config/maven/
+!deploy/container/
+!services/*/
+services/*/target/
+services/*/build/
+**/node_modules/

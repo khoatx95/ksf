@@ -1,0 +1,21 @@
+{
+  "version": "0.2",
+  "language": "en",
+  "dictionaryDefinitions": [
+    {
+      "name": "prd-domain",
+      "path": "./dictionary.txt",
+      "addWords": false
+    }
+  ],
+  "dictionaries": [
+    "prd-domain"
+  ],
+  "ignoreRegExpList": [
+    "/^ {0,3}```[\\s\\S]*?^ {0,3}```/gm",
+    "/(?<!`)`[^`\\n]+`(?!`)/g",
+    "/https?:\\/\\/[^\\s)>]+/g",
+    "/\\b(?:PRD|FR|NFR|AC|DEC|ARCH|STD|PC|PAT|STC)-\\d+\\b/g",
+    "/@[a-zA-Z0-9._-]+/g"
+  ]
+}

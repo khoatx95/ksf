@@ -1,0 +1,3499 @@
+{
+  "$schema": "../schemas/integration-tests-registry.schema.json",
+  "description": "Integration test catalog (knowledge/standards/15-integration-tests.md, DEC-007): the capability vocabulary and how each capability is detected, the categories each capability requires, and every rule with its applicability, assurance and verification. Validated by scripts/check-standards-registry.py.",
+  "capabilities": {
+    "rest-api": {
+      "description": "The service serves HTTP endpoints",
+      "detect": {
+        "communication": [
+          "request-response"
+        ],
+        "adapters": [
+          "in.web"
+        ]
+      }
+    },
+    "relational-database": {
+      "description": "The service owns a relational database",
+      "detect": {
+        "dependencies": [
+          "org.springframework.boot:spring-boot-starter-data-jpa",
+          "org.springframework.boot:spring-boot-starter-data-jdbc",
+          "org.springframework.boot:spring-boot-starter-jdbc",
+          "org.springframework.boot:spring-boot-starter-jooq",
+          "org.springframework.boot:spring-boot-starter-flyway",
+          "org.springframework.boot:spring-boot-starter-liquibase",
+          "org.flywaydb:flyway-core",
+          "org.liquibase:liquibase-core",
+          "org.postgresql:postgresql",
+          "com.mysql:mysql-connector-j",
+          "org.mariadb.jdbc:mariadb-java-client",
+          "com.microsoft.sqlserver:mssql-jdbc",
+          "com.oracle.database.jdbc:ojdbc11"
+        ]
+      }
+    },
+    "jwt-authentication": {
+      "description": "The service authenticates requests with JWT access tokens",
+      "detect": {
+        "dependencies": [
+          "org.springframework.boot:spring-boot-starter-oauth2-resource-server",
+          "org.springframework.boot:spring-boot-starter-security-oauth2-resource-server",
+          "org.springframework.security:spring-security-oauth2-resource-server",
+          "org.springframework.security:spring-security-oauth2-jose"
+        ]
+      }
+    },
+    "rbac": {
+      "description": "The service authorizes requests by role or permission",
+      "detect": {
+        "annotations": [
+          "PreAuthorize",
+          "PostAuthorize",
+          "Secured",
+          "RolesAllowed",
+          "EnableMethodSecurity"
+        ]
+      }
+    },
+    "messaging": {
+      "description": "The service publishes or consumes messages (catalog: kafka)",
+      "detect": {
+        "communication": [
+          "event-driven"
+        ],
+        "adapters": [
+          "in.messaging",
+          "out.messaging"
+        ],
+        "dependencies": [
+          "org.springframework.kafka:spring-kafka",
+          "org.springframework.boot:spring-boot-starter-kafka",
+          "org.springframework.boot:spring-boot-starter-amqp",
+          "org.springframework.amqp:spring-rabbit",
+          "org.springframework.boot:spring-boot-starter-pulsar",
+          "org.springframework.pulsar:spring-pulsar",
+          "org.springframework.cloud:spring-cloud-stream"
+        ]
+      }
+    },
+    "cache": {
+      "description": "The service caches data (catalog: redis-cache)",
+      "detect": {
+        "dependencies": [
+          "org.springframework.boot:spring-boot-starter-cache"
+        ],
+        "annotations": [
+          "EnableCaching",
+          "Cacheable",
+          "CachePut",
+          "CacheEvict",
+          "Caching"
+        ]
+      }
+    },
+    "external-http-client": {
+      "description": "The service calls another service or an external HTTP API",
+      "detect": {
+        "adapters": [
+          "out.client"
+        ]
+      }
+    },
+    "multi-tenant": {
+      "description": "The service serves several tenants (declared only)",
+      "detect": {}
+    },
+    "transactional-outbox": {
+      "description": "The service publishes events through a transactional outbox",
+      "detect": {
+        "patterns": [
+          "distributed-transaction/transactional-outbox"
+        ]
+      }
+    },
+    "saga": {
+      "description": "The service takes part in a saga",
+      "detect": {
+        "patterns": [
+          "distributed-transaction/saga-choreography",
+          "distributed-transaction/saga-orchestration"
+        ]
+      }
+    },
+    "scheduled-job": {
+      "description": "The service runs scheduled jobs",
+      "detect": {
+        "adapters": [
+          "in.scheduling"
+        ],
+        "annotations": [
+          "Scheduled",
+          "Schedules",
+          "EnableScheduling"
+        ],
+        "dependencies": [
+          "org.springframework.boot:spring-boot-starter-quartz",
+          "org.quartz-scheduler:quartz"
+        ]
+      }
+    },
+    "distributed-lock": {
+      "description": "The service coordinates instances with a distributed lock",
+      "detect": {
+        "annotations": [
+          "SchedulerLock"
+        ],
+        "dependencies": [
+          "org.redisson:redisson",
+          "org.redisson:redisson-spring-boot-starter",
+          "net.javacrumbs.shedlock:shedlock-spring",
+          "org.springframework.integration:spring-integration-jdbc",
+          "org.springframework.integration:spring-integration-redis",
+          "org.springframework.integration:spring-integration-zookeeper"
+        ]
+      }
+    },
+    "rate-limiter": {
+      "description": "The service limits request rates",
+      "detect": {
+        "annotations": [
+          "RateLimiter"
+        ],
+        "dependencies": [
+          "io.github.resilience4j:resilience4j-ratelimiter",
+          "com.bucket4j:bucket4j_jdk17-core",
+          "com.bucket4j:bucket4j-core"
+        ]
+      }
+    },
+    "observability": {
+      "description": "The service exposes metrics, traces or health",
+      "detect": {
+        "dependencies": [
+          "org.springframework.boot:spring-boot-starter-actuator",
+          "org.springframework.boot:spring-boot-starter-opentelemetry",
+          "io.micrometer:micrometer-tracing-bridge-otel",
+          "io.micrometer:micrometer-tracing-bridge-brave",
+          "io.micrometer:micrometer-registry-prometheus"
+        ]
+      }
+    },
+    "api-contract": {
+      "description": "The service publishes an OpenAPI or AsyncAPI contract under api/",
+      "detect": {
+        "contracts": true
+      }
+    },
+    "connection-pool": {
+      "description": "The service uses a JDBC connection pool (HikariCP by default)",
+      "detect": {
+        "dependencies": [
+          "com.zaxxer:HikariCP",
+          "org.springframework.boot:spring-boot-starter-data-jpa",
+          "org.springframework.boot:spring-boot-starter-data-jdbc",
+          "org.springframework.boot:spring-boot-starter-jdbc",
+          "org.springframework.boot:spring-boot-starter-jooq"
+        ]
+      }
+    },
+    "configuration-properties": {
+      "description": "The service binds @ConfigurationProperties (DEC-007 Q2 addition)",
+      "detect": {
+        "annotations": [
+          "ConfigurationProperties",
+          "EnableConfigurationProperties",
+          "ConfigurationPropertiesScan"
+        ]
+      }
+    }
+  },
+  "categories": [
+    {
+      "id": "IT-01",
+      "name": "Application startup",
+      "tools": [
+        "SpringBootTest"
+      ],
+      "capabilities": [],
+      "baseline": true
+    },
+    {
+      "id": "IT-02",
+      "name": "REST API",
+      "tools": [
+        "MockMvc",
+        "REST Assured",
+        "Testcontainers"
+      ],
+      "capabilities": [
+        "rest-api"
+      ]
+    },
+    {
+      "id": "IT-03",
+      "name": "Database",
+      "tools": [
+        "DataJpaTest",
+        "Testcontainers",
+        "DBUnit"
+      ],
+      "capabilities": [
+        "relational-database"
+      ]
+    },
+    {
+      "id": "IT-04",
+      "name": "Transaction",
+      "tools": [
+        "JUnit",
+        "Testcontainers"
+      ],
+      "capabilities": [
+        "relational-database",
+        "transactional-outbox"
+      ]
+    },
+    {
+      "id": "IT-05",
+      "name": "Authentication",
+      "tools": [
+        "Spring Security Test",
+        "MockMvc"
+      ],
+      "capabilities": [
+        "jwt-authentication"
+      ]
+    },
+    {
+      "id": "IT-06",
+      "name": "Authorization",
+      "tools": [
+        "Spring Security Test",
+        "MockMvc"
+      ],
+      "capabilities": [
+        "rbac"
+      ]
+    },
+    {
+      "id": "IT-07",
+      "name": "Messaging",
+      "tools": [
+        "Testcontainers",
+        "Spring Kafka Test",
+        "Awaitility"
+      ],
+      "capabilities": [
+        "messaging",
+        "transactional-outbox"
+      ]
+    },
+    {
+      "id": "IT-08",
+      "name": "Cache",
+      "tools": [
+        "Testcontainers",
+        "Awaitility"
+      ],
+      "capabilities": [
+        "cache"
+      ]
+    },
+    {
+      "id": "IT-09",
+      "name": "External service",
+      "tools": [
+        "WireMock",
+        "MockWebServer"
+      ],
+      "capabilities": [
+        "external-http-client"
+      ]
+    },
+    {
+      "id": "IT-10",
+      "name": "Contract",
+      "tools": [
+        "Spring Cloud Contract",
+        "Pact"
+      ],
+      "capabilities": [
+        "api-contract"
+      ]
+    },
+    {
+      "id": "IT-11",
+      "name": "Error handling",
+      "tools": [
+        "MockMvc",
+        "REST Assured"
+      ],
+      "capabilities": [
+        "rest-api"
+      ]
+    },
+    {
+      "id": "IT-12",
+      "name": "Resilience",
+      "tools": [
+        "WireMock",
+        "Toxiproxy",
+        "Awaitility"
+      ],
+      "capabilities": [
+        "external-http-client",
+        "rate-limiter"
+      ]
+    },
+    {
+      "id": "IT-13",
+      "name": "Idempotency",
+      "tools": [
+        "JUnit",
+        "Testcontainers"
+      ],
+      "capabilities": [
+        "messaging",
+        "saga"
+      ]
+    },
+    {
+      "id": "IT-14",
+      "name": "Concurrency",
+      "tools": [
+        "JUnit",
+        "ExecutorService",
+        "CountDownLatch"
+      ],
+      "capabilities": [
+        "relational-database",
+        "distributed-lock",
+        "rate-limiter"
+      ]
+    },
+    {
+      "id": "IT-15",
+      "name": "Multi-tenancy",
+      "tools": [
+        "JUnit",
+        "MockMvc",
+        "Testcontainers"
+      ],
+      "capabilities": [
+        "multi-tenant"
+      ]
+    },
+    {
+      "id": "IT-16",
+      "name": "Database migration",
+      "tools": [
+        "Flyway",
+        "Liquibase",
+        "Testcontainers"
+      ],
+      "capabilities": [
+        "relational-database"
+      ]
+    },
+    {
+      "id": "IT-17",
+      "name": "Data consistency",
+      "tools": [
+        "Testcontainers",
+        "Awaitility"
+      ],
+      "capabilities": [
+        "transactional-outbox",
+        "saga"
+      ]
+    },
+    {
+      "id": "IT-18",
+      "name": "Scheduled job",
+      "tools": [
+        "JUnit",
+        "Clock",
+        "Awaitility"
+      ],
+      "capabilities": [
+        "scheduled-job"
+      ]
+    },
+    {
+      "id": "IT-19",
+      "name": "Configuration",
+      "tools": [
+        "ApplicationContextRunner",
+        "Spring Boot Test"
+      ],
+      "capabilities": [
+        "configuration-properties"
+      ]
+    },
+    {
+      "id": "IT-20",
+      "name": "Observability",
+      "tools": [
+        "Micrometer",
+        "OpenTelemetry Test SDK"
+      ],
+      "capabilities": [
+        "observability"
+      ]
+    },
+    {
+      "id": "IT-21",
+      "name": "Business workflow",
+      "tools": [
+        "Spring Boot Test",
+        "Testcontainers",
+        "REST Assured"
+      ],
+      "capabilities": [
+        "saga"
+      ]
+    },
+    {
+      "id": "IT-22",
+      "name": "Distributed coordination",
+      "tools": [
+        "Testcontainers",
+        "Redisson",
+        "JUnit"
+      ],
+      "capabilities": [
+        "distributed-lock"
+      ]
+    },
+    {
+      "id": "IT-23",
+      "name": "Resource management",
+      "tools": [
+        "HikariCP metrics",
+        "Micrometer",
+        "JUnit"
+      ],
+      "capabilities": [
+        "connection-pool"
+      ]
+    }
+  ],
+  "transactionRules": [
+    "TX-001",
+    "TX-002",
+    "TX-003",
+    "TX-008",
+    "CONS-002",
+    "CONS-003"
+  ],
+  "rules": [
+    {
+      "id": "START-001",
+      "category": "IT-01",
+      "rule": "Application context starts successfully",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "START-002",
+      "category": "IT-01",
+      "rule": "All required beans are initialized",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "START-003",
+      "category": "IT-01",
+      "rule": "Dependency injection succeeds",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "START-004",
+      "category": "IT-01",
+      "rule": "Required infrastructure connections are established",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "START-005",
+      "category": "IT-01",
+      "rule": "Invalid required configuration prevents startup",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "API-001",
+      "category": "IT-02",
+      "rule": "Valid request returns expected status and response",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "API-002",
+      "category": "IT-02",
+      "rule": "Invalid request returns specified validation response (commonly HTTP 400)",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "API-003",
+      "category": "IT-02",
+      "rule": "Nonexistent resource returns HTTP 404 when specified",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "API-004",
+      "category": "IT-02",
+      "rule": "Duplicate resource returns expected conflict response",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "API-005",
+      "category": "IT-02",
+      "rule": "Unsupported HTTP method returns HTTP 405 where applicable",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "API-006",
+      "category": "IT-02",
+      "rule": "Unsupported media type returns HTTP 415 where applicable",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "API-007",
+      "category": "IT-02",
+      "rule": "Response conforms to API schema",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "API-008",
+      "category": "IT-02",
+      "rule": "Pagination returns correct results",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "API-009",
+      "category": "IT-02",
+      "rule": "Filtering and sorting work correctly",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "API-010",
+      "category": "IT-02",
+      "rule": "Required request headers are validated",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "DB-001",
+      "category": "IT-03",
+      "rule": "Records are persisted correctly",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "DB-002",
+      "category": "IT-03",
+      "rule": "Records are retrieved correctly",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "DB-003",
+      "category": "IT-03",
+      "rule": "Updates modify intended records",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "DB-004",
+      "category": "IT-03",
+      "rule": "Deletion follows specified semantics",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "DB-005",
+      "category": "IT-03",
+      "rule": "Unique constraints are enforced",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "DB-006",
+      "category": "IT-03",
+      "rule": "Foreign key constraints are enforced",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "DB-007",
+      "category": "IT-03",
+      "rule": "NOT NULL constraints are enforced",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "DB-008",
+      "category": "IT-03",
+      "rule": "Entity relationships are mapped correctly",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "DB-009",
+      "category": "IT-03",
+      "rule": "Custom queries return expected results",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "DB-010",
+      "category": "IT-03",
+      "rule": "Complex data types such as JSONB are mapped correctly",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "DB-011",
+      "category": "IT-03",
+      "rule": "Optimistic locking detects conflicting updates",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "DB-012",
+      "category": "IT-03",
+      "rule": "Auditing fields are populated correctly",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "TX-001",
+      "category": "IT-04",
+      "rule": "Successful transaction commits all changes",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        },
+        {
+          "tool": "conftest",
+          "rule": "integration.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ]
+    },
+    {
+      "id": "TX-002",
+      "category": "IT-04",
+      "rule": "Failed transaction rolls back required changes",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        },
+        {
+          "tool": "conftest",
+          "rule": "integration.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ]
+    },
+    {
+      "id": "TX-003",
+      "category": "IT-04",
+      "rule": "Partial updates are prevented",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        },
+        {
+          "tool": "conftest",
+          "rule": "integration.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ]
+    },
+    {
+      "id": "TX-004",
+      "category": "IT-04",
+      "rule": "Transaction propagation follows specification",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "TX-005",
+      "category": "IT-04",
+      "rule": "Transaction isolation follows specification",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "TX-006",
+      "category": "IT-04",
+      "rule": "Uncommitted data is not exposed under READ_COMMITTED",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "TX-007",
+      "category": "IT-04",
+      "rule": "Transaction timeout is enforced when configured",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "TX-008",
+      "category": "IT-04",
+      "rule": "Business exceptions trigger specified rollback behavior",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        },
+        {
+          "tool": "conftest",
+          "rule": "integration.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ]
+    },
+    {
+      "id": "AUTHN-001",
+      "category": "IT-05",
+      "rule": "Valid credentials authenticate successfully",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUTHN-002",
+      "category": "IT-05",
+      "rule": "Invalid credentials are rejected",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUTHN-003",
+      "category": "IT-05",
+      "rule": "Missing access token is rejected on protected endpoints",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUTHN-004",
+      "category": "IT-05",
+      "rule": "Expired access token is rejected",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUTHN-005",
+      "category": "IT-05",
+      "rule": "Invalid token signature is rejected",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUTHN-006",
+      "category": "IT-05",
+      "rule": "Invalid issuer or audience is rejected when required",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUTHN-007",
+      "category": "IT-05",
+      "rule": "Refresh token flow works correctly",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUTHN-008",
+      "category": "IT-05",
+      "rule": "Revoked sessions are rejected when revocation is supported",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUTHZ-001",
+      "category": "IT-06",
+      "rule": "Authorized user can access protected resources",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUTHZ-002",
+      "category": "IT-06",
+      "rule": "Insufficient permission returns HTTP 403 where specified",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUTHZ-003",
+      "category": "IT-06",
+      "rule": "Method-level authorization is enforced",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUTHZ-004",
+      "category": "IT-06",
+      "rule": "Resource ownership is validated",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUTHZ-005",
+      "category": "IT-06",
+      "rule": "Privilege escalation is prevented in tested scenarios",
+      "conditional": false,
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUTHZ-006",
+      "category": "IT-06",
+      "rule": "Public endpoints remain accessible",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "MSG-001",
+      "category": "IT-07",
+      "rule": "Producer publishes to the correct destination",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "MSG-002",
+      "category": "IT-07",
+      "rule": "Message payload conforms to schema",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "MSG-003",
+      "category": "IT-07",
+      "rule": "Message headers and keys are correct",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "MSG-004",
+      "category": "IT-07",
+      "rule": "Consumer processes valid messages",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "MSG-005",
+      "category": "IT-07",
+      "rule": "Invalid messages follow failure policy",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "MSG-006",
+      "category": "IT-07",
+      "rule": "Failed messages are retried correctly",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "MSG-007",
+      "category": "IT-07",
+      "rule": "Exhausted retries route messages to DLQ when configured",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "MSG-008",
+      "category": "IT-07",
+      "rule": "Acknowledgment follows processing policy",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "MSG-009",
+      "category": "IT-07",
+      "rule": "Duplicate messages do not cause duplicate business effects",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "MSG-010",
+      "category": "IT-07",
+      "rule": "Required message ordering is preserved",
+      "conditional": true,
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "MSG-011",
+      "category": "IT-07",
+      "rule": "Consumer restart supports expected message recovery",
+      "conditional": true,
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "MSG-012",
+      "category": "IT-07",
+      "rule": "Serialization and deserialization are compatible",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CACHE-001",
+      "category": "IT-08",
+      "rule": "Cache miss retrieves data from source",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CACHE-002",
+      "category": "IT-08",
+      "rule": "Cache hit avoids unnecessary source calls",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CACHE-003",
+      "category": "IT-08",
+      "rule": "Cache entries expire according to TTL",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CACHE-004",
+      "category": "IT-08",
+      "rule": "Data changes trigger required invalidation",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CACHE-005",
+      "category": "IT-08",
+      "rule": "Cache refresh follows configured policy",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CACHE-006",
+      "category": "IT-08",
+      "rule": "Cache keys are isolated between tenants",
+      "conditional": false,
+      "requires": [
+        "multi-tenant"
+      ],
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CACHE-007",
+      "category": "IT-08",
+      "rule": "Cache failure follows specified fallback policy",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CACHE-008",
+      "category": "IT-08",
+      "rule": "Concurrent cache loading follows stampede protection policy",
+      "conditional": true,
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "EXT-001",
+      "category": "IT-09",
+      "rule": "Correct HTTP method and URL are used",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "EXT-002",
+      "category": "IT-09",
+      "rule": "Required headers are transmitted",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "EXT-003",
+      "category": "IT-09",
+      "rule": "Authentication credentials are transmitted correctly",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "EXT-004",
+      "category": "IT-09",
+      "rule": "Request body is serialized correctly",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "EXT-005",
+      "category": "IT-09",
+      "rule": "Response body is deserialized correctly",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "EXT-006",
+      "category": "IT-09",
+      "rule": "External errors are mapped correctly",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "EXT-007",
+      "category": "IT-09",
+      "rule": "Connection and read timeouts are enforced",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "EXT-008",
+      "category": "IT-09",
+      "rule": "Malformed responses are handled correctly",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CONTRACT-001",
+      "category": "IT-10",
+      "rule": "API request conforms to contract",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CONTRACT-002",
+      "category": "IT-10",
+      "rule": "API response conforms to contract",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CONTRACT-003",
+      "category": "IT-10",
+      "rule": "Required fields are present",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CONTRACT-004",
+      "category": "IT-10",
+      "rule": "Field types and formats are correct",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CONTRACT-005",
+      "category": "IT-10",
+      "rule": "Message schema conforms to contract",
+      "conditional": false,
+      "requires": [
+        "messaging"
+      ],
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CONTRACT-006",
+      "category": "IT-10",
+      "rule": "Existing consumer expectations remain compatible",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CONTRACT-007",
+      "category": "IT-10",
+      "rule": "Error responses conform to contract",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "ERR-001",
+      "category": "IT-11",
+      "rule": "Business exceptions map to expected error codes",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "ERR-002",
+      "category": "IT-11",
+      "rule": "Validation errors follow standard response structure",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "ERR-003",
+      "category": "IT-11",
+      "rule": "Unexpected exceptions return controlled responses",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "ERR-004",
+      "category": "IT-11",
+      "rule": "Internal stack traces are not exposed",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "ERR-005",
+      "category": "IT-11",
+      "rule": "Sensitive information is not exposed",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "ERR-006",
+      "category": "IT-11",
+      "rule": "Database exceptions are translated appropriately",
+      "conditional": false,
+      "requires": [
+        "relational-database"
+      ],
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "ERR-007",
+      "category": "IT-11",
+      "rule": "Correlation ID is included when required",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "RES-001",
+      "category": "IT-12",
+      "rule": "Transient failures trigger retries",
+      "conditional": true,
+      "requires": [
+        "external-http-client"
+      ],
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "RES-002",
+      "category": "IT-12",
+      "rule": "Permanent failures are not unnecessarily retried",
+      "conditional": true,
+      "requires": [
+        "external-http-client"
+      ],
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "RES-003",
+      "category": "IT-12",
+      "rule": "Maximum retry attempts are enforced",
+      "conditional": true,
+      "requires": [
+        "external-http-client"
+      ],
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "RES-004",
+      "category": "IT-12",
+      "rule": "Retry backoff follows configured policy",
+      "conditional": true,
+      "requires": [
+        "external-http-client"
+      ],
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "RES-005",
+      "category": "IT-12",
+      "rule": "Circuit breaker opens after configured failures",
+      "conditional": true,
+      "requires": [
+        "external-http-client"
+      ],
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "RES-006",
+      "category": "IT-12",
+      "rule": "Circuit breaker supports recovery",
+      "conditional": true,
+      "requires": [
+        "external-http-client"
+      ],
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "RES-007",
+      "category": "IT-12",
+      "rule": "Bulkhead limits concurrent operations",
+      "conditional": true,
+      "requires": [
+        "external-http-client"
+      ],
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "RES-008",
+      "category": "IT-12",
+      "rule": "Timeout prevents indefinite waiting",
+      "conditional": false,
+      "requires": [
+        "external-http-client"
+      ],
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "RES-009",
+      "category": "IT-12",
+      "rule": "Fallback executes when configured",
+      "conditional": true,
+      "requires": [
+        "external-http-client"
+      ],
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "RES-010",
+      "category": "IT-12",
+      "rule": "Rate limiting rejects excessive requests",
+      "conditional": false,
+      "requires": [
+        "rate-limiter"
+      ],
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "IDEM-001",
+      "category": "IT-13",
+      "rule": "Repeated requests produce one business effect",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "IDEM-002",
+      "category": "IT-13",
+      "rule": "Duplicate messages do not duplicate records",
+      "conditional": false,
+      "requires": [
+        "messaging"
+      ],
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "IDEM-003",
+      "category": "IT-13",
+      "rule": "Concurrent identical requests are handled safely",
+      "conditional": true,
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "IDEM-004",
+      "category": "IT-13",
+      "rule": "Idempotency keys follow retention policy",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "IDEM-005",
+      "category": "IT-13",
+      "rule": "Same key with different payload follows conflict policy",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "IDEM-006",
+      "category": "IT-13",
+      "rule": "Failed operations can be safely retried",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CON-001",
+      "category": "IT-14",
+      "rule": "Concurrent updates do not lose data",
+      "conditional": false,
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CON-002",
+      "category": "IT-14",
+      "rule": "Concurrent inserts preserve uniqueness",
+      "conditional": true,
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CON-003",
+      "category": "IT-14",
+      "rule": "Atomic operations preserve business invariants",
+      "conditional": false,
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CON-004",
+      "category": "IT-14",
+      "rule": "Optimistic locking conflicts are handled",
+      "conditional": true,
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CON-005",
+      "category": "IT-14",
+      "rule": "Pessimistic locking prevents conflicting operations",
+      "conditional": true,
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CON-006",
+      "category": "IT-14",
+      "rule": "Multiple workers cannot claim the same exclusive task",
+      "conditional": false,
+      "requires": [
+        "distributed-lock"
+      ],
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CON-007",
+      "category": "IT-14",
+      "rule": "Concurrent execution preserves business constraints",
+      "conditional": false,
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CON-008",
+      "category": "IT-14",
+      "rule": "Lock contention follows timeout policy",
+      "conditional": true,
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "TENANT-001",
+      "category": "IT-15",
+      "rule": "Tenant A cannot read Tenant B's data",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "TENANT-002",
+      "category": "IT-15",
+      "rule": "Tenant A cannot modify Tenant B's data",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "TENANT-003",
+      "category": "IT-15",
+      "rule": "Tenant A cannot delete Tenant B's data",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "TENANT-004",
+      "category": "IT-15",
+      "rule": "Database queries respect tenant boundaries",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "TENANT-005",
+      "category": "IT-15",
+      "rule": "Cache keys include required tenant context",
+      "conditional": false,
+      "requires": [
+        "cache"
+      ],
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "TENANT-006",
+      "category": "IT-15",
+      "rule": "Messages propagate required tenant context",
+      "conditional": false,
+      "requires": [
+        "messaging"
+      ],
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "TENANT-007",
+      "category": "IT-15",
+      "rule": "Missing tenant context is rejected",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "TENANT-008",
+      "category": "IT-15",
+      "rule": "Asynchronous execution preserves tenant context",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "TENANT-009",
+      "category": "IT-15",
+      "rule": "Tenant context does not leak between requests",
+      "conditional": false,
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "MIG-001",
+      "category": "IT-16",
+      "rule": "Migrations succeed on an empty database",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "MIG-002",
+      "category": "IT-16",
+      "rule": "Migrations succeed on an existing database",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "MIG-003",
+      "category": "IT-16",
+      "rule": "Migration checksums are valid",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "MIG-004",
+      "category": "IT-16",
+      "rule": "Existing data is preserved during migration",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "MIG-005",
+      "category": "IT-16",
+      "rule": "Required indexes and constraints are created",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "MIG-006",
+      "category": "IT-16",
+      "rule": "Application works against the migrated schema",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "MIG-007",
+      "category": "IT-16",
+      "rule": "Previous application version remains compatible when required",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CONS-001",
+      "category": "IT-17",
+      "rule": "Related records remain consistent",
+      "conditional": false,
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CONS-002",
+      "category": "IT-17",
+      "rule": "Business data and outbox events commit atomically",
+      "conditional": false,
+      "requires": [
+        "transactional-outbox"
+      ],
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        },
+        {
+          "tool": "conftest",
+          "rule": "integration.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ]
+    },
+    {
+      "id": "CONS-003",
+      "category": "IT-17",
+      "rule": "Rolled-back operations do not produce committed outbox events",
+      "conditional": false,
+      "requires": [
+        "transactional-outbox"
+      ],
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        },
+        {
+          "tool": "conftest",
+          "rule": "integration.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ]
+    },
+    {
+      "id": "CONS-004",
+      "category": "IT-17",
+      "rule": "Outbox events are eventually published",
+      "conditional": false,
+      "requires": [
+        "transactional-outbox"
+      ],
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CONS-005",
+      "category": "IT-17",
+      "rule": "Event consumers converge to expected state",
+      "conditional": true,
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CONS-006",
+      "category": "IT-17",
+      "rule": "Saga compensation restores specified business invariants",
+      "conditional": false,
+      "requires": [
+        "saga"
+      ],
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CONS-007",
+      "category": "IT-17",
+      "rule": "Cache and database converge after updates",
+      "conditional": false,
+      "requires": [
+        "cache"
+      ],
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CONS-008",
+      "category": "IT-17",
+      "rule": "Recovery does not produce duplicate business effects",
+      "conditional": false,
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "JOB-001",
+      "category": "IT-18",
+      "rule": "Job processes eligible records",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "JOB-002",
+      "category": "IT-18",
+      "rule": "Job ignores ineligible records",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "JOB-003",
+      "category": "IT-18",
+      "rule": "Failed execution follows retry policy",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "JOB-004",
+      "category": "IT-18",
+      "rule": "Repeated execution is safe",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "JOB-005",
+      "category": "IT-18",
+      "rule": "Multiple instances respect distributed scheduling policy",
+      "conditional": true,
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "JOB-006",
+      "category": "IT-18",
+      "rule": "Execution respects timezone configuration",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "JOB-007",
+      "category": "IT-18",
+      "rule": "Interrupted jobs follow recovery policy",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CFG-001",
+      "category": "IT-19",
+      "rule": "Configuration properties bind correctly",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CFG-002",
+      "category": "IT-19",
+      "rule": "Required properties are validated",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CFG-003",
+      "category": "IT-19",
+      "rule": "Invalid configuration is rejected",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CFG-004",
+      "category": "IT-19",
+      "rule": "Environment overrides work correctly",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CFG-005",
+      "category": "IT-19",
+      "rule": "Profile-specific beans are loaded correctly",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CFG-006",
+      "category": "IT-19",
+      "rule": "Conditional beans follow configuration",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CFG-007",
+      "category": "IT-19",
+      "rule": "Disabled features remain inactive",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "OBS-001",
+      "category": "IT-20",
+      "rule": "Required request metrics are recorded",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "OBS-002",
+      "category": "IT-20",
+      "rule": "Error metrics are recorded",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "OBS-003",
+      "category": "IT-20",
+      "rule": "Business metrics are updated",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "OBS-004",
+      "category": "IT-20",
+      "rule": "Trace context propagates across service calls",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "OBS-005",
+      "category": "IT-20",
+      "rule": "Trace context propagates through messages",
+      "conditional": false,
+      "requires": [
+        "messaging"
+      ],
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "OBS-006",
+      "category": "IT-20",
+      "rule": "Structured logs contain required fields",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "OBS-007",
+      "category": "IT-20",
+      "rule": "Logs exclude specified sensitive data",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "OBS-008",
+      "category": "IT-20",
+      "rule": "Health indicators reflect dependency state",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "FLOW-001",
+      "category": "IT-21",
+      "rule": "Successful workflow reaches expected final state",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "FLOW-002",
+      "category": "IT-21",
+      "rule": "Invalid state transitions are rejected",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "FLOW-003",
+      "category": "IT-21",
+      "rule": "Required business side effects are generated",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "FLOW-004",
+      "category": "IT-21",
+      "rule": "Failed workflow reaches expected failure state",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "FLOW-005",
+      "category": "IT-21",
+      "rule": "Compensation executes when required",
+      "conditional": true,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "FLOW-006",
+      "category": "IT-21",
+      "rule": "Interrupted workflow can recover",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "FLOW-007",
+      "category": "IT-21",
+      "rule": "Business invariants survive repeated execution",
+      "conditional": false,
+      "assurance": "deterministic",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "DIST-001",
+      "category": "IT-22",
+      "rule": "Distributed lock prevents simultaneous ownership within its specified guarantees",
+      "conditional": false,
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "DIST-002",
+      "category": "IT-22",
+      "rule": "Lock is released after successful execution",
+      "conditional": false,
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "DIST-003",
+      "category": "IT-22",
+      "rule": "Lock is released after failed execution",
+      "conditional": false,
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "DIST-004",
+      "category": "IT-22",
+      "rule": "Expired leases permit recovery",
+      "conditional": false,
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "DIST-005",
+      "category": "IT-22",
+      "rule": "Non-owners cannot release another owner's lock",
+      "conditional": false,
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "DIST-006",
+      "category": "IT-22",
+      "rule": "Stale workers cannot commit protected changes when fencing is required",
+      "conditional": true,
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "RESOURCE-001",
+      "category": "IT-23",
+      "rule": "Database connections return to connection pool",
+      "conditional": false,
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "RESOURCE-002",
+      "category": "IT-23",
+      "rule": "Connection pool limits are enforced",
+      "conditional": false,
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "RESOURCE-003",
+      "category": "IT-23",
+      "rule": "HTTP connections are released or reused",
+      "conditional": false,
+      "requires": [
+        "external-http-client"
+      ],
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "RESOURCE-004",
+      "category": "IT-23",
+      "rule": "Worker pool capacity is respected",
+      "conditional": true,
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "RESOURCE-005",
+      "category": "IT-23",
+      "rule": "Message consumers shut down correctly",
+      "conditional": false,
+      "requires": [
+        "messaging"
+      ],
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "RESOURCE-006",
+      "category": "IT-23",
+      "rule": "Application supports graceful shutdown",
+      "conditional": false,
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "RESOURCE-007",
+      "category": "IT-23",
+      "rule": "Resources are released after failed operations",
+      "conditional": false,
+      "assurance": "partial",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    }
+  ]
+}

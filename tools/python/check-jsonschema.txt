@@ -1,0 +1,3 @@
+# Installed by `python3 scripts/tools.py path check-jsonschema` into its own venv.
+# The top-level version is pinned; transitive dependencies are resolved by pip.
+check-jsonschema==0.40.0

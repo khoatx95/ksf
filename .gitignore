@@ -1,0 +1,15 @@
+/.cache/
+/build/
+/tools/archunit/target/
+__pycache__/
+/.scannerwork/
+/.sonar/
+/.schemathesis/
+/tools/spectral/node_modules/
+/tools/asyncapi-diff/node_modules/
+/tools/prd/node_modules/
+# Local, uncommitted application at the repository root; src/main/resources holds local credentials.
+/src/
+/target/
+# Local delivery state: the deployed and previous digest of each service (DEC-013 K24).
+/deploy/local/.state/

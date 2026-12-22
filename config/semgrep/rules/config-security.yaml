@@ -1,0 +1,70 @@
+rules:
+  - id: kbi.config.actuator-exposure-all
+    message: >-
+      Every Actuator endpoint is exposed over HTTP (CONFIG-01). List the approved endpoints, for
+      example health,info,prometheus.
+    severity: ERROR
+    languages: [yaml]
+    metadata:
+      security-rules: [CONFIG-01, CONFIG-08]
+      decision: DEC-008
+    patterns:
+      - pattern-either:
+          - pattern: |
+              management:
+                endpoints:
+                  web:
+                    exposure:
+                      include: $VALUE
+          - pattern: |
+              management.endpoints.web.exposure.include: $VALUE
+      - metavariable-regex:
+          metavariable: $VALUE
+          regex: (?s)^\[?.*['"]?\*['"]?.*$
+      - focus-metavariable: $VALUE
+  - id: kbi.properties.actuator-exposure-all
+    message: >-
+      Every Actuator endpoint is exposed over HTTP (CONFIG-01). List the approved endpoints, for
+      example health,info,prometheus.
+    severity: ERROR
+    languages: [generic]
+    paths:
+      include: ["*.properties"]
+    metadata:
+      security-rules: [CONFIG-01, CONFIG-08]
+      decision: DEC-008
+    pattern-regex: (?m)^[ \t]*management\.endpoints\.web\.exposure\.include[ \t]*[=:][ \t]*(?:[^\n]*,)?[ \t]*\*
+
+  - id: kbi.config.error-stacktrace
+    message: >-
+      Error responses can include stack traces (CONFIG-05). Use never; diagnose with logs and
+      traces instead.
+    severity: ERROR
+    languages: [yaml]
+    metadata:
+      security-rules: [CONFIG-05]
+      decision: DEC-008
+    patterns:
+      - pattern-either:
+          - pattern: |
+              server:
+                error:
+                  include-stacktrace: $VALUE
+          - pattern: |
+              server.error.include-stacktrace: $VALUE
+      - metavariable-regex:
+          metavariable: $VALUE
+          regex: (?i)^['"]?(always|on[-_]param|on[-_]trace[-_]param)['"]?$
+      - focus-metavariable: $VALUE
+  - id: kbi.properties.error-stacktrace
+    message: >-
+      Error responses can include stack traces (CONFIG-05). Use never; diagnose with logs and
+      traces instead.
+    severity: ERROR
+    languages: [generic]
+    paths:
+      include: ["*.properties"]
+    metadata:
+      security-rules: [CONFIG-05]
+      decision: DEC-008
+    pattern-regex: (?im)^[ \t]*server\.error\.include-stacktrace[ \t]*[=:][ \t]*(always|on[-_]param|on[-_]trace[-_]param)\b

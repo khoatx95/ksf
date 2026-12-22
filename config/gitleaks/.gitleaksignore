@@ -1,0 +1,2 @@
+# Approved gitleaks findings, one fingerprint each (commit:file:rule:line). Every entry needs a
+# decided record in knowledge/decisions; other findings still fail.

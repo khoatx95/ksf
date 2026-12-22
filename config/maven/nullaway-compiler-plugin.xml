@@ -1,0 +1,33 @@
+<!-- Error Prone's default checks and NullAway in JSpecify mode (knowledge/decisions/DEC-004 Q5, DEC-013 K22;
+     config/maven/README.md).
+     Copy into the service's root pom.xml under build/plugins (or pluginManagement), and copy
+     config/maven/jvm.config to the service's .mvn/jvm.config. scripts/test-null-safety.py builds
+     this exact fragment. -->
+<plugin>
+  <groupId>org.apache.maven.plugins</groupId>
+  <artifactId>maven-compiler-plugin</artifactId>
+  <configuration>
+    <compilerArgs>
+      <arg>-XDcompilePolicy=simple</arg>
+      <arg>--should-stop=ifError=FLOW</arg>
+      <!-- Required by Error Prone on JDK 21. -->
+      <arg>-XDaddTypeAnnotationsToSymbol=true</arg>
+      <!-- Every warning fails the build, including warning-level Error Prone findings (DEC-013 K22). -->
+      <arg>-Werror</arg>
+      <!-- Error Prone's default checks and NullAway (DEC-013 K22, DEC-004 Q5). -->
+      <arg>-Xplugin:ErrorProne -Xep:NullAway:ERROR -XepOpt:NullAway:OnlyNullMarked=true -XepOpt:NullAway:JSpecifyMode=true</arg>
+    </compilerArgs>
+    <annotationProcessorPaths>
+      <path>
+        <groupId>com.google.errorprone</groupId>
+        <artifactId>error_prone_core</artifactId>
+        <version>2.53.0</version>
+      </path>
+      <path>
+        <groupId>com.uber.nullaway</groupId>
+        <artifactId>nullaway</artifactId>
+        <version>0.14.4</version>
+      </path>
+    </annotationProcessorPaths>
+  </configuration>
+</plugin>

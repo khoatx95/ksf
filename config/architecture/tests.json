@@ -1,0 +1,2155 @@
+{
+  "$schema": "../schemas/architecture-tests.schema.json",
+  "description": "Architecture test catalog rule -> verification (knowledge/architecture/06-architecture-tests.md, DEC-006). Validated by scripts/check-architecture-registry.py.",
+  "tests": [
+    {
+      "id": "ARCH-LAYER-001",
+      "rule": "Domain must not depend on application.",
+      "category": "Layer architecture",
+      "catalogTools": [
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-DEPENDENCY-DIRECTION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "The core is checked by package role, not by business meaning."
+    },
+    {
+      "id": "ARCH-LAYER-002",
+      "rule": "Domain must not depend on adapters.",
+      "category": "Layer architecture",
+      "catalogTools": [
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-DEPENDENCY-DIRECTION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "The core is checked by package role, not by business meaning."
+    },
+    {
+      "id": "ARCH-LAYER-003",
+      "rule": "Application must not depend on adapters.",
+      "category": "Layer architecture",
+      "catalogTools": [
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-DEPENDENCY-DIRECTION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "The core is checked by package role, not by business meaning."
+    },
+    {
+      "id": "ARCH-LAYER-004",
+      "rule": "Inbound adapters must not depend on outbound adapters.",
+      "category": "Layer architecture",
+      "catalogTools": [
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-DEPENDENCY-DIRECTION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-ADAPTER-SEPARATION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Runtime calls through shared infrastructure are not visible in bytecode."
+    },
+    {
+      "id": "ARCH-LAYER-005",
+      "rule": "Outbound adapters must not depend on inbound adapters.",
+      "category": "Layer architecture",
+      "catalogTools": [
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-DEPENDENCY-DIRECTION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-ADAPTER-SEPARATION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Runtime calls through shared infrastructure are not visible in bytecode."
+    },
+    {
+      "id": "ARCH-LAYER-006",
+      "rule": "Controllers must not directly access persistence repositories.",
+      "category": "Layer architecture",
+      "catalogTools": [
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "PATTERN-PERSISTENCE-ADAPTER",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-DEPENDENCY-DIRECTION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Reflection and configuration strings are not analyzed."
+    },
+    {
+      "id": "ARCH-LAYER-007",
+      "rule": "Application must access infrastructure through outbound ports.",
+      "category": "Layer architecture",
+      "catalogTools": [
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-IO",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "The forbidden core namespaces name known SDKs only; a new SDK must be added to the list."
+    },
+    {
+      "id": "ARCH-PKG-001",
+      "rule": "Controllers reside in web adapters.",
+      "category": "Package structure",
+      "catalogTools": [
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-COMPONENT-PLACEMENT",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Controllers declared through application-defined meta-annotations are not recognized."
+    },
+    {
+      "id": "ARCH-PKG-002",
+      "rule": "Use case implementations reside in application packages.",
+      "category": "Package structure",
+      "catalogTools": [
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-COMPONENT-PLACEMENT",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "PATTERN-PORT-IMPLEMENTATIONS",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Use cases implemented by lambdas are not classes and are not checked."
+    },
+    {
+      "id": "ARCH-PKG-003",
+      "rule": "Domain models reside in domain packages.",
+      "category": "Package structure",
+      "catalogTools": [
+        "ArchUnit"
+      ],
+      "state": "manual",
+      "verifiers": [],
+      "manualReview": "Whether a type is a domain model is a business judgment; ARCH-SOURCE-STRUCTURE only requires every class to sit in a documented responsibility package. Review new types in domain.model against the code architecture."
+    },
+    {
+      "id": "ARCH-PKG-004",
+      "rule": "JPA entities reside in persistence adapters.",
+      "category": "Package structure",
+      "catalogTools": [
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-COMPONENT-PLACEMENT",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "PATTERN-PERSISTENCE-ADAPTER",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Mappings declared in XML (orm.xml) are not analyzed."
+    },
+    {
+      "id": "ARCH-PKG-005",
+      "rule": "Kafka consumers reside in messaging adapters.",
+      "category": "Package structure",
+      "catalogTools": [
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-COMPONENT-PLACEMENT",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Listeners registered programmatically, without the listener annotations, are not recognized."
+    },
+    {
+      "id": "ARCH-PKG-006",
+      "rule": "Configuration classes reside in approved configuration packages.",
+      "category": "Package structure",
+      "catalogTools": [
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-COMPONENT-PLACEMENT",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Configuration through application-defined meta-annotations is not recognized."
+    },
+    {
+      "id": "ARCH-PKG-007",
+      "rule": "Repository ports reside in outbound port packages.",
+      "category": "Package structure",
+      "catalogTools": [
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-PORT-INTERFACES",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-COMPONENT-PLACEMENT",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Repository ports are outbound ports by the code architecture; whether an interface is a repository port is a naming and review question."
+    },
+    {
+      "id": "ARCH-NAME-001",
+      "rule": "Controllers end with Controller.",
+      "category": "Naming conventions",
+      "catalogTools": [
+        "ArchUnit",
+        "Checkstyle"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-NAMING",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Names express roles, not correctness."
+    },
+    {
+      "id": "ARCH-NAME-002",
+      "rule": "Use case interfaces end with UseCase.",
+      "category": "Naming conventions",
+      "catalogTools": [
+        "ArchUnit",
+        "Checkstyle"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-NAMING",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Names express roles, not correctness."
+    },
+    {
+      "id": "ARCH-NAME-003",
+      "rule": "Repository interfaces end with Repository.",
+      "category": "Naming conventions",
+      "catalogTools": [
+        "ArchUnit",
+        "Checkstyle"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-NAMING",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Applies to Spring Data repository interfaces; outbound port names are free."
+    },
+    {
+      "id": "ARCH-NAME-004",
+      "rule": "Persistence entities end with Entity.",
+      "category": "Naming conventions",
+      "catalogTools": [
+        "ArchUnit",
+        "Checkstyle"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-NAMING",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Names express roles, not correctness."
+    },
+    {
+      "id": "ARCH-NAME-005",
+      "rule": "Kafka consumers end with Consumer.",
+      "category": "Naming conventions",
+      "catalogTools": [
+        "ArchUnit",
+        "Checkstyle"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-NAMING",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Names express roles, not correctness."
+    },
+    {
+      "id": "ARCH-NAME-006",
+      "rule": "Domain events end with Event.",
+      "category": "Naming conventions",
+      "catalogTools": [
+        "ArchUnit",
+        "Checkstyle"
+      ],
+      "state": "deferred",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "unverified": "Domain events have no designation yet (DEC-005), and the pattern catalog's example PaymentCompleted has no suffix. Decide the designation and suffix when a service declares the Domain Event pattern (DEC-006)."
+    },
+    {
+      "id": "ARCH-NAME-007",
+      "rule": "Configuration classes end with Config.",
+      "category": "Naming conventions",
+      "catalogTools": [
+        "ArchUnit",
+        "Checkstyle"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-NAMING",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "The application class (@SpringBootApplication) is exempt."
+    },
+    {
+      "id": "ARCH-NAME-008",
+      "rule": "Mapper interfaces end with Mapper.",
+      "category": "Naming conventions",
+      "catalogTools": [
+        "ArchUnit",
+        "Checkstyle"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-NAMING",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Applies to MapStruct mappers; hand-written mappers are free."
+    },
+    {
+      "id": "ARCH-CYCLE-001",
+      "rule": "Business modules must not have cyclic dependencies.",
+      "category": "Cyclic dependencies",
+      "catalogTools": [
+        "ArchUnit",
+        "Spring Modulith",
+        "Spring context tests"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-SERVICE-ISOLATION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-NO-PACKAGE-CYCLES",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Services are the business modules; feature modules inside one service are not declared."
+    },
+    {
+      "id": "ARCH-CYCLE-002",
+      "rule": "Architectural layers must not have cyclic dependencies.",
+      "category": "Cyclic dependencies",
+      "catalogTools": [
+        "ArchUnit",
+        "Spring Modulith",
+        "Spring context tests"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-DEPENDENCY-DIRECTION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "The dependency table is acyclic between roles; cycles inside a role are caught by ARCH-NO-PACKAGE-CYCLES."
+    },
+    {
+      "id": "ARCH-CYCLE-003",
+      "rule": "Packages within a defined scope must not form cycles.",
+      "category": "Cyclic dependencies",
+      "catalogTools": [
+        "ArchUnit",
+        "Spring Modulith",
+        "Spring context tests"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-NO-PACKAGE-CYCLES",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Classes within one package may refer to each other (DEC-003)."
+    },
+    {
+      "id": "ARCH-CYCLE-004",
+      "rule": "Spring beans must not have circular dependencies.",
+      "category": "Cyclic dependencies",
+      "catalogTools": [
+        "ArchUnit",
+        "Spring Modulith",
+        "Spring context tests"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "config.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ],
+      "unverified": "Constructor injection and Spring Boot's default reject bean cycles at startup; a context test proves it once a service exists. Programmatic SpringApplication settings are not analyzed."
+    },
+    {
+      "id": "ARCH-MOD-001",
+      "rule": "Modules communicate through exposed APIs.",
+      "category": "Module boundaries",
+      "catalogTools": [
+        "Spring Modulith",
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-SERVICE-ISOLATION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "conftest",
+          "rule": "build.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ],
+      "unverified": "Services may depend only on published contracts; that runtime calls use them needs contract tests."
+    },
+    {
+      "id": "ARCH-MOD-002",
+      "rule": "Modules must not access other modules' internal classes.",
+      "category": "Module boundaries",
+      "catalogTools": [
+        "Spring Modulith",
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-SERVICE-ISOLATION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Generated clients must stay outside another service's base package."
+    },
+    {
+      "id": "ARCH-MOD-003",
+      "rule": "Modules must not directly access other modules' repositories.",
+      "category": "Module boundaries",
+      "catalogTools": [
+        "Spring Modulith",
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-SERVICE-ISOLATION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Access to another service's tables through the database needs permission tests (ARCH-DB-008)."
+    },
+    {
+      "id": "ARCH-MOD-004",
+      "rule": "Module dependencies must be explicitly allowed.",
+      "category": "Module boundaries",
+      "catalogTools": [
+        "Spring Modulith",
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-SERVICE-ISOLATION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "conftest",
+          "rule": "build.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ],
+      "unverified": "No code or artifact dependency between services is allowed at all; contract dependencies are declared in api/."
+    },
+    {
+      "id": "ARCH-MOD-005",
+      "rule": "Shared modules must not depend on business modules.",
+      "category": "Module boundaries",
+      "catalogTools": [
+        "Spring Modulith",
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-NO-CATCH-ALL",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "No catch-all package (common, shared, util, utils, helper, helpers, misc) exists in any service, so no shared module can depend on business modules (DEC-013 K33 Q2). A real shared module needs a decision and its own dependency rule."
+    },
+    {
+      "id": "ARCH-MOD-006",
+      "rule": "Module implementation details remain encapsulated.",
+      "category": "Module boundaries",
+      "catalogTools": [
+        "Spring Modulith",
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-ADAPTER-SEPARATION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-BOOTSTRAP-ISOLATION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-SERVICE-ISOLATION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Visibility inside an adapter group is not checked."
+    },
+    {
+      "id": "ARCH-FW-001",
+      "rule": "Domain must not depend on Spring Framework.",
+      "category": "Framework isolation",
+      "catalogTools": [
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Applies to the whole core (domain and application)."
+    },
+    {
+      "id": "ARCH-FW-002",
+      "rule": "Domain must not depend on Spring Data.",
+      "category": "Framework isolation",
+      "catalogTools": [
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Applies to the whole core (domain and application)."
+    },
+    {
+      "id": "ARCH-FW-003",
+      "rule": "Domain must not depend on JPA or Hibernate.",
+      "category": "Framework isolation",
+      "catalogTools": [
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Applies to the whole core (domain and application)."
+    },
+    {
+      "id": "ARCH-FW-004",
+      "rule": "Domain must not depend on Kafka.",
+      "category": "Framework isolation",
+      "catalogTools": [
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Applies to the whole core (domain and application)."
+    },
+    {
+      "id": "ARCH-FW-005",
+      "rule": "Domain must not depend on Redis.",
+      "category": "Framework isolation",
+      "catalogTools": [
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Jedis, Lettuce and Redisson are listed; other Redis clients must be added."
+    },
+    {
+      "id": "ARCH-FW-006",
+      "rule": "Domain must not depend on HTTP clients.",
+      "category": "Framework isolation",
+      "catalogTools": [
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-IO",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "The JDK, Apache, OkHttp, Retrofit, Feign and Spring clients are listed; other clients must be added."
+    },
+    {
+      "id": "ARCH-FW-007",
+      "rule": "Domain must not depend on serialization frameworks.",
+      "category": "Framework isolation",
+      "catalogTools": [
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Jackson 2 and 3, Gson, JSON-B and JSON-P are listed; other serialization libraries must be added."
+    },
+    {
+      "id": "ARCH-DI-001",
+      "rule": "Spring components must not use field injection.",
+      "category": "Dependency injection",
+      "catalogTools": [
+        "ArchUnit",
+        "PMD"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "CODE-EXPLICIT-DEPENDENCIES",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Lombok-generated or reflective injection is not analyzed."
+    },
+    {
+      "id": "ARCH-DI-002",
+      "rule": "Application services depend on outbound ports rather than adapter implementations.",
+      "category": "Dependency injection",
+      "catalogTools": [
+        "ArchUnit",
+        "PMD"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-DEPENDENCY-DIRECTION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "The core is checked by package role."
+    },
+    {
+      "id": "ARCH-DI-003",
+      "rule": "Controllers depend on approved application interfaces.",
+      "category": "Dependency injection",
+      "catalogTools": [
+        "ArchUnit",
+        "PMD"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-DEPENDENCY-DIRECTION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Inbound adapters may use inbound ports, application models and domain types."
+    },
+    {
+      "id": "ARCH-DI-004",
+      "rule": "Infrastructure implementations implement corresponding ports.",
+      "category": "Dependency injection",
+      "catalogTools": [
+        "ArchUnit",
+        "PMD"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "PATTERN-PORT-IMPLEMENTATIONS",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-COMPONENT-PLACEMENT",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Whether an adapter's behavior satisfies the port contract needs adapter tests."
+    },
+    {
+      "id": "ARCH-DI-005",
+      "rule": "Business components must not use ApplicationContext as a service locator.",
+      "category": "Dependency injection",
+      "catalogTools": [
+        "ArchUnit",
+        "PMD"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-WIRING",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Lookups through other APIs, such as a static holder, are not recognized."
+    },
+    {
+      "id": "ARCH-DI-006",
+      "rule": "Spring components must not directly instantiate managed dependencies.",
+      "category": "Dependency injection",
+      "catalogTools": [
+        "ArchUnit",
+        "PMD"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-WIRING",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Construction through reflection or factories is not analyzed."
+    },
+    {
+      "id": "ARCH-DB-001",
+      "rule": "Controllers must not access repositories directly.",
+      "category": "Persistence architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "integration tests",
+        "database permission checks"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "PATTERN-PERSISTENCE-ADAPTER",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Reflection and configuration strings are not analyzed."
+    },
+    {
+      "id": "ARCH-DB-002",
+      "rule": "Domain must not access EntityManager.",
+      "category": "Persistence architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "integration tests",
+        "database permission checks"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Applies to the whole core."
+    },
+    {
+      "id": "ARCH-DB-003",
+      "rule": "Application must not access JdbcTemplate directly.",
+      "category": "Persistence architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "integration tests",
+        "database permission checks"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Applies to the whole core."
+    },
+    {
+      "id": "ARCH-DB-004",
+      "rule": "JPA entities must not be exposed through controllers.",
+      "category": "Persistence architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "integration tests",
+        "database permission checks"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "PATTERN-PERSISTENCE-ADAPTER",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-ADAPTER-SEPARATION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Entities reached through Object or reflection, for example in generic responses, are not analyzed."
+    },
+    {
+      "id": "ARCH-DB-005",
+      "rule": "Database-specific implementations reside in persistence adapters.",
+      "category": "Persistence architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "integration tests",
+        "database permission checks"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-COMPONENT-PLACEMENT",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "PATTERN-PERSISTENCE-ADAPTER",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Database-specific SQL in strings is not analyzed."
+    },
+    {
+      "id": "ARCH-DB-006",
+      "rule": "Spring Data repositories must not reside in the domain.",
+      "category": "Persistence architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "integration tests",
+        "database permission checks"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Applies to the whole core."
+    },
+    {
+      "id": "ARCH-DB-007",
+      "rule": "Database access occurs through approved repository abstractions.",
+      "category": "Persistence architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "integration tests",
+        "database permission checks"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-COMPONENT-PLACEMENT",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "PATTERN-PERSISTENCE-ADAPTER",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Persistence APIs are confined to the persistence adapter; which abstraction it uses inside is free."
+    },
+    {
+      "id": "ARCH-DB-008",
+      "rule": "Services must not directly access databases owned by other services.",
+      "category": "Persistence architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "integration tests",
+        "database permission checks"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "compose.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        },
+        {
+          "tool": "data-isolation",
+          "rule": "cross-service-access",
+          "gate": true,
+          "check": "scripts/test-deployed.py"
+        }
+      ],
+      "unverified": "Each database is on an internal Compose network that only its service joins (compose.rego), and the deployed-service tests show that another service's network cannot reach it and another service's runtime and owner roles are refused by it (DEC-013 K9). A deployment outside Compose needs its own network and credential policy."
+    },
+    {
+      "id": "ARCH-TX-001",
+      "rule": "Controllers must not declare transactions.",
+      "category": "Transaction boundaries",
+      "catalogTools": [
+        "ArchUnit",
+        "SonarQube",
+        "integration tests"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-TRANSACTIONS",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Composed transactional annotations are not recognized."
+    },
+    {
+      "id": "ARCH-TX-002",
+      "rule": "Domain services must not declare Spring transactions.",
+      "category": "Transaction boundaries",
+      "catalogTools": [
+        "ArchUnit",
+        "SonarQube",
+        "integration tests"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Applies to the whole core."
+    },
+    {
+      "id": "ARCH-TX-003",
+      "rule": "Transaction boundaries reside in approved layers.",
+      "category": "Transaction boundaries",
+      "catalogTools": [
+        "ArchUnit",
+        "SonarQube",
+        "integration tests"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-TRANSACTIONS",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "That bootstrap applies transactions at the use-case boundary needs integration tests."
+    },
+    {
+      "id": "ARCH-TX-004",
+      "rule": "Transactional methods avoid ineffective proxy-based self-invocation.",
+      "category": "Transaction boundaries",
+      "catalogTools": [
+        "ArchUnit",
+        "SonarQube",
+        "integration tests"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-TRANSACTIONS",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Self-invocation through another reference to the same object is not distinguished from a call through the proxy."
+    },
+    {
+      "id": "ARCH-TX-005",
+      "rule": "External network calls must not occur inside transactions unless approved.",
+      "category": "Transaction boundaries",
+      "catalogTools": [
+        "ArchUnit",
+        "SonarQube",
+        "integration tests"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "first-service",
+      "verifiers": [],
+      "applicableWhen": "The first service exists under services/, with its build and behavior tests. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "ARCH-TX-006",
+      "rule": "Transaction propagation follows approved policies.",
+      "category": "Transaction boundaries",
+      "catalogTools": [
+        "ArchUnit",
+        "SonarQube",
+        "integration tests"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-TRANSACTIONS",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Only the default propagation (REQUIRED) in production code (DEC-013 K11 Q5). Propagation set through XML or reflection is not seen."
+    },
+    {
+      "id": "ARCH-API-001",
+      "rule": "Controllers expose approved response DTOs.",
+      "category": "API architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "Spectral",
+        "OpenAPI Diff",
+        "MockMvc"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "PATTERN-PERSISTENCE-ADAPTER",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-DEPENDENCY-DIRECTION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Which response types are approved DTOs is not decided beyond excluding persistence types; MockMvc contract tests need an HTTP service."
+    },
+    {
+      "id": "ARCH-API-002",
+      "rule": "Controllers must not expose persistence entities.",
+      "category": "API architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "Spectral",
+        "OpenAPI Diff",
+        "MockMvc"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "PATTERN-PERSISTENCE-ADAPTER",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Entities reached through Object or reflection are not analyzed."
+    },
+    {
+      "id": "ARCH-API-003",
+      "rule": "API request models reside in approved packages.",
+      "category": "API architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "Spectral",
+        "OpenAPI Diff",
+        "MockMvc"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-DEPENDENCY-DIRECTION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-ADAPTER-SEPARATION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Request models live in adapter.in.web or application.model; which one a type uses is a review question."
+    },
+    {
+      "id": "ARCH-API-004",
+      "rule": "REST endpoints follow versioning policies.",
+      "category": "API architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "Spectral",
+        "OpenAPI Diff",
+        "MockMvc"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "openapi-diff",
+          "rule": "backward-compatibility",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        },
+        {
+          "tool": "spectral",
+          "rule": "spectral:oas",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        }
+      ],
+      "unverified": "Incompatible changes need a new major API version (DEC-002); the version scheme itself is a standards decision (STD-API-06)."
+    },
+    {
+      "id": "ARCH-API-005",
+      "rule": "Exception handling uses approved mechanisms.",
+      "category": "API architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "Spectral",
+        "OpenAPI Diff",
+        "MockMvc"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "CODE-CONSISTENT-ERROR-HANDLING",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "spectral",
+          "rule": "kbi-problem-details",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        }
+      ],
+      "unverified": "That responses are problem details at run time needs MockMvc tests."
+    },
+    {
+      "id": "ARCH-API-006",
+      "rule": "Public APIs comply with OpenAPI specifications.",
+      "category": "API architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "Spectral",
+        "OpenAPI Diff",
+        "MockMvc"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "spectral",
+          "rule": "spectral:oas",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        }
+      ],
+      "unverified": "The contract is linted; that the running service matches it needs contract tests."
+    },
+    {
+      "id": "ARCH-API-007",
+      "rule": "API changes must not introduce unapproved breaking changes.",
+      "category": "API architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "Spectral",
+        "OpenAPI Diff",
+        "MockMvc"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "openapi-diff",
+          "rule": "backward-compatibility",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        },
+        {
+          "tool": "asyncapi-diff",
+          "rule": "backward-compatibility",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        }
+      ],
+      "unverified": "AsyncAPI payload changes are reported but do not fail (DEC-003)."
+    },
+    {
+      "id": "ARCH-API-008",
+      "rule": "Controllers delegate business operations to application services.",
+      "category": "API architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "Spectral",
+        "OpenAPI Diff",
+        "MockMvc"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-DEPENDENCY-DIRECTION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "PATTERN-PERSISTENCE-ADAPTER",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Business logic inside a controller method is a review question; PMD complexity rules limit it."
+    },
+    {
+      "id": "ARCH-SEC-001",
+      "rule": "Protected endpoints enforce authorization.",
+      "category": "Security architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "Semgrep",
+        "Spring Security Test",
+        "Testcontainers"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "Filter chain coverage (CONFIG-07) and the authorization rules of knowledge/standards/16-security-gates.md, required by security and rbac. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
+    },
+    {
+      "id": "ARCH-SEC-002",
+      "rule": "Public endpoints are explicitly approved.",
+      "category": "Security architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "Semgrep",
+        "Spring Security Test",
+        "Testcontainers"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "CONFIG-07 lists each endpoint with its intended policy, public ones included, when a service uses Spring Security. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
+    },
+    {
+      "id": "ARCH-SEC-003",
+      "rule": "Security configuration resides in designated packages.",
+      "category": "Security architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "Semgrep",
+        "Spring Security Test",
+        "Testcontainers"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-COMPONENT-PLACEMENT",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Security configuration through @EnableWebSecurity, @EnableMethodSecurity or @Configuration lives in bootstrap; that it is correct needs Spring Security tests."
+    },
+    {
+      "id": "ARCH-SEC-004",
+      "rule": "Authentication uses approved security components.",
+      "category": "Security architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "Semgrep",
+        "Spring Security Test",
+        "Testcontainers"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-SECURITY-COMPONENTS",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "JWT libraries only in bootstrap and adapter.in.web (ARCH-SEC-03); the AUTHN rules test the resulting behavior. Custom authentication filters are reviewed. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
+    },
+    {
+      "id": "ARCH-SEC-005",
+      "rule": "Cryptographic operations use approved implementations.",
+      "category": "Security architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "Semgrep",
+        "Spring Security Test",
+        "Testcontainers"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-SECURITY-COMPONENTS",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.weak-cryptography",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.hardcoded-crypto-key",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.weak-password-encoder",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        }
+      ],
+      "unverified": "Cryptography only in adapter.out and password encoders only in bootstrap (DEC-008 Q5); prohibited algorithms and fixed keys are blocked. Key management is reviewed."
+    },
+    {
+      "id": "ARCH-SEC-006",
+      "rule": "Tenant-owned resources enforce tenant isolation.",
+      "category": "Security architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "Semgrep",
+        "Spring Security Test",
+        "Testcontainers"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "Rules TENANT-01 to TENANT-09 when a service declares multi-tenant. Tenant filters added by data access frameworks are reviewed. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
+    },
+    {
+      "id": "ARCH-SEC-007",
+      "rule": "Components must not bypass authorization mechanisms.",
+      "category": "Security architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "Semgrep",
+        "Spring Security Test",
+        "Testcontainers"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-SECURITY-COMPONENTS",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "Security context changes only in bootstrap and adapter.in (ARCH-SEC-08); the authorization rules test the behavior. Reflection and custom proxies are not recognized. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
+    },
+    {
+      "id": "ARCH-EVT-001",
+      "rule": "Kafka consumers reside in inbound adapters.",
+      "category": "Event-driven architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "AsyncAPI",
+        "Schema Registry",
+        "Testcontainers"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-COMPONENT-PLACEMENT",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Listeners registered programmatically are not recognized."
+    },
+    {
+      "id": "ARCH-EVT-002",
+      "rule": "Kafka publishers reside in outbound adapters.",
+      "category": "Event-driven architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "AsyncAPI",
+        "Schema Registry",
+        "Testcontainers"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-COMPONENT-PLACEMENT",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Producers other than the listed Kafka, Rabbit, JMS and Spring Cloud Stream types must be added."
+    },
+    {
+      "id": "ARCH-EVT-003",
+      "rule": "Application services publish through approved ports.",
+      "category": "Event-driven architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "AsyncAPI",
+        "Schema Registry",
+        "Testcontainers"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-DEPENDENCY-DIRECTION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "That every event goes through a port is structural; which events are published is a review question."
+    },
+    {
+      "id": "ARCH-EVT-004",
+      "rule": "Domain events must not depend on transport-specific classes.",
+      "category": "Event-driven architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "AsyncAPI",
+        "Schema Registry",
+        "Testcontainers"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Applies to the whole core."
+    },
+    {
+      "id": "ARCH-EVT-005",
+      "rule": "Events conform to registered schemas.",
+      "category": "Event-driven architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "AsyncAPI",
+        "Schema Registry",
+        "Testcontainers"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "spectral",
+          "rule": "spectral:asyncapi",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        }
+      ],
+      "unverified": "AsyncAPI contracts are linted; that messages at run time conform needs broker tests. A schema registry is not adopted."
+    },
+    {
+      "id": "ARCH-EVT-006",
+      "rule": "Event schema changes preserve required compatibility.",
+      "category": "Event-driven architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "AsyncAPI",
+        "Schema Registry",
+        "Testcontainers"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "asyncapi-diff",
+          "rule": "backward-compatibility",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        }
+      ],
+      "unverified": "Payload schema changes are reported but do not fail (DEC-003 follow-up)."
+    },
+    {
+      "id": "ARCH-EVT-007",
+      "rule": "Consumers handle duplicate events correctly.",
+      "category": "Event-driven architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "AsyncAPI",
+        "Schema Registry",
+        "Testcontainers"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "events",
+      "verifiers": [],
+      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "ARCH-EVT-008",
+      "rule": "Consumers follow retry and dead-letter policies.",
+      "category": "Event-driven architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "AsyncAPI",
+        "Schema Registry",
+        "Testcontainers"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "events",
+      "verifiers": [],
+      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "ARCH-EVT-009",
+      "rule": "Database-to-message consistency follows the selected delivery pattern.",
+      "category": "Event-driven architecture",
+      "catalogTools": [
+        "ArchUnit",
+        "AsyncAPI",
+        "Schema Registry",
+        "Testcontainers"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "events",
+      "verifiers": [],
+      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "ARCH-DEP-001",
+      "rule": "Only approved libraries may be used.",
+      "category": "External dependencies",
+      "catalogTools": [
+        "Maven Enforcer",
+        "ArchUnit",
+        "OWASP Dependency-Check",
+        "Trivy",
+        "ORT"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "dependencies.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ],
+      "unverified": "Direct dependencies must belong to an approved Maven group (DEC-013 K23 Q2); transitive dependencies are checked by Trivy for vulnerabilities and licenses, not against the list."
+    },
+    {
+      "id": "ARCH-DEP-002",
+      "rule": "Banned dependencies must not be imported.",
+      "category": "External dependencies",
+      "catalogTools": [
+        "Maven Enforcer",
+        "ArchUnit",
+        "OWASP Dependency-Check",
+        "Trivy",
+        "ORT"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "maven-enforcer",
+          "rule": "bannedDependencies",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Only the listed obsolete libraries are banned; vulnerable versions are covered by Trivy."
+    },
+    {
+      "id": "ARCH-DEP-003",
+      "rule": "Dependency versions follow the approved BOM.",
+      "category": "External dependencies",
+      "catalogTools": [
+        "Maven Enforcer",
+        "ArchUnit",
+        "OWASP Dependency-Check",
+        "Trivy",
+        "ORT"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "operations.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ],
+      "unverified": "Every service's parent is the approved BOM, spring-boot-starter-parent 4.2.0 (DEC-013 K11 Q4). An explicit version that overrides a managed dependency is a review item."
+    },
+    {
+      "id": "ARCH-DEP-004",
+      "rule": "Dependency convergence is enforced where required.",
+      "category": "External dependencies",
+      "catalogTools": [
+        "Maven Enforcer",
+        "ArchUnit",
+        "OWASP Dependency-Check",
+        "Trivy",
+        "ORT"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "maven-enforcer",
+          "rule": "dependencyConvergence",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Applies to every service build."
+    },
+    {
+      "id": "ARCH-DEP-005",
+      "rule": "Circular Maven module dependencies must not exist.",
+      "category": "External dependencies",
+      "catalogTools": [
+        "Maven Enforcer",
+        "ArchUnit",
+        "OWASP Dependency-Check",
+        "Trivy",
+        "ORT"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "build.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ],
+      "unverified": "Maven rejects cyclic module references in a reactor build; build.rego forbids dependencies between services."
+    },
+    {
+      "id": "ARCH-DEP-006",
+      "rule": "Libraries satisfy vulnerability policies.",
+      "category": "External dependencies",
+      "catalogTools": [
+        "Maven Enforcer",
+        "ArchUnit",
+        "OWASP Dependency-Check",
+        "Trivy",
+        "ORT"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "trivy",
+          "rule": "vulnerabilities",
+          "gate": true,
+          "check": "scripts/check-dependencies.sh"
+        }
+      ],
+      "unverified": "HIGH vulnerabilities and CRITICAL ones without a fix are reported only (DEC-002)."
+    },
+    {
+      "id": "ARCH-DEP-007",
+      "rule": "Libraries satisfy license policies.",
+      "category": "External dependencies",
+      "catalogTools": [
+        "Maven Enforcer",
+        "ArchUnit",
+        "OWASP Dependency-Check",
+        "Trivy",
+        "ORT"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "trivy",
+          "rule": "licenses",
+          "gate": true,
+          "check": "scripts/check-dependencies.sh"
+        }
+      ],
+      "unverified": "A dependency whose licenses are all in Trivy's forbidden category fails (DEC-008 Q7). Restricted (GPL, LGPL) and reciprocal licenses are reported only until a distribution policy is decided; ORT is not adopted."
+    },
+    {
+      "id": "ARCH-MS-001",
+      "rule": "Services own their data boundaries.",
+      "category": "Microservices",
+      "catalogTools": [
+        "Pact",
+        "Spring Cloud Contract",
+        "Testcontainers",
+        "Maven Enforcer",
+        "OPA/Conftest"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "compose.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        },
+        {
+          "tool": "data-isolation",
+          "rule": "cross-service-access",
+          "gate": true,
+          "check": "scripts/test-deployed.py"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-SERVICE-ISOLATION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Each database is on an internal Compose network that only its service joins (compose.rego), and the deployed-service tests show that another service's network cannot reach it and another service's runtime and owner roles are refused by it (DEC-013 K9). A deployment outside Compose needs its own network and credential policy."
+    },
+    {
+      "id": "ARCH-MS-002",
+      "rule": "Services communicate through approved protocols.",
+      "category": "Microservices",
+      "catalogTools": [
+        "Pact",
+        "Spring Cloud Contract",
+        "Testcontainers",
+        "Maven Enforcer",
+        "OPA/Conftest"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "jsonschema",
+          "rule": "architecture.schema.json",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        },
+        {
+          "tool": "conftest",
+          "rule": "architecture.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ],
+      "unverified": "Services declare request-response or event-driven communication with matching contracts; protocols at run time need deployment policies."
+    },
+    {
+      "id": "ARCH-MS-003",
+      "rule": "Service interactions comply with published contracts.",
+      "category": "Microservices",
+      "catalogTools": [
+        "Pact",
+        "Spring Cloud Contract",
+        "Testcontainers",
+        "Maven Enforcer",
+        "OPA/Conftest"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "openapi-diff",
+          "rule": "backward-compatibility",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        }
+      ],
+      "unverified": "openapi-diff refuses a breaking change to a contract under services/<name>/api/. Pact is not adopted; how a consumer's stubs are checked against the provider's contract is decided with the first service that calls another."
+    },
+    {
+      "id": "ARCH-MS-004",
+      "rule": "Services must not import another service's internal implementation.",
+      "category": "Microservices",
+      "catalogTools": [
+        "Pact",
+        "Spring Cloud Contract",
+        "Testcontainers",
+        "Maven Enforcer",
+        "OPA/Conftest"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-SERVICE-ISOLATION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "conftest",
+          "rule": "build.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ],
+      "unverified": "Applies to code and Maven artifacts."
+    },
+    {
+      "id": "ARCH-MS-005",
+      "rule": "Synchronous external calls have timeouts.",
+      "category": "Microservices",
+      "catalogTools": [
+        "Pact",
+        "Spring Cloud Contract",
+        "Testcontainers",
+        "Maven Enforcer",
+        "OPA/Conftest"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "A test of the timeout against a delayed dependency (EXT-007, RES-008) comes with the first service that calls another; the evidence gate then requires it."
+    },
+    {
+      "id": "ARCH-MS-006",
+      "rule": "Distributed operations follow approved consistency patterns.",
+      "category": "Microservices",
+      "catalogTools": [
+        "Pact",
+        "Spring Cloud Contract",
+        "Testcontainers",
+        "Maven Enforcer",
+        "OPA/Conftest"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "service-interaction",
+      "applicableWhen": "Services run distributed operations: tests show the selected consistency pattern; services declare their patterns in architecture.json (DEC-005)."
+    },
+    {
+      "id": "ARCH-MS-007",
+      "rule": "Service-to-service communication enforces security policies.",
+      "category": "Microservices",
+      "catalogTools": [
+        "Pact",
+        "Spring Cloud Contract",
+        "Testcontainers",
+        "Maven Enforcer",
+        "OPA/Conftest"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "remote-calls",
+      "verifiers": [],
+      "applicableWhen": "A service calls another service or an external system. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "ARCH-MS-008",
+      "rule": "Service deployments comply with infrastructure policies.",
+      "category": "Microservices",
+      "catalogTools": [
+        "Pact",
+        "Spring Cloud Contract",
+        "Testcontainers",
+        "Maven Enforcer",
+        "OPA/Conftest"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "compose.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        },
+        {
+          "tool": "conftest",
+          "rule": "dockerfile.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ],
+      "unverified": "Compose and Dockerfile policies gate every deployment definition (DEC-013 K24); cluster manifests wait for an environment beyond this machine."
+    }
+  ]
+}

@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kbi.example/schemas/architecture.schema.json",
+  "title": "services/<name>/architecture.json",
+  "description": "ArchUnit registration (config/archunit/README.md) and the declared communication and data architectures of one Java service (DEC-003), and the patterns it adopts (DEC-005). Consistency with code, contracts, the pattern registry and decisions is checked by config/conftest/policy/architecture.rego and patterns.rego.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "basePackage",
+    "buildCommand",
+    "classDirectories",
+    "communication",
+    "data",
+    "patterns"
+  ],
+  "properties": {
+    "basePackage": {
+      "type": "string",
+      "pattern": "^[a-zA-Z_$][\\w$]*(\\.[a-zA-Z_$][\\w$]*)+$"
+    },
+    "buildCommand": {
+      "description": "Compiles all production classes. Java services build with the Maven wrapper (DEC-003 Q4).",
+      "type": "array",
+      "minItems": 2,
+      "prefixItems": [
+        {
+          "const": "./mvnw"
+        }
+      ],
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "classDirectories": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "communication": {
+      "description": "Styles the service takes part in: request-response = it serves HTTP endpoints (OpenAPI contract); event-driven = it publishes or consumes events (AsyncAPI contract).",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "request-response",
+          "event-driven"
+        ]
+      }
+    },
+    "data": {
+      "description": "Data architectures of the capabilities the service owns; empty when it owns no data.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "crud",
+          "event-sourcing"
+        ]
+      }
+    },
+    "patterns": {
+      "description": "Patterns the service adopts, as ids of config/patterns/registry.json; empty when it adopts none of the cataloged patterns (DEC-005 Q5).",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z-]+/[a-z0-9]+(-[a-z0-9]+)*$"
+      }
+    },
+    "patternDecisions": {
+      "description": "Decided records that approve a combination of declared patterns with a mutually exclusive, conflicting, conditional or redundant relationship (knowledge/patterns/12-pattern-conflicts.md). The record contains {\"service\": <name>, \"relationship\": <id>} in a pattern-decision block.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "relationship",
+          "decision"
+        ],
+        "properties": {
+          "relationship": {
+            "type": "string",
+            "pattern": "^PAT-[0-9]{3}$"
+          },
+          "decision": {
+            "type": "string",
+            "pattern": "^knowledge/decisions/DEC-[0-9]{3,}[-\\w]*\\.md$"
+          }
+        }
+      }
+    }
+  }
+}

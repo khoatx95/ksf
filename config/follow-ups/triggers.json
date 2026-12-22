@@ -1,0 +1,26 @@
+{
+  "description": "What must exist before a deferred or not-yet-applicable registry entry can be verified (knowledge/follow-ups/01-verification-follow-ups.md). Referenced by the `trigger` field of config/principles/registry.json, config/architecture/registry.json, config/standards/registry.json, config/standards/security-gates.json and config/patterns/registry.json, in this order.",
+  "triggers": {
+    "decision": "A decision adopts the rule or tool; nothing else blocks it",
+    "pattern-adoption": "A service declares the pattern in architecture.json patterns (DEC-005)",
+    "first-service": "The first service exists under services/, with its build and behavior tests",
+    "http-api": "A service exposes HTTP endpoints",
+    "database": "A service owns a database",
+    "events": "A service publishes or consumes events",
+    "remote-calls": "A service calls another service or an external system",
+    "service-interaction": "Services interact through contracts and cross-service workflows",
+    "security": "A service authenticates and authorizes requests",
+    "multi-tenancy": "A service serves several tenants",
+    "cache": "A service adds a cache",
+    "feature-flags": "A service introduces a feature flag",
+    "identity-federation": "A browser client or an external identity provider needs OpenID Connect",
+    "deployment": "Deployment manifests, container images and delivery pipelines exist",
+    "hosted-environment": "An environment beyond this machine exists: a cluster, a GitOps controller, several environments or a log platform",
+    "second-service": "A second service exists, with its own database and credentials",
+    "load-environment": "A service runs in an environment where load, benchmarks, metrics and fault injection can run",
+    "slo": "Service level objectives are defined for a service",
+    "factory-templates": "The factory provisions services from templates or collects delivery metrics",
+    "release": "A service publishes a release artifact (an image, package or deployable)",
+    "security-fix": "A security vulnerability in a service is fixed and needs a regression test"
+  }
+}

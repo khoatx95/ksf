@@ -1,0 +1,3689 @@
+{
+  "$schema": "../schemas/pattern-registry.schema.json",
+  "description": "Engineering pattern -> verification traceability (knowledge/patterns/13-pattern-verification.md, DEC-005), and the pattern relationships of knowledge/patterns/12-pattern-conflicts.md. Validated by scripts/check-pattern-registry.py.",
+  "patterns": [
+    {
+      "id": "object-oriented/singleton",
+      "pattern": "Singleton",
+      "source": {
+        "document": "knowledge/patterns/01-object-oriented-design-patterns.md",
+        "row": "Singleton"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Assert same bean instance on repeated lookups within one application context; explicitly verify bean scope",
+      "candidateTools": [
+        "Spring context tests",
+        "JUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "PATTERN-STATELESS-SINGLETON",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Bean scope and same-instance lookups need Spring context tests. A final field can still refer to a mutable object; its concurrency contract needs review."
+    },
+    {
+      "id": "object-oriented/factory",
+      "pattern": "Factory",
+      "source": {
+        "document": "knowledge/patterns/01-object-oriented-design-patterns.md",
+        "row": "Factory"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Restrict construction of designated products to factory package; test supported and unknown product types",
+      "candidateTools": [
+        "ArchUnit",
+        "JUnit"
+      ],
+      "state": "deferred",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "unverified": "Which products only a factory may construct needs a designation convention, decided when a service adopts the pattern. Supported and unknown product types need tests."
+    },
+    {
+      "id": "object-oriented/builder",
+      "pattern": "Builder",
+      "source": {
+        "document": "knowledge/patterns/01-object-oriented-design-patterns.md",
+        "row": "Builder"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Restrict direct construction where required; assert required fields, defaults and validation",
+      "candidateTools": [
+        "ArchUnit",
+        "JUnit"
+      ],
+      "state": "deferred",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "unverified": "Which types may be constructed only through a builder needs a designation convention, decided when a service adopts the pattern. Required fields, defaults and validation need tests."
+    },
+    {
+      "id": "object-oriented/strategy",
+      "pattern": "Strategy",
+      "source": {
+        "document": "knowledge/patterns/01-object-oriented-design-patterns.md",
+        "row": "Strategy"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Require implementations of strategy interface; test selection and common behavioral contract",
+      "candidateTools": [
+        "ArchUnit",
+        "JU parameterized tests"
+      ],
+      "state": "deferred",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "unverified": "Which interfaces are strategies needs a designation convention, decided when a service adopts the pattern. Selection and the shared behavioral contract need parameterized tests."
+    },
+    {
+      "id": "object-oriented/template-method",
+      "pattern": "Template Method",
+      "source": {
+        "document": "knowledge/patterns/01-object-oriented-design-patterns.md",
+        "row": "Template Method"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Require declared base class and final template method if policy requires; assert step order and failure paths",
+      "candidateTools": [
+        "ArchUnit",
+        "JUnit"
+      ],
+      "state": "deferred",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "unverified": "Whether template methods must be final needs a designation convention, decided when a service adopts the pattern. Step order and failure paths need tests."
+    },
+    {
+      "id": "object-oriented/adapter",
+      "pattern": "Adapter",
+      "source": {
+        "document": "knowledge/patterns/01-object-oriented-design-patterns.md",
+        "row": "Adapter"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Require adapters implement ports; prohibit external SDK types in core; verify mapping and errors",
+      "candidateTools": [
+        "ArchUnit",
+        "JUnit",
+        "WireMock"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "PATTERN-PORT-IMPLEMENTATIONS",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-ADAPTER-SEPARATION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Mapping and error translation need tests, with WireMock for remote systems. The forbidden core namespaces name known SDKs only."
+    },
+    {
+      "id": "object-oriented/facade",
+      "pattern": "Facade",
+      "source": {
+        "document": "knowledge/patterns/01-object-oriented-design-patterns.md",
+        "row": "Facade"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Restrict client dependencies to facade; assert orchestration contract",
+      "candidateTools": [
+        "ArchUnit",
+        "JUnit"
+      ],
+      "state": "deferred",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "unverified": "Which clients must depend only on a facade needs a designation convention, decided when a service adopts the pattern. The orchestration contract needs tests."
+    },
+    {
+      "id": "object-oriented/decorator",
+      "pattern": "Decorator",
+      "source": {
+        "document": "knowledge/patterns/01-object-oriented-design-patterns.md",
+        "row": "Decorator"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Require shared interface and delegate; assert delegation and added behavior",
+      "candidateTools": [
+        "ArchUnit",
+        "JUnit",
+        "Mockito"
+      ],
+      "state": "deferred",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "unverified": "Which types are decorators of which interface needs a designation convention, decided when a service adopts the pattern. Delegation and added behavior need tests."
+    },
+    {
+      "id": "object-oriented/proxy",
+      "pattern": "Proxy",
+      "source": {
+        "document": "knowledge/patterns/01-object-oriented-design-patterns.md",
+        "row": "Proxy"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert expected AOP proxy/advisor and actual interception; exercise calls through proxy, including rollback",
+      "candidateTools": [
+        "Spring context tests",
+        "JUnit"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service relies on a Spring AOP proxy, for example `@Transactional`. Context tests call through the proxy and assert the advisor, interception and rollback."
+    },
+    {
+      "id": "object-oriented/observer",
+      "pattern": "Observer",
+      "source": {
+        "document": "knowledge/patterns/01-object-oriented-design-patterns.md",
+        "row": "Observer"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Publish event; assert registered listener receives expected event and handles failures according to policy",
+      "candidateTools": [
+        "JUnit",
+        "Spring application-event tests"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service publishes application events. Tests publish an event and assert that registered listeners receive it and handle failures according to policy."
+    },
+    {
+      "id": "object-oriented/chain-of-responsibility",
+      "pattern": "Chain of Responsibility",
+      "source": {
+        "document": "knowledge/patterns/01-object-oriented-design-patterns.md",
+        "row": "Chain of Responsibility"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert handler order, short-circuit and continuation behavior",
+      "candidateTools": [
+        "JUnit",
+        "MockMvc"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service defines a handler chain, such as a security filter chain. Tests, with MockMvc for HTTP, assert handler order, short-circuit and continuation."
+    },
+    {
+      "id": "object-oriented/command",
+      "pattern": "Command",
+      "source": {
+        "document": "knowledge/patterns/01-object-oriented-design-patterns.md",
+        "row": "Command"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Require command type/handler convention; assert routing, validation and effects",
+      "candidateTools": [
+        "ArchUnit",
+        "JUnit"
+      ],
+      "state": "deferred",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "unverified": "The command and handler convention needs a designation convention, decided when a service adopts the pattern. Routing, validation and effects need tests."
+    },
+    {
+      "id": "object-oriented/state",
+      "pattern": "State",
+      "source": {
+        "document": "knowledge/patterns/01-object-oriented-design-patterns.md",
+        "row": "State"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert allowed and forbidden state transitions using explicit transition table",
+      "candidateTools": [
+        "JU parameterized tests",
+        "jqwik"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "http-api",
+      "verifiers": [],
+      "applicableWhen": "A service exposes HTTP endpoints. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "application/dependency-injection",
+      "pattern": "Dependency Injection",
+      "source": {
+        "document": "knowledge/patterns/02-application-design-patterns.md",
+        "row": "Dependency Injection"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Forbid field injection and direct construction of designated services; verify context wiring",
+      "candidateTools": [
+        "ArchUnit",
+        "Checkstyle custom rule",
+        "Spring context tests"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "CODE-EXPLICIT-DEPENDENCIES",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-DEPENDENCY-DIRECTION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-BOOTSTRAP-ISOLATION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Direct construction of services outside bootstrap is limited only by the dependency direction rules. Context wiring needs a Spring context test."
+    },
+    {
+      "id": "application/repository",
+      "pattern": "Repository",
+      "source": {
+        "document": "knowledge/patterns/02-application-design-patterns.md",
+        "row": "Repository"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Restrict persistence access to designated adapters; verify repository contract against real DB",
+      "candidateTools": [
+        "ArchUnit",
+        "JUnit",
+        "Testcontainers"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "PATTERN-PERSISTENCE-ADAPTER",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "The repository contract against a real database needs Testcontainers tests."
+    },
+    {
+      "id": "application/service-layer",
+      "pattern": "Service Layer",
+      "source": {
+        "document": "knowledge/patterns/02-application-design-patterns.md",
+        "row": "Service Layer"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Prevent controllers accessing persistence directly; test use-case orchestration",
+      "candidateTools": [
+        "ArchUnit",
+        "JUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "PATTERN-PERSISTENCE-ADAPTER",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-DEPENDENCY-DIRECTION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "PATTERN-PORT-IMPLEMENTATIONS",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Use-case orchestration needs tests."
+    },
+    {
+      "id": "application/data-transfer-object",
+      "pattern": "Data Transfer Object",
+      "source": {
+        "document": "knowledge/patterns/02-application-design-patterns.md",
+        "row": "Data Transfer Object"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Prohibit persistence entities in public API signatures; assert serialized contract",
+      "candidateTools": [
+        "ArchUnit",
+        "Jackson tests",
+        "OpenAPI validator"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "PATTERN-PERSISTENCE-ADAPTER",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-ADAPTER-SEPARATION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Serialized contracts need Jackson tests against the OpenAPI or AsyncAPI contract."
+    },
+    {
+      "id": "application/data-mapper",
+      "pattern": "Data Mapper",
+      "source": {
+        "document": "knowledge/patterns/02-application-design-patterns.md",
+        "row": "Data Mapper"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Fail compilation for unmapped target fields in designated mappings; test semantic conversions",
+      "candidateTools": [
+        "MapStruct unmappedTargetPolicy=ERROR",
+        "JUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "patterns.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.mapstruct-unmapped-target-policy",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        }
+      ],
+      "unverified": "Applies to MapStruct mappings only. Hand-written and Hibernate mappings, and semantic conversions, need tests."
+    },
+    {
+      "id": "application/unit-of-work",
+      "pattern": "Unit of Work",
+      "source": {
+        "document": "knowledge/patterns/02-application-design-patterns.md",
+        "row": "Unit of Work"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert atomic commit/rollback and persistence-context behavior across multiple writes",
+      "candidateTools": [
+        "Spring integration tests",
+        "Testcontainers"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "TX-001 to TX-003 and TX-008 for relational-database services. Persistence-context behavior is not checked. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome; conditional rules may be declared not applicable with a reviewed reason."
+    },
+    {
+      "id": "application/specification",
+      "pattern": "Specification",
+      "source": {
+        "document": "knowledge/patterns/02-application-design-patterns.md",
+        "row": "Specification"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert composable predicates and expected query results against fixtures",
+      "candidateTools": [
+        "JUnit",
+        "Testcontainers"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the pattern in architecture.json."
+    },
+    {
+      "id": "application/ports-and-adapters",
+      "pattern": "Ports and Adapters",
+      "source": {
+        "document": "knowledge/patterns/02-application-design-patterns.md",
+        "row": "Ports and Adapters"
+      },
+      "coverage": [
+        "structural"
+      ],
+      "catalogRule": "Enforce inward dependencies; core must not import infrastructure; adapters implement declared ports",
+      "candidateTools": [
+        "ArchUnit",
+        "Spring Modulith verification (where applicable)"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-DEPENDENCY-DIRECTION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-PORT-INTERFACES",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "PATTERN-PORT-IMPLEMENTATIONS",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Whether each port sits at the right level of abstraction needs review."
+    },
+    {
+      "id": "application/cqrs",
+      "pattern": "CQRS",
+      "source": {
+        "document": "knowledge/patterns/02-application-design-patterns.md",
+        "row": "CQRS"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Separate command/query interfaces; prohibit writes through query paths using read-only DB credentials where feasible; assert projection behavior",
+      "candidateTools": [
+        "ArchUnit",
+        "Testcontainers",
+        "JUnit"
+      ],
+      "state": "deferred",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "unverified": "A service declares the pattern in architecture.json.",
+      "applicableWhen": "A service declares the pattern in architecture.json."
+    },
+    {
+      "id": "application/pipeline",
+      "pattern": "Pipeline",
+      "source": {
+        "document": "knowledge/patterns/02-application-design-patterns.md",
+        "row": "Pipeline"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert stage order, transformation contracts and failure/short-circuit behavior",
+      "candidateTools": [
+        "JUnit",
+        "Mockito"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service processes data through stages. Tests assert stage order, transformation contracts and short-circuit on failure."
+    },
+    {
+      "id": "domain-driven-design/entity",
+      "pattern": "Entity",
+      "source": {
+        "document": "knowledge/patterns/03-domain-driven-design-patterns.md",
+        "row": "Entity"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert identity semantics and domain invariants across state changes",
+      "candidateTools": [
+        "JUnit",
+        "jqwik"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "first-service",
+      "verifiers": [],
+      "applicableWhen": "The first service exists under services/, with its build and behavior tests. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "domain-driven-design/value-object",
+      "pattern": "Value Object",
+      "source": {
+        "document": "knowledge/patterns/03-domain-driven-design-patterns.md",
+        "row": "Value Object"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Require immutable fields/defensive copies by policy; assert value equality and invalid-value rejection",
+      "candidateTools": [
+        "ArchUnit",
+        "JUnit",
+        "EqualsVerifier where appropriate"
+      ],
+      "state": "deferred",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "unverified": "The immutability policy for value objects (records, defensive copies) needs a designation convention, decided when a service adopts the pattern. Value equality and invalid-value rejection need tests, with EqualsVerifier where appropriate."
+    },
+    {
+      "id": "domain-driven-design/aggregate",
+      "pattern": "Aggregate",
+      "source": {
+        "document": "knowledge/patterns/03-domain-driven-design-patterns.md",
+        "row": "Aggregate"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Restrict mutation to root API; assert cross-member invariants and atomic persistence",
+      "candidateTools": [
+        "ArchUnit",
+        "JUnit",
+        "Testcontainers"
+      ],
+      "state": "deferred",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "unverified": "Which types are aggregate members, so that only the root mutates them, needs a designation convention, decided when a service adopts the pattern. Cross-member invariants and atomic persistence need tests."
+    },
+    {
+      "id": "domain-driven-design/aggregate-root",
+      "pattern": "Aggregate Root",
+      "source": {
+        "document": "knowledge/patterns/03-domain-driven-design-patterns.md",
+        "row": "Aggregate Root"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Restrict external access to internal members and repository exposure to root; test invariants",
+      "candidateTools": [
+        "ArchUnit",
+        "JUnit"
+      ],
+      "state": "deferred",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "unverified": "Which types are aggregate roots, and that repositories expose only roots, needs a designation convention, decided when a service adopts the pattern. Invariants need tests."
+    },
+    {
+      "id": "domain-driven-design/domain-service",
+      "pattern": "Domain Service",
+      "source": {
+        "document": "knowledge/patterns/03-domain-driven-design-patterns.md",
+        "row": "Domain Service"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Forbid infrastructure dependencies; assert business rules with fixtures",
+      "candidateTools": [
+        "ArchUnit",
+        "JUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-IO",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Business rules need tests with fixtures."
+    },
+    {
+      "id": "domain-driven-design/domain-event",
+      "pattern": "Domain Event",
+      "source": {
+        "document": "knowledge/patterns/03-domain-driven-design-patterns.md",
+        "row": "Domain Event"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Require event envelope/schema and immutable payload policy; assert emitted event on valid transition",
+      "candidateTools": [
+        "ArchUnit",
+        "JSON Schema validator",
+        "JUnit"
+      ],
+      "state": "deferred",
+      "verifiers": [],
+      "trigger": "events",
+      "unverified": "The domain event envelope and immutable payload policy are not decided. Integration events are covered by the AsyncAPI checks. Emission on valid transitions needs tests."
+    },
+    {
+      "id": "domain-driven-design/application-service",
+      "pattern": "Application Service",
+      "source": {
+        "document": "knowledge/patterns/03-domain-driven-design-patterns.md",
+        "row": "Application Service"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Enforce dependency direction; assert orchestration and transaction boundaries",
+      "candidateTools": [
+        "ArchUnit",
+        "JUnit",
+        "Testcontainers"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-DEPENDENCY-DIRECTION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "PATTERN-PORT-IMPLEMENTATIONS",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Orchestration and transaction boundaries need tests."
+    },
+    {
+      "id": "domain-driven-design/anti-corruption-layer",
+      "pattern": "Anti-Corruption Layer",
+      "source": {
+        "document": "knowledge/patterns/03-domain-driven-design-patterns.md",
+        "row": "Anti-Corruption Layer"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Forbid external model leakage into core; test translations and error handling",
+      "candidateTools": [
+        "ArchUnit",
+        "WireMock",
+        "JUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-ADAPTER-SEPARATION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "The forbidden core namespaces name known SDKs only. Translations and error handling need WireMock tests."
+    },
+    {
+      "id": "domain-driven-design/bounded-context",
+      "pattern": "Bounded Context",
+      "source": {
+        "document": "knowledge/patterns/03-domain-driven-design-patterns.md",
+        "row": "Bounded Context"
+      },
+      "coverage": [
+        "structural",
+        "partial"
+      ],
+      "catalogRule": "Enforce declared module dependencies and no cycles; semantic correctness of boundaries requires review",
+      "candidateTools": [
+        "Spring Modulith verify",
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-SERVICE-ISOLATION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-NO-PACKAGE-CYCLES",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Whether boundaries match the domain needs review. Module boundaries inside one service are not declared; Spring Modulith is not adopted (DEC-004)."
+    },
+    {
+      "id": "persistence/optimistic-locking",
+      "pattern": "Optimistic Locking",
+      "source": {
+        "document": "knowledge/patterns/04-data-persistence-patterns.md",
+        "row": "Optimistic Locking"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Require @Version on designated entities; coordinate two transactions and assert stale update fails",
+      "candidateTools": [
+        "ArchUnit",
+        "JUnit",
+        "TC PostgreSQL"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "Services that designate optimistically locked entities show a stale version refused by the adapter and by the database, If-Match required (428) and a stale If-Match refused (412) (DB-011, CON-004). No service exists yet. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
+    },
+    {
+      "id": "persistence/pessimistic-locking",
+      "pattern": "Pessimistic Locking",
+      "source": {
+        "document": "knowledge/patterns/04-data-persistence-patterns.md",
+        "row": "Pessimistic Locking"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Use coordinated transactions and lock timeout to assert conflicting write cannot proceed before release",
+      "candidateTools": [
+        "JUnit",
+        "TC PostgreSQL"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "PATTERN-LOCK-TIMEOUT",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "Every pessimistic lock declares a lock timeout (DEC-013 K11 Q14); CON-005 and CON-008 test waiting and the timeout. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
+    },
+    {
+      "id": "persistence/atomic-update",
+      "pattern": "Atomic Update",
+      "source": {
+        "document": "knowledge/patterns/04-data-persistence-patterns.md",
+        "row": "Atomic Update"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert concurrent updates preserve totals/invariants; inspect affected-row counts",
+      "candidateTools": [
+        "JUnit",
+        "TC PostgreSQL",
+        "database constraints"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the pattern in architecture.json."
+    },
+    {
+      "id": "persistence/upsert",
+      "pattern": "Upsert",
+      "source": {
+        "document": "knowledge/patterns/04-data-persistence-patterns.md",
+        "row": "Upsert"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Assert repeated and concurrent inserts follow declared conflict policy",
+      "candidateTools": [
+        "TC PostgreSQL",
+        "UNIQUE constraints"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the pattern in architecture.json."
+    },
+    {
+      "id": "persistence/soft-delete",
+      "pattern": "Soft Delete",
+      "source": {
+        "document": "knowledge/patterns/04-data-persistence-patterns.md",
+        "row": "Soft Delete"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Require deletion marker; assert deleted records excluded from all designated read paths",
+      "candidateTools": [
+        "ArchUnit",
+        "Testcontainers",
+        "SQL migration checks"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the pattern in architecture.json."
+    },
+    {
+      "id": "persistence/audit-trail",
+      "pattern": "Audit Trail",
+      "source": {
+        "document": "knowledge/patterns/04-data-persistence-patterns.md",
+        "row": "Audit Trail"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert actor, timestamp and old/new data or audit event according to policy",
+      "candidateTools": [
+        "Testcontainers",
+        "JUnit",
+        "DB constraints/triggers where used"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "http-api",
+      "verifiers": [],
+      "applicableWhen": "A service exposes HTTP endpoints. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "persistence/cursor-pagination",
+      "pattern": "Cursor Pagination",
+      "source": {
+        "document": "knowledge/patterns/04-data-persistence-patterns.md",
+        "row": "Cursor Pagination"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert stable unique ordering, cursor validation and no gaps/duplicates for fixed data; test declared concurrent-write semantics",
+      "candidateTools": [
+        "JUnit",
+        "Testcontainers"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "API-008 and ABUSE-03 for services that paginate: stable newest-first order, cursor validation, pages without gaps or duplicates for fixed data, and the size limit. Concurrent-write semantics are not tested; keyset cursors show rows added after the first page only on a new first page. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
+    },
+    {
+      "id": "persistence/batch-processing",
+      "pattern": "Batch Processing",
+      "source": {
+        "document": "knowledge/patterns/04-data-persistence-patterns.md",
+        "row": "Batch Processing"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert configured batch size, SQL execution counts and partial-failure policy",
+      "candidateTools": [
+        "JUnit",
+        "Testcontainers",
+        "datasource-proxy"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the pattern in architecture.json."
+    },
+    {
+      "id": "persistence/database-per-service",
+      "pattern": "Database per Service",
+      "source": {
+        "document": "knowledge/patterns/04-data-persistence-patterns.md",
+        "row": "Database per Service"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Validate separate ownership/credentials; assert cross-service credentials cannot access private tables",
+      "candidateTools": [
+        "Open Policy Agent/Conftest",
+        "IaC checks",
+        "Testcontainers"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "compose.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        },
+        {
+          "tool": "data-isolation",
+          "rule": "cross-service-access",
+          "gate": true,
+          "check": "scripts/test-deployed.py"
+        }
+      ],
+      "unverified": "Each database is on an internal Compose network that only its service joins (compose.rego), and the deployed-service tests show that another service's network cannot reach it and another service's runtime and owner roles are refused by it (DEC-013 K9). A deployment outside Compose needs its own network and credential policy."
+    },
+    {
+      "id": "persistence/read-replica",
+      "pattern": "Read Replica",
+      "source": {
+        "document": "knowledge/patterns/04-data-persistence-patterns.md",
+        "row": "Read Replica"
+      },
+      "coverage": [
+        "structural",
+        "behavioral",
+        "partial"
+      ],
+      "catalogRule": "Validate routing configuration and replica read-only policy; assert routing and declared lag behavior",
+      "candidateTools": [
+        "Open Policy Agent/Conftest",
+        "integration tests with replicated DB"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the pattern in architecture.json."
+    },
+    {
+      "id": "persistence/sharding",
+      "pattern": "Sharding",
+      "source": {
+        "document": "knowledge/patterns/04-data-persistence-patterns.md",
+        "row": "Sharding"
+      },
+      "coverage": [
+        "structural",
+        "behavioral",
+        "partial"
+      ],
+      "catalogRule": "Assert routing function, shard ownership and cross-shard restrictions; load balance requires operational evidence",
+      "candidateTools": [
+        "JUnit",
+        "Testcontainers",
+        "Open Policy Agent/Conftest"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the pattern in architecture.json."
+    },
+    {
+      "id": "distributed-transaction/saga-choreography",
+      "pattern": "Saga Choreography",
+      "source": {
+        "document": "knowledge/patterns/05-distributed-transaction-patterns.md",
+        "row": "Saga Choreography"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Assert event contracts, correlated state transitions and compensation on each declared failure path",
+      "candidateTools": [
+        "AsyncAPI validator",
+        "TC Kafka",
+        "JUnit"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "events",
+      "applicableWhen": "A service uses the pattern. AsyncAPI contracts and broker tests assert correlated state transitions and compensation on each declared failure path (PAT-003)."
+    },
+    {
+      "id": "distributed-transaction/saga-orchestration",
+      "pattern": "Saga Orchestration",
+      "source": {
+        "document": "knowledge/patterns/05-distributed-transaction-patterns.md",
+        "row": "Saga Orchestration"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert transition graph, compensations, retry and restart/recovery behavior",
+      "candidateTools": [
+        "JUnit",
+        "Testcontainers",
+        "workflow engine test harness if used"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "events",
+      "applicableWhen": "A service uses the pattern. Tests assert the transition graph, compensations, retry, and restart recovery (PAT-003)."
+    },
+    {
+      "id": "distributed-transaction/transactional-outbox",
+      "pattern": "Transactional Outbox",
+      "source": {
+        "document": "knowledge/patterns/05-distributed-transaction-patterns.md",
+        "row": "Transactional Outbox"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert business and outbox rows commit/rollback together; test relay crash and duplicate delivery",
+      "candidateTools": [
+        "TC PostgreSQL + Kafka",
+        "JUnit",
+        "DB constraints"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "events",
+      "verifiers": [],
+      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "distributed-transaction/transactional-inbox",
+      "pattern": "Transactional Inbox",
+      "source": {
+        "document": "knowledge/patterns/05-distributed-transaction-patterns.md",
+        "row": "Transactional Inbox"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert durable receipt, duplicate rejection and atomic business effect or durable pending-state recovery",
+      "candidateTools": [
+        "Testcontainers",
+        "UNIQUE constraint",
+        "JUnit"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "events",
+      "verifiers": [],
+      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "distributed-transaction/two-phase-commit-2pc",
+      "pattern": "Two-Phase Commit (2PC)",
+      "source": {
+        "document": "knowledge/patterns/05-distributed-transaction-patterns.md",
+        "row": "Two-Phase Commit (2PC)"
+      },
+      "coverage": [
+        "behavioral",
+        "partial"
+      ],
+      "catalogRule": "Inject prepare/commit failures and assert recovery decisions and resource outcomes",
+      "candidateTools": [
+        "XA transaction-manager integration tests",
+        "XA-capable resources"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "events",
+      "applicableWhen": "A service uses the pattern. XA integration tests inject prepare and commit failures and assert recovery decisions (PAT-009)."
+    },
+    {
+      "id": "distributed-transaction/compensating-transaction",
+      "pattern": "Compensating Transaction",
+      "source": {
+        "document": "knowledge/patterns/05-distributed-transaction-patterns.md",
+        "row": "Compensating Transaction"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert semantic reversal of completed steps, repeated compensation safety and failure recovery",
+      "candidateTools": [
+        "JUnit",
+        "Testcontainers"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "events",
+      "applicableWhen": "A service uses the pattern. Tests assert semantic reversal, repeated compensation safety and failure recovery (PAT-032)."
+    },
+    {
+      "id": "distributed-transaction/idempotent-consumer",
+      "pattern": "Idempotent Consumer",
+      "source": {
+        "document": "knowledge/patterns/05-distributed-transaction-patterns.md",
+        "row": "Idempotent Consumer"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Replay same event ID and assert one committed business effect, including concurrent duplicate deliveries",
+      "candidateTools": [
+        "TC Kafka + DB",
+        "UNIQUE constraint",
+        "JUnit"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "events",
+      "verifiers": [],
+      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "distributed-transaction/event-sourcing",
+      "pattern": "Event Sourcing",
+      "source": {
+        "document": "knowledge/patterns/05-distributed-transaction-patterns.md",
+        "row": "Event Sourcing"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Assert replay reproduces aggregate state, expected stream version and append-only permissions",
+      "candidateTools": [
+        "JUnit",
+        "jqwik",
+        "Testcontainers"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "events",
+      "applicableWhen": "A service uses the pattern. Tests assert that replay reproduces aggregate state, expected stream versions and append-only permissions (PAT-010, PAT-022, PAT-033). DEC-005 Q5 already requires the declaration to agree with `data: event-sourcing`."
+    },
+    {
+      "id": "distributed-transaction/change-data-capture-cdc",
+      "pattern": "Change Data Capture (CDC)",
+      "source": {
+        "document": "knowledge/patterns/05-distributed-transaction-patterns.md",
+        "row": "Change Data Capture (CDC)"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert committed changes emitted, rolled-back changes absent, restart recovery and duplicate handling",
+      "candidateTools": [
+        "TC PostgreSQL + Debezium + broker",
+        "JUnit"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "events",
+      "applicableWhen": "A service uses the pattern. Testcontainers PostgreSQL, Debezium and broker tests assert committed changes emitted, rolled-back changes absent, restart recovery and duplicates (PAT-030)."
+    },
+    {
+      "id": "messaging/publish-subscribe",
+      "pattern": "Publish–Subscribe",
+      "source": {
+        "document": "knowledge/patterns/06-messaging-and-integration-patterns.md",
+        "row": "Publish–Subscribe"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Assert each independent subscriber group receives event; validate message contract",
+      "candidateTools": [
+        "TC Kafka/RabbitMQ",
+        "AsyncAPI validator"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "events",
+      "applicableWhen": "A service uses the pattern. Broker tests assert that each subscriber group receives the event; AsyncAPI checks already validate the contract (PAT-040)."
+    },
+    {
+      "id": "messaging/competing-consumers",
+      "pattern": "Competing Consumers",
+      "source": {
+        "document": "knowledge/patterns/06-messaging-and-integration-patterns.md",
+        "row": "Competing Consumers"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert group/queue assignment and distribution under controlled setup; verify duplicate-safe effects",
+      "candidateTools": [
+        "TC Kafka/RabbitMQ",
+        "JUnit"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "events",
+      "applicableWhen": "A service uses the pattern. Broker tests assert group assignment and duplicate-safe effects (PAT-013, PAT-040)."
+    },
+    {
+      "id": "messaging/producer-consumer",
+      "pattern": "Producer–Consumer",
+      "source": {
+        "document": "knowledge/patterns/06-messaging-and-integration-patterns.md",
+        "row": "Producer–Consumer"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Restrict direct producer-to-consumer dependencies; assert contract and delivery",
+      "candidateTools": [
+        "ArchUnit",
+        "TC broker",
+        "JUnit"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "events",
+      "applicableWhen": "A service uses the pattern. Broker tests assert contract and delivery; ARCH-ADAPTER-SEPARATION already forbids direct adapter dependencies."
+    },
+    {
+      "id": "messaging/request-reply",
+      "pattern": "Request–Reply",
+      "source": {
+        "document": "knowledge/patterns/06-messaging-and-integration-patterns.md",
+        "row": "Request–Reply"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert correlation ID, reply routing, timeout and unmatched-response behavior",
+      "candidateTools": [
+        "TC broker",
+        "JUnit"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "events",
+      "applicableWhen": "A service uses the pattern. Broker tests assert correlation IDs, reply routing, timeouts and unmatched responses."
+    },
+    {
+      "id": "messaging/message-router",
+      "pattern": "Message Router",
+      "source": {
+        "document": "knowledge/patterns/06-messaging-and-integration-patterns.md",
+        "row": "Message Router"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert routing table and default/unmatched branch",
+      "candidateTools": [
+        "JU parameterized tests",
+        "Spring Integration test support"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "events",
+      "applicableWhen": "A service uses the pattern. Parameterized tests assert the routing table and the default branch."
+    },
+    {
+      "id": "messaging/message-filter",
+      "pattern": "Message Filter",
+      "source": {
+        "document": "knowledge/patterns/06-messaging-and-integration-patterns.md",
+        "row": "Message Filter"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert accepted/rejected fixtures and no downstream action for filtered input",
+      "candidateTools": [
+        "JUnit",
+        "Spring Integration test support"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "events",
+      "applicableWhen": "A service uses the pattern. Tests assert accepted and rejected fixtures and no downstream action for filtered input."
+    },
+    {
+      "id": "messaging/message-translator",
+      "pattern": "Message Translator",
+      "source": {
+        "document": "knowledge/patterns/06-messaging-and-integration-patterns.md",
+        "row": "Message Translator"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Assert source-to-target mapping and schema validity",
+      "candidateTools": [
+        "JUnit",
+        "JSON Schema validator",
+        "MapStruct"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "events",
+      "applicableWhen": "A service uses the pattern. Tests assert mappings and schema validity; MapStruct mappings already fail on unmapped targets (Data Mapper)."
+    },
+    {
+      "id": "messaging/message-enricher",
+      "pattern": "Message Enricher",
+      "source": {
+        "document": "knowledge/patterns/06-messaging-and-integration-patterns.md",
+        "row": "Message Enricher"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert required enriched fields and dependency failure policy",
+      "candidateTools": [
+        "JUnit",
+        "WireMock"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "events",
+      "applicableWhen": "A service uses the pattern. Tests assert the enriched fields and the dependency failure policy."
+    },
+    {
+      "id": "messaging/splitter",
+      "pattern": "Splitter",
+      "source": {
+        "document": "knowledge/patterns/06-messaging-and-integration-patterns.md",
+        "row": "Splitter"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert output cardinality, correlation IDs and content preservation",
+      "candidateTools": [
+        "JUnit"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "events",
+      "applicableWhen": "A service uses the pattern. Tests assert output cardinality, correlation IDs and content preservation."
+    },
+    {
+      "id": "messaging/aggregator",
+      "pattern": "Aggregator",
+      "source": {
+        "document": "knowledge/patterns/06-messaging-and-integration-patterns.md",
+        "row": "Aggregator"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert grouping, completion condition, duplicate and missing-part behavior",
+      "candidateTools": [
+        "JUnit",
+        "Testcontainers"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "events",
+      "applicableWhen": "A service uses the pattern. Tests assert grouping, completion, and duplicate and missing parts."
+    },
+    {
+      "id": "messaging/dead-letter-queue",
+      "pattern": "Dead Letter Queue",
+      "source": {
+        "document": "knowledge/patterns/06-messaging-and-integration-patterns.md",
+        "row": "Dead Letter Queue"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Force terminal failure and assert original metadata, error context and DLQ destination",
+      "candidateTools": [
+        "TC broker",
+        "JUnit"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "events",
+      "verifiers": [],
+      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "messaging/retry-topic",
+      "pattern": "Retry Topic",
+      "source": {
+        "document": "knowledge/patterns/06-messaging-and-integration-patterns.md",
+        "row": "Retry Topic"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert retry destination, attempt count and terminal routing; verify explicit ordering policy",
+      "candidateTools": [
+        "TC Kafka",
+        "JUnit"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "events",
+      "applicableWhen": "A service uses the pattern. Kafka tests assert the retry destination, attempt count, terminal routing and ordering policy (PAT-020, PAT-041)."
+    },
+    {
+      "id": "messaging/claim-check",
+      "pattern": "Claim Check",
+      "source": {
+        "document": "knowledge/patterns/06-messaging-and-integration-patterns.md",
+        "row": "Claim Check"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert reference retrieval, integrity, missing payload and cleanup behavior",
+      "candidateTools": [
+        "TC storage/broker",
+        "JUnit"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "events",
+      "applicableWhen": "A service uses the pattern. Tests assert reference retrieval, integrity, missing payloads and cleanup."
+    },
+    {
+      "id": "messaging/fan-out",
+      "pattern": "Fan-out",
+      "source": {
+        "document": "knowledge/patterns/06-messaging-and-integration-patterns.md",
+        "row": "Fan-out"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert each declared destination receives expected message",
+      "candidateTools": [
+        "TC broker",
+        "JUnit"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "events",
+      "applicableWhen": "A service uses the pattern. Broker tests assert that each declared destination receives the message."
+    },
+    {
+      "id": "messaging/fan-in",
+      "pattern": "Fan-in",
+      "source": {
+        "document": "knowledge/patterns/06-messaging-and-integration-patterns.md",
+        "row": "Fan-in"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert events from every declared input converge; verify correlation/deduplication policy",
+      "candidateTools": [
+        "TC broker",
+        "JUnit"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "events",
+      "applicableWhen": "A service uses the pattern. Broker tests assert convergence from every declared input and the correlation policy."
+    },
+    {
+      "id": "resilience/circuit-breaker",
+      "pattern": "Circuit Breaker",
+      "source": {
+        "document": "knowledge/patterns/07-resilience-patterns.md",
+        "row": "Circuit Breaker"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Inject failures; assert configured thresholds, open-state rejection and controlled recovery",
+      "candidateTools": [
+        "Resilience4j",
+        "JUnit",
+        "WireMock"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "Services that call another through a circuit breaker show it opening, refusing calls while open and closing after successful trial calls (RES-005, RES-006; DEC-013 K7). No service makes such calls yet; thresholds are configuration, not proven right under load."
+    },
+    {
+      "id": "resilience/retry",
+      "pattern": "Retry",
+      "source": {
+        "document": "knowledge/patterns/07-resilience-patterns.md",
+        "row": "Retry"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert exact attempt count, retryable exceptions and terminal behavior",
+      "candidateTools": [
+        "JUnit",
+        "WireMock",
+        "Resilience4j"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service uses the pattern. Tests assert the exact attempt count, retryable exceptions and terminal behavior (PAT-012, PAT-016 to PAT-021, PAT-050)."
+    },
+    {
+      "id": "resilience/exponential-backoff",
+      "pattern": "Exponential Backoff",
+      "source": {
+        "document": "knowledge/patterns/07-resilience-patterns.md",
+        "row": "Exponential Backoff"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert delay sequence and maximum delay without real sleeping",
+      "candidateTools": [
+        "JUnit",
+        "injected clock/scheduler"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service uses the pattern. Tests with an injected clock assert the delay sequence and maximum delay (PAT-034)."
+    },
+    {
+      "id": "resilience/jitter",
+      "pattern": "Jitter",
+      "source": {
+        "document": "knowledge/patterns/07-resilience-patterns.md",
+        "row": "Jitter"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert delay bounds and seeded output; not proof of fleet-wide randomness",
+      "candidateTools": [
+        "JUnit",
+        "seeded RNG or injected random source"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service uses the pattern. Tests with a seeded random source assert delay bounds (PAT-035)."
+    },
+    {
+      "id": "resilience/timeout",
+      "pattern": "Timeout",
+      "source": {
+        "document": "knowledge/patterns/07-resilience-patterns.md",
+        "row": "Timeout"
+      },
+      "coverage": [
+        "behavioral",
+        "partial"
+      ],
+      "catalogRule": "Assert cancellation/error policy using controlled delayed dependency; wall-clock limits need tolerance",
+      "candidateTools": [
+        "JUnit",
+        "WireMock",
+        "Toxiproxy"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "A test of the timeout against a delayed dependency (EXT-007, RES-008) comes with the first service that calls another; the evidence gate then requires it."
+    },
+    {
+      "id": "resilience/bulkhead",
+      "pattern": "Bulkhead",
+      "source": {
+        "document": "knowledge/patterns/07-resilience-patterns.md",
+        "row": "Bulkhead"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Hold permits and assert excess work rejected/queued; verify separate pools or semaphores",
+      "candidateTools": [
+        "JUnit",
+        "Resilience4j",
+        "latches"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service uses the pattern. Tests holding permits assert that excess work is rejected or queued (PAT-019, PAT-037, PAT-048)."
+    },
+    {
+      "id": "resilience/rate-limiter",
+      "pattern": "Rate Limiter",
+      "source": {
+        "document": "knowledge/patterns/07-resilience-patterns.md",
+        "row": "Rate Limiter"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert permits per configured interval and multi-instance shared limit",
+      "candidateTools": [
+        "JUnit",
+        "controlled clock",
+        "TC Redis if distributed"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "RES-010 and ABUSE-01 for rate-limiter services; a shared limit across instances waits for a deployment (ABUSE-05, DEC-013 K11 Q13b). The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
+    },
+    {
+      "id": "resilience/concurrency-limiter",
+      "pattern": "Concurrency Limiter",
+      "source": {
+        "document": "knowledge/patterns/07-resilience-patterns.md",
+        "row": "Concurrency Limiter"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert maximum in-flight work, rejection and permit release after exceptions",
+      "candidateTools": [
+        "JUnit",
+        "latches",
+        "Semaphore/Resilience4j"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the pattern in architecture.json."
+    },
+    {
+      "id": "resilience/fallback",
+      "pattern": "Fallback",
+      "source": {
+        "document": "knowledge/patterns/07-resilience-patterns.md",
+        "row": "Fallback"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert declared alternative result only for permitted failures; no false-success response",
+      "candidateTools": [
+        "JUnit",
+        "WireMock"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service uses the pattern. Tests assert the alternative result only for permitted failures, with no false success (PAT-028)."
+    },
+    {
+      "id": "resilience/backpressure",
+      "pattern": "Backpressure",
+      "source": {
+        "document": "knowledge/patterns/07-resilience-patterns.md",
+        "row": "Backpressure"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert demand or bounded queue, pause/resume and overflow policy",
+      "candidateTools": [
+        "Reactor Test StepVerifier",
+        "JUnit",
+        "TC Kafka"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "events",
+      "applicableWhen": "A service uses the pattern. StepVerifier or broker tests assert demand or bounded queues, pause and resume, and overflow policy."
+    },
+    {
+      "id": "resilience/load-shedding",
+      "pattern": "Load Shedding",
+      "source": {
+        "document": "knowledge/patterns/07-resilience-patterns.md",
+        "row": "Load Shedding"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Saturate admission capacity and assert 429/503 and bounded outstanding work",
+      "candidateTools": [
+        "MockMvc/WebTestClient",
+        "JUnit",
+        "latches"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the pattern in architecture.json."
+    },
+    {
+      "id": "resilience/graceful-degradation",
+      "pattern": "Graceful Degradation",
+      "source": {
+        "document": "knowledge/patterns/07-resilience-patterns.md",
+        "row": "Graceful Degradation"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Disable dependency and assert essential operations continue with explicit degraded behavior",
+      "candidateTools": [
+        "JUnit",
+        "WireMock",
+        "Toxiproxy"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service uses the pattern. Tests disable a dependency and assert that essential operations continue with explicit degraded behavior."
+    },
+    {
+      "id": "caching/cache-aside",
+      "pattern": "Cache-Aside",
+      "source": {
+        "document": "knowledge/patterns/08-caching-patterns.md",
+        "row": "Cache-Aside"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert hit bypasses DB; miss loads and populates cache; test invalidation",
+      "candidateTools": [
+        "JUnit",
+        "Mockito",
+        "TC Redis"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "cache",
+      "applicableWhen": "A service uses the pattern. Tests assert that a hit bypasses the store, a miss loads and populates, and invalidation (PAT-004, PAT-038, PAT-039, PAT-051)."
+    },
+    {
+      "id": "caching/read-through",
+      "pattern": "Read-Through",
+      "source": {
+        "document": "knowledge/patterns/08-caching-patterns.md",
+        "row": "Read-Through"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert loader ownership and miss behavior via cache API",
+      "candidateTools": [
+        "JUnit",
+        "Caffeine LoadingCache tests"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "cache",
+      "applicableWhen": "A service uses the pattern. Tests assert loader ownership and miss behavior through the cache API (PAT-004)."
+    },
+    {
+      "id": "caching/write-through",
+      "pattern": "Write-Through",
+      "source": {
+        "document": "knowledge/patterns/08-caching-patterns.md",
+        "row": "Write-Through"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert synchronous write completion and declared failure/consistency policy",
+      "candidateTools": [
+        "JUnit",
+        "TC Redis + DB"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "cache",
+      "applicableWhen": "A service uses the pattern. Tests assert synchronous write completion and the consistency policy (PAT-001)."
+    },
+    {
+      "id": "caching/write-behind",
+      "pattern": "Write-Behind",
+      "source": {
+        "document": "knowledge/patterns/08-caching-patterns.md",
+        "row": "Write-Behind"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert deferred persistence, durable queue/recovery if required, flush and failure policy",
+      "candidateTools": [
+        "JUnit",
+        "Testcontainers"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "cache",
+      "applicableWhen": "A service uses the pattern. Tests assert deferred persistence, flush, recovery and failure policy (PAT-001, PAT-006)."
+    },
+    {
+      "id": "caching/refresh-ahead",
+      "pattern": "Refresh-Ahead",
+      "source": {
+        "document": "knowledge/patterns/08-caching-patterns.md",
+        "row": "Refresh-Ahead"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert proactive refresh before expiry even without reads; distinguish from access-triggered refresh",
+      "candidateTools": [
+        "JUnit",
+        "injected scheduler/clock"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "cache",
+      "applicableWhen": "A service uses the pattern. Tests with an injected scheduler assert refresh before expiry without reads."
+    },
+    {
+      "id": "caching/stale-while-revalidate",
+      "pattern": "Stale-While-Revalidate",
+      "source": {
+        "document": "knowledge/patterns/08-caching-patterns.md",
+        "row": "Stale-While-Revalidate"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert stale value served while refresh runs and replacement on success",
+      "candidateTools": [
+        "JUnit",
+        "Caffeine fake Ticker",
+        "controlled executor"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "cache",
+      "applicableWhen": "A service uses the pattern. Tests with a fake ticker assert stale values served while refresh runs (PAT-007)."
+    },
+    {
+      "id": "caching/multi-level-cache",
+      "pattern": "Multi-Level Cache",
+      "source": {
+        "document": "knowledge/patterns/08-caching-patterns.md",
+        "row": "Multi-Level Cache"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert L1→L2→source lookup, promotion and cross-instance invalidation",
+      "candidateTools": [
+        "JUnit",
+        "TC Redis"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "cache",
+      "applicableWhen": "A service uses the pattern. Tests assert L1, L2 and source lookup, promotion and cross-instance invalidation (PAT-023)."
+    },
+    {
+      "id": "caching/cache-invalidation",
+      "pattern": "Cache Invalidation",
+      "source": {
+        "document": "knowledge/patterns/08-caching-patterns.md",
+        "row": "Cache Invalidation"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert mutation invalidates/updates relevant keys; include transaction rollback and races",
+      "candidateTools": [
+        "JUnit",
+        "Testcontainers"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "cache",
+      "applicableWhen": "A service uses the pattern. Tests assert that mutations invalidate the relevant keys, including rollback and races (PAT-023)."
+    },
+    {
+      "id": "caching/singleflight",
+      "pattern": "Singleflight",
+      "source": {
+        "document": "knowledge/patterns/08-caching-patterns.md",
+        "row": "Singleflight"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert concurrent misses for same key trigger one load within declared local/distributed scope",
+      "candidateTools": [
+        "JUnit",
+        "latches",
+        "Caffeine/Redis tests"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "cache",
+      "applicableWhen": "A service uses the pattern. Tests with latches assert one load for concurrent misses on the same key (PAT-038)."
+    },
+    {
+      "id": "caching/negative-caching",
+      "pattern": "Negative Caching",
+      "source": {
+        "document": "knowledge/patterns/08-caching-patterns.md",
+        "row": "Negative Caching"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert missing result cached for configured TTL; verify creation invalidates negative entry",
+      "candidateTools": [
+        "JUnit",
+        "fake clock/Ticker"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "cache",
+      "applicableWhen": "A service uses the pattern. Tests with a fake clock assert the TTL of missing results and invalidation on creation."
+    },
+    {
+      "id": "caching/ttl-jitter",
+      "pattern": "TTL Jitter",
+      "source": {
+        "document": "knowledge/patterns/08-caching-patterns.md",
+        "row": "TTL Jitter"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert TTL bounds and reproducible variation",
+      "candidateTools": [
+        "JUnit",
+        "seeded RNG"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "cache",
+      "applicableWhen": "A service uses the pattern. Tests with a seeded random source assert TTL bounds (PAT-039)."
+    },
+    {
+      "id": "microservice/api-gateway",
+      "pattern": "API Gateway",
+      "source": {
+        "document": "knowledge/patterns/09-microservice-patterns.md",
+        "row": "API Gateway"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Validate route/auth policy and assert forwarding, rejection and headers",
+      "candidateTools": [
+        "Open Policy Agent/Conftest",
+        "route config tests",
+        "WireMock"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service uses the pattern. Route and authorization policies are validated, and forwarding, rejection and headers tested."
+    },
+    {
+      "id": "microservice/backend-for-frontend-bff",
+      "pattern": "Backend for Frontend (BFF)",
+      "source": {
+        "document": "knowledge/patterns/09-microservice-patterns.md",
+        "row": "Backend for Frontend (BFF)"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Enforce client-specific interface boundaries and response contracts",
+      "candidateTools": [
+        "ArchUnit",
+        "Pact/OpenAPI tests"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "service-interaction",
+      "applicableWhen": "A service uses the pattern. Client-specific boundaries and response contracts are checked with ArchUnit and contract tests."
+    },
+    {
+      "id": "microservice/service-discovery",
+      "pattern": "Service Discovery",
+      "source": {
+        "document": "knowledge/patterns/09-microservice-patterns.md",
+        "row": "Service Discovery"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Validate service references and assert DNS/service resolution in test cluster",
+      "candidateTools": [
+        "Kubernetes schema validator (kubeconform)",
+        "Open Policy Agent/Conftest",
+        "cluster integration tests"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service uses the pattern. kubeconform and policies validate service references; cluster tests assert resolution (PAT-052)."
+    },
+    {
+      "id": "microservice/client-side-load-balancing",
+      "pattern": "Client-Side Load Balancing",
+      "source": {
+        "document": "knowledge/patterns/09-microservice-patterns.md",
+        "row": "Client-Side Load Balancing"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert eligible instance selection under controlled instance list and failure policy",
+      "candidateTools": [
+        "JUnit",
+        "Spring Cloud LoadBalancer tests"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service uses the pattern. Tests assert instance selection for a controlled instance list and the failure policy."
+    },
+    {
+      "id": "microservice/api-composition",
+      "pattern": "API Composition",
+      "source": {
+        "document": "knowledge/patterns/09-microservice-patterns.md",
+        "row": "API Composition"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert aggregation, timeout and partial-failure semantics",
+      "candidateTools": [
+        "JUnit",
+        "WireMock",
+        "contract tests"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "service-interaction",
+      "applicableWhen": "A service uses the pattern. Tests assert aggregation, timeout and partial-failure semantics."
+    },
+    {
+      "id": "microservice/sidecar",
+      "pattern": "Sidecar",
+      "source": {
+        "document": "knowledge/patterns/09-microservice-patterns.md",
+        "row": "Sidecar"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Require declared sidecar container/configuration and assert startup/connectivity",
+      "candidateTools": [
+        "kubeconform",
+        "Open Policy Agent/Conftest",
+        "cluster integration tests"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service uses the pattern. Manifests declare the sidecar; cluster tests assert startup and connectivity."
+    },
+    {
+      "id": "microservice/ambassador",
+      "pattern": "Ambassador",
+      "source": {
+        "document": "knowledge/patterns/09-microservice-patterns.md",
+        "row": "Ambassador"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Enforce proxy configuration and egress restrictions; assert traffic uses proxy",
+      "candidateTools": [
+        "Open Policy Agent/Conftest",
+        "cluster integration tests"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service uses the pattern. Policies enforce proxy and egress configuration; cluster tests assert traffic uses the proxy."
+    },
+    {
+      "id": "microservice/strangler-fig",
+      "pattern": "Strangler Fig",
+      "source": {
+        "document": "knowledge/patterns/09-microservice-patterns.md",
+        "row": "Strangler Fig"
+      },
+      "coverage": [
+        "structural",
+        "behavioral",
+        "partial"
+      ],
+      "catalogRule": "Assert old/new routing rules and contract compatibility; migration completion is not automatically proven",
+      "candidateTools": [
+        "Open Policy Agent/Conftest",
+        "route tests",
+        "Pact"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "service-interaction",
+      "applicableWhen": "A service uses the pattern. Route tests and contract checks assert old and new routing; migration completion needs review."
+    },
+    {
+      "id": "microservice/branch-by-abstraction",
+      "pattern": "Branch by Abstraction",
+      "source": {
+        "document": "knowledge/patterns/09-microservice-patterns.md",
+        "row": "Branch by Abstraction"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Require shared abstraction; prohibit direct old/new implementation dependencies; test both branches",
+      "candidateTools": [
+        "ArchUnit",
+        "JUnit"
+      ],
+      "state": "deferred",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "unverified": "The shared abstraction, and the ban on direct dependencies on the old and new implementations, needs a designation convention, decided when a service adopts the pattern. Both branches need tests."
+    },
+    {
+      "id": "microservice/health-check",
+      "pattern": "Health Check",
+      "source": {
+        "document": "knowledge/patterns/09-microservice-patterns.md",
+        "row": "Health Check"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert health status for healthy and deliberately failed dependencies",
+      "candidateTools": [
+        "Spring Boot Actuator",
+        "JUnit",
+        "Testcontainers"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "operations.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        },
+        {
+          "tool": "conftest",
+          "rule": "springsettings.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        },
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "Actuator health in every service (DEC-013 K11 Q1); OBS-008 tests health against a failed dependency. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
+    },
+    {
+      "id": "microservice/leader-election",
+      "pattern": "Leader Election",
+      "source": {
+        "document": "knowledge/patterns/09-microservice-patterns.md",
+        "row": "Leader Election"
+      },
+      "coverage": [
+        "behavioral",
+        "partial"
+      ],
+      "catalogRule": "Assert single active leader under tested lease scenarios and failover; test fencing where required",
+      "candidateTools": [
+        "TC/cluster integration tests",
+        "JUnit"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service uses the pattern. Cluster tests assert a single leader under tested lease scenarios, failover and fencing."
+    },
+    {
+      "id": "microservice/externalized-configuration",
+      "pattern": "Externalized Configuration",
+      "source": {
+        "document": "knowledge/patterns/09-microservice-patterns.md",
+        "row": "Externalized Configuration"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Require environment-specific values from external config; validate required properties and reject hardcoded secrets",
+      "candidateTools": [
+        "Open Policy Agent/Conftest",
+        "JSON Schema validator",
+        "Spring context tests"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "gitleaks",
+          "rule": "default-rules",
+          "gate": true,
+          "check": "scripts/check-secrets.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.hardcoded-secret",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.config.hardcoded-secret",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.properties.hardcoded-secret",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        }
+      ],
+      "unverified": "Hardcoded secrets are rejected. Required properties per environment need validation and Spring context tests."
+    },
+    {
+      "id": "microservice/consumer-driven-contract",
+      "pattern": "Consumer-Driven Contract",
+      "source": {
+        "document": "knowledge/patterns/09-microservice-patterns.md",
+        "row": "Consumer-Driven Contract"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Verify provider against published consumer expectations; gate deployments on verified versions",
+      "candidateTools": [
+        "Pact or Spring Cloud Contract"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "service-interaction",
+      "applicableWhen": "A service uses the pattern. Pact or Spring Cloud Contract verifies providers against consumer expectations (not adopted, DEC-005). openapi-diff and @asyncapi/diff already gate breaking changes."
+    },
+    {
+      "id": "security-observability/rbac",
+      "pattern": "RBAC",
+      "source": {
+        "document": "knowledge/patterns/10-security-and-observability-patterns.md",
+        "row": "RBAC"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert allow/deny matrix for every designated role and endpoint",
+      "candidateTools": [
+        "Spring Security Test",
+        "MockMvc",
+        "JUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "AUTHZ-001, AUTHZ-002, AUTHZ-005, AUTHZ-01, AUTHZ-02, AUTHZ-06 and AUTHZ-07 for rbac services. A complete allow and deny matrix per role and endpoint is not required. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome; conditional rules may be declared not applicable with a reviewed reason."
+    },
+    {
+      "id": "security-observability/abac",
+      "pattern": "ABAC",
+      "source": {
+        "document": "knowledge/patterns/10-security-and-observability-patterns.md",
+        "row": "ABAC"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert subject/resource/context policy matrix including default denial",
+      "candidateTools": [
+        "Spring Security Test",
+        "OPA tests",
+        "JUnit"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "security",
+      "verifiers": [],
+      "applicableWhen": "A service authenticates and authorizes requests. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "security-observability/policy-enforcement-point",
+      "pattern": "Policy Enforcement Point",
+      "source": {
+        "document": "knowledge/patterns/10-security-and-observability-patterns.md",
+        "row": "Policy Enforcement Point"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Require protected routes pass through enforcement; assert bypass attempts denied",
+      "candidateTools": [
+        "ArchUnit",
+        "Spring Security Test",
+        "Open Policy Agent/Conftest"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "CONFIG-07 and AUTHZ-08: every endpoint has an approved policy, for security and rest-api services. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome; conditional rules may be declared not applicable with a reviewed reason."
+    },
+    {
+      "id": "security-observability/token-based-authentication",
+      "pattern": "Token-Based Authentication",
+      "source": {
+        "document": "knowledge/patterns/10-security-and-observability-patterns.md",
+        "row": "Token-Based Authentication"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Reject invalid signature, expiry, issuer/audience as configured; accept valid token",
+      "candidateTools": [
+        "Spring Security Test",
+        "JUnit",
+        "real signed JWT fixtures"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "AUTHN-01 to AUTHN-06 and AUTHN-09 with real signed tokens (DEC-008 Q3) for jwt-authentication services. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome; conditional rules may be declared not applicable with a reviewed reason."
+    },
+    {
+      "id": "security-observability/token-relay",
+      "pattern": "Token Relay",
+      "source": {
+        "document": "knowledge/patterns/10-security-and-observability-patterns.md",
+        "row": "Token Relay"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert intended downstream token forwarding and no forwarding to untrusted destinations",
+      "candidateTools": [
+        "WireMock",
+        "Spring Security integration tests"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the pattern in architecture.json."
+    },
+    {
+      "id": "security-observability/token-exchange",
+      "pattern": "Token Exchange",
+      "source": {
+        "document": "knowledge/patterns/10-security-and-observability-patterns.md",
+        "row": "Token Exchange"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert exchange parameters, target audience, scopes and failure behavior",
+      "candidateTools": [
+        "WireMock",
+        "integration tests with authorization server"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "pattern-adoption",
+      "applicableWhen": "A service declares the pattern in architecture.json."
+    },
+    {
+      "id": "security-observability/tenant-isolation",
+      "pattern": "Tenant Isolation",
+      "source": {
+        "document": "knowledge/patterns/10-security-and-observability-patterns.md",
+        "row": "Tenant Isolation"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Assert cross-tenant access denied for read/write/query paths; test RLS under non-bypass role if used",
+      "candidateTools": [
+        "TC PostgreSQL",
+        "Spring Security Test",
+        "ArchUnit"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "multi-tenancy",
+      "applicableWhen": "A service uses the pattern. Testcontainers and Spring Security tests assert cross-tenant denial for every read, write and query path."
+    },
+    {
+      "id": "security-observability/secret-rotation",
+      "pattern": "Secret Rotation",
+      "source": {
+        "document": "knowledge/patterns/10-security-and-observability-patterns.md",
+        "row": "Secret Rotation"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Reject recognized committed secrets; assert new key activation, overlap and old-key retirement",
+      "candidateTools": [
+        "Gitleaks",
+        "JUnit",
+        "Testcontainers",
+        "secret-provider integration tests"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "gitleaks",
+          "rule": "default-rules",
+          "gate": true,
+          "check": "scripts/check-secrets.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.hardcoded-secret",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.config.hardcoded-secret",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.properties.hardcoded-secret",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        }
+      ],
+      "unverified": "Committed secrets are rejected. Key activation, overlap and retirement need secret-provider integration tests."
+    },
+    {
+      "id": "security-observability/correlation-id",
+      "pattern": "Correlation ID",
+      "source": {
+        "document": "knowledge/patterns/10-security-and-observability-patterns.md",
+        "row": "Correlation ID"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert ID created/propagated across designated request/message boundaries",
+      "candidateTools": [
+        "MockMvc",
+        "WireMock",
+        "captured logs"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "first-service",
+      "verifiers": [],
+      "applicableWhen": "The first service exists under services/, with its build and behavior tests. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "security-observability/distributed-tracing",
+      "pattern": "Distributed Tracing",
+      "source": {
+        "document": "knowledge/patterns/10-security-and-observability-patterns.md",
+        "row": "Distributed Tracing"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert parent/child spans and context propagation across async and remote boundaries",
+      "candidateTools": [
+        "OpenTelemetry SDK in-memory span exporter",
+        "JUnit"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "first-service",
+      "verifiers": [],
+      "applicableWhen": "The first service exists under services/, with its build and behavior tests. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "security-observability/structured-logging",
+      "pattern": "Structured Logging",
+      "source": {
+        "document": "knowledge/patterns/10-security-and-observability-patterns.md",
+        "row": "Structured Logging"
+      },
+      "coverage": [
+        "behavioral"
+      ],
+      "catalogRule": "Assert log schema, required fields and redaction for known sensitive fixtures",
+      "candidateTools": [
+        "Logback ListAppender",
+        "JSON Schema validator"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "springsettings.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.sensitive-data-in-logs",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "ECS logs (DEC-013 K11 Q2), credential-like values rejected in log calls, and OBS-007 and AUDIT-05 redaction tests. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
+    },
+    {
+      "id": "security-observability/health-probes",
+      "pattern": "Health Probes",
+      "source": {
+        "document": "knowledge/patterns/10-security-and-observability-patterns.md",
+        "row": "Health Probes"
+      },
+      "coverage": [
+        "structural",
+        "behavioral"
+      ],
+      "catalogRule": "Require configured startup/readiness/liveness probes as applicable; assert endpoint semantics",
+      "candidateTools": [
+        "kubeconform",
+        "Open Policy Agent/Conftest",
+        "Actuator integration tests"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "compose.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        },
+        {
+          "tool": "conftest",
+          "rule": "springsettings.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        },
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "Every Compose service declares a health check that delivery waits for, and the Spring policy requires the liveness and readiness probes (DEC-013 K11 Q1); the evidence gate shows the tagged health tests ran. Startup probes wait for a cluster."
+    },
+    {
+      "id": "security-observability/red-method",
+      "pattern": "RED Method",
+      "source": {
+        "document": "knowledge/patterns/10-security-and-observability-patterns.md",
+        "row": "RED Method"
+      },
+      "coverage": [
+        "behavioral",
+        "partial"
+      ],
+      "catalogRule": "Assert request rate/error/duration instruments and recording/alert rules using synthetic samples",
+      "candidateTools": [
+        "Micrometer SimpleMeterRegistry",
+        "promtool test rules"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "load-environment",
+      "applicableWhen": "A service uses the pattern. Micrometer tests assert rate, error and duration instruments; promtool tests the rules."
+    },
+    {
+      "id": "security-observability/use-method",
+      "pattern": "USE Method",
+      "source": {
+        "document": "knowledge/patterns/10-security-and-observability-patterns.md",
+        "row": "USE Method"
+      },
+      "coverage": [
+        "behavioral",
+        "partial"
+      ],
+      "catalogRule": "Assert utilization/saturation/error metric presence and rules; production coverage needs review",
+      "candidateTools": [
+        "Micrometer",
+        "promtool test rules"
+      ],
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "load-environment",
+      "applicableWhen": "A service uses the pattern. Micrometer tests assert utilization, saturation and error metrics; promtool tests the rules."
+    }
+  ],
+  "relationships": [
+    {
+      "id": "PAT-001",
+      "type": "mutually-exclusive",
+      "sides": [
+        {
+          "name": "Write-Through",
+          "patterns": [
+            "caching/write-through"
+          ]
+        },
+        {
+          "name": "Write-Behind",
+          "patterns": [
+            "caching/write-behind"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-002",
+      "type": "mutually-exclusive",
+      "sides": [
+        {
+          "name": "Hard Delete",
+          "patterns": []
+        },
+        {
+          "name": "Soft Delete",
+          "patterns": [
+            "persistence/soft-delete"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-003",
+      "type": "mutually-exclusive",
+      "sides": [
+        {
+          "name": "Saga Choreography",
+          "patterns": [
+            "distributed-transaction/saga-choreography"
+          ]
+        },
+        {
+          "name": "Saga Orchestration",
+          "patterns": [
+            "distributed-transaction/saga-orchestration"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-004",
+      "type": "mutually-exclusive",
+      "sides": [
+        {
+          "name": "Cache-Aside",
+          "patterns": [
+            "caching/cache-aside"
+          ]
+        },
+        {
+          "name": "Read-Through",
+          "patterns": [
+            "caching/read-through"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-005",
+      "type": "conflicting",
+      "sides": [
+        {
+          "name": "Optimistic Locking",
+          "patterns": [
+            "persistence/optimistic-locking"
+          ]
+        },
+        {
+          "name": "Pessimistic Locking",
+          "patterns": [
+            "persistence/pessimistic-locking"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-006",
+      "type": "conflicting",
+      "sides": [
+        {
+          "name": "Write-Behind",
+          "patterns": [
+            "caching/write-behind"
+          ]
+        },
+        {
+          "name": "Strong Consistency",
+          "patterns": []
+        }
+      ]
+    },
+    {
+      "id": "PAT-007",
+      "type": "conflicting",
+      "sides": [
+        {
+          "name": "Stale-While-Revalidate",
+          "patterns": [
+            "caching/stale-while-revalidate"
+          ]
+        },
+        {
+          "name": "Strong Consistency",
+          "patterns": []
+        }
+      ]
+    },
+    {
+      "id": "PAT-008",
+      "type": "conflicting",
+      "sides": [
+        {
+          "name": "Read Replica",
+          "patterns": [
+            "persistence/read-replica"
+          ]
+        },
+        {
+          "name": "Read-Your-Writes",
+          "patterns": []
+        }
+      ]
+    },
+    {
+      "id": "PAT-009",
+      "type": "conflicting",
+      "sides": [
+        {
+          "name": "Database per Service",
+          "patterns": [
+            "persistence/database-per-service"
+          ]
+        },
+        {
+          "name": "Cross-Service ACID Transaction",
+          "patterns": []
+        }
+      ]
+    },
+    {
+      "id": "PAT-010",
+      "type": "conflicting",
+      "sides": [
+        {
+          "name": "Event Sourcing",
+          "patterns": [
+            "distributed-transaction/event-sourcing"
+          ]
+        },
+        {
+          "name": "Traditional CRUD as source of truth",
+          "patterns": []
+        }
+      ]
+    },
+    {
+      "id": "PAT-011",
+      "type": "conflicting",
+      "sides": [
+        {
+          "name": "Batch Processing",
+          "patterns": [
+            "persistence/batch-processing"
+          ]
+        },
+        {
+          "name": "Low-Latency Processing",
+          "patterns": []
+        }
+      ]
+    },
+    {
+      "id": "PAT-012",
+      "type": "conflicting",
+      "sides": [
+        {
+          "name": "Retry",
+          "patterns": [
+            "resilience/retry"
+          ]
+        },
+        {
+          "name": "Fail Fast",
+          "patterns": []
+        }
+      ]
+    },
+    {
+      "id": "PAT-013",
+      "type": "conflicting",
+      "sides": [
+        {
+          "name": "Competing Consumers",
+          "patterns": [
+            "messaging/competing-consumers"
+          ]
+        },
+        {
+          "name": "Global Message Ordering",
+          "patterns": []
+        }
+      ]
+    },
+    {
+      "id": "PAT-014",
+      "type": "conflicting",
+      "sides": [
+        {
+          "name": "Sharding",
+          "patterns": [
+            "persistence/sharding"
+          ]
+        },
+        {
+          "name": "Global Transactions",
+          "patterns": []
+        }
+      ]
+    },
+    {
+      "id": "PAT-015",
+      "type": "conflicting",
+      "sides": [
+        {
+          "name": "Soft Delete",
+          "patterns": [
+            "persistence/soft-delete"
+          ]
+        },
+        {
+          "name": "Permanent Data Erasure",
+          "patterns": []
+        }
+      ]
+    },
+    {
+      "id": "PAT-016",
+      "type": "conditional",
+      "sides": [
+        {
+          "name": "Retry",
+          "patterns": [
+            "resilience/retry"
+          ]
+        },
+        {
+          "name": "Circuit Breaker",
+          "patterns": [
+            "resilience/circuit-breaker"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-017",
+      "type": "conditional",
+      "sides": [
+        {
+          "name": "Retry",
+          "patterns": [
+            "resilience/retry"
+          ]
+        },
+        {
+          "name": "Non-idempotent Operation",
+          "patterns": []
+        }
+      ]
+    },
+    {
+      "id": "PAT-018",
+      "type": "conditional",
+      "sides": [
+        {
+          "name": "Retry",
+          "patterns": [
+            "resilience/retry"
+          ]
+        },
+        {
+          "name": "Rate Limiter",
+          "patterns": [
+            "resilience/rate-limiter"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-019",
+      "type": "conditional",
+      "sides": [
+        {
+          "name": "Retry",
+          "patterns": [
+            "resilience/retry"
+          ]
+        },
+        {
+          "name": "Bulkhead",
+          "patterns": [
+            "resilience/bulkhead"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-020",
+      "type": "conditional",
+      "sides": [
+        {
+          "name": "Retry Topic",
+          "patterns": [
+            "messaging/retry-topic"
+          ]
+        },
+        {
+          "name": "Message Ordering",
+          "patterns": []
+        }
+      ]
+    },
+    {
+      "id": "PAT-021",
+      "type": "conditional",
+      "sides": [
+        {
+          "name": "Timeout",
+          "patterns": [
+            "resilience/timeout"
+          ]
+        },
+        {
+          "name": "Retry",
+          "patterns": [
+            "resilience/retry"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-022",
+      "type": "conditional",
+      "sides": [
+        {
+          "name": "Transactional Outbox",
+          "patterns": [
+            "distributed-transaction/transactional-outbox"
+          ]
+        },
+        {
+          "name": "Event Sourcing",
+          "patterns": [
+            "distributed-transaction/event-sourcing"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-023",
+      "type": "conditional",
+      "sides": [
+        {
+          "name": "Multi-Level Cache",
+          "patterns": [
+            "caching/multi-level-cache"
+          ]
+        },
+        {
+          "name": "Cache Invalidation",
+          "patterns": [
+            "caching/cache-invalidation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-024",
+      "type": "conditional",
+      "sides": [
+        {
+          "name": "Distributed Lock",
+          "patterns": []
+        },
+        {
+          "name": "Database Transaction",
+          "patterns": []
+        }
+      ]
+    },
+    {
+      "id": "PAT-025",
+      "type": "conditional",
+      "sides": [
+        {
+          "name": "Async Processing",
+          "patterns": []
+        },
+        {
+          "name": "JPA Unit of Work",
+          "patterns": [
+            "application/unit-of-work"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-026",
+      "type": "conditional",
+      "sides": [
+        {
+          "name": "Distributed Tracing",
+          "patterns": [
+            "security-observability/distributed-tracing"
+          ]
+        },
+        {
+          "name": "Async Processing",
+          "patterns": []
+        }
+      ]
+    },
+    {
+      "id": "PAT-027",
+      "type": "conditional",
+      "sides": [
+        {
+          "name": "Batch Processing",
+          "patterns": [
+            "persistence/batch-processing"
+          ]
+        },
+        {
+          "name": "Idempotent Consumer",
+          "patterns": [
+            "distributed-transaction/idempotent-consumer"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-028",
+      "type": "conditional",
+      "sides": [
+        {
+          "name": "Fallback",
+          "patterns": [
+            "resilience/fallback"
+          ]
+        },
+        {
+          "name": "Payment Processing",
+          "patterns": []
+        }
+      ]
+    },
+    {
+      "id": "PAT-029",
+      "type": "complementary",
+      "sides": [
+        {
+          "name": "Transactional Outbox",
+          "patterns": [
+            "distributed-transaction/transactional-outbox"
+          ]
+        },
+        {
+          "name": "Idempotent Consumer",
+          "patterns": [
+            "distributed-transaction/idempotent-consumer"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-030",
+      "type": "complementary",
+      "sides": [
+        {
+          "name": "Transactional Outbox",
+          "patterns": [
+            "distributed-transaction/transactional-outbox"
+          ]
+        },
+        {
+          "name": "CDC",
+          "patterns": [
+            "distributed-transaction/change-data-capture-cdc"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-031",
+      "type": "complementary",
+      "sides": [
+        {
+          "name": "Transactional Inbox",
+          "patterns": [
+            "distributed-transaction/transactional-inbox"
+          ]
+        },
+        {
+          "name": "Idempotent Consumer",
+          "patterns": [
+            "distributed-transaction/idempotent-consumer"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-032",
+      "type": "complementary",
+      "sides": [
+        {
+          "name": "Saga",
+          "patterns": [
+            "distributed-transaction/saga-choreography",
+            "distributed-transaction/saga-orchestration"
+          ]
+        },
+        {
+          "name": "Compensating Transaction",
+          "patterns": [
+            "distributed-transaction/compensating-transaction"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-033",
+      "type": "complementary",
+      "sides": [
+        {
+          "name": "CQRS",
+          "patterns": [
+            "application/cqrs"
+          ]
+        },
+        {
+          "name": "Event Sourcing",
+          "patterns": [
+            "distributed-transaction/event-sourcing"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-034",
+      "type": "complementary",
+      "sides": [
+        {
+          "name": "Retry",
+          "patterns": [
+            "resilience/retry"
+          ]
+        },
+        {
+          "name": "Exponential Backoff",
+          "patterns": [
+            "resilience/exponential-backoff"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-035",
+      "type": "complementary",
+      "sides": [
+        {
+          "name": "Exponential Backoff",
+          "patterns": [
+            "resilience/exponential-backoff"
+          ]
+        },
+        {
+          "name": "Jitter",
+          "patterns": [
+            "resilience/jitter"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-036",
+      "type": "complementary",
+      "sides": [
+        {
+          "name": "Rate Limiter",
+          "patterns": [
+            "resilience/rate-limiter"
+          ]
+        },
+        {
+          "name": "Concurrency Limiter",
+          "patterns": [
+            "resilience/concurrency-limiter"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-037",
+      "type": "complementary",
+      "sides": [
+        {
+          "name": "Circuit Breaker",
+          "patterns": [
+            "resilience/circuit-breaker"
+          ]
+        },
+        {
+          "name": "Bulkhead",
+          "patterns": [
+            "resilience/bulkhead"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-038",
+      "type": "complementary",
+      "sides": [
+        {
+          "name": "Cache-Aside",
+          "patterns": [
+            "caching/cache-aside"
+          ]
+        },
+        {
+          "name": "Singleflight",
+          "patterns": [
+            "caching/singleflight"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-039",
+      "type": "complementary",
+      "sides": [
+        {
+          "name": "Cache-Aside",
+          "patterns": [
+            "caching/cache-aside"
+          ]
+        },
+        {
+          "name": "TTL Jitter",
+          "patterns": [
+            "caching/ttl-jitter"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-040",
+      "type": "complementary",
+      "sides": [
+        {
+          "name": "Publish–Subscribe",
+          "patterns": [
+            "messaging/publish-subscribe"
+          ]
+        },
+        {
+          "name": "Competing Consumers",
+          "patterns": [
+            "messaging/competing-consumers"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-041",
+      "type": "complementary",
+      "sides": [
+        {
+          "name": "Dead Letter Queue",
+          "patterns": [
+            "messaging/dead-letter-queue"
+          ]
+        },
+        {
+          "name": "Retry Topic",
+          "patterns": [
+            "messaging/retry-topic"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-042",
+      "type": "complementary",
+      "sides": [
+        {
+          "name": "Correlation ID",
+          "patterns": [
+            "security-observability/correlation-id"
+          ]
+        },
+        {
+          "name": "Distributed Tracing",
+          "patterns": [
+            "security-observability/distributed-tracing"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-043",
+      "type": "complementary",
+      "sides": [
+        {
+          "name": "Ports and Adapters",
+          "patterns": [
+            "application/ports-and-adapters"
+          ]
+        },
+        {
+          "name": "Dependency Injection",
+          "patterns": [
+            "application/dependency-injection"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-044",
+      "type": "complementary",
+      "sides": [
+        {
+          "name": "Aggregate",
+          "patterns": [
+            "domain-driven-design/aggregate"
+          ]
+        },
+        {
+          "name": "Repository",
+          "patterns": [
+            "application/repository"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-045",
+      "type": "redundant",
+      "sides": [
+        {
+          "name": "Optimistic Locking",
+          "patterns": [
+            "persistence/optimistic-locking"
+          ]
+        },
+        {
+          "name": "Atomic SQL Update",
+          "patterns": [
+            "persistence/atomic-update"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-046",
+      "type": "redundant",
+      "sides": [
+        {
+          "name": "Distributed Lock",
+          "patterns": []
+        },
+        {
+          "name": "Pessimistic Locking",
+          "patterns": [
+            "persistence/pessimistic-locking"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-047",
+      "type": "redundant",
+      "sides": [
+        {
+          "name": "Repository",
+          "patterns": [
+            "application/repository"
+          ]
+        },
+        {
+          "name": "Additional generic DAO",
+          "patterns": []
+        }
+      ]
+    },
+    {
+      "id": "PAT-048",
+      "type": "redundant",
+      "sides": [
+        {
+          "name": "Bulkhead",
+          "patterns": [
+            "resilience/bulkhead"
+          ]
+        },
+        {
+          "name": "Concurrency Limiter",
+          "patterns": [
+            "resilience/concurrency-limiter"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "PAT-049",
+      "type": "redundant",
+      "sides": [
+        {
+          "name": "API Gateway Rate Limiter",
+          "patterns": []
+        },
+        {
+          "name": "Service Rate Limiter",
+          "patterns": []
+        }
+      ]
+    },
+    {
+      "id": "PAT-050",
+      "type": "redundant",
+      "sides": [
+        {
+          "name": "Application Retry",
+          "patterns": []
+        },
+        {
+          "name": "Infrastructure Retry",
+          "patterns": []
+        }
+      ]
+    },
+    {
+      "id": "PAT-051",
+      "type": "redundant",
+      "sides": [
+        {
+          "name": "Cache-Aside",
+          "patterns": [
+            "caching/cache-aside"
+          ]
+        },
+        {
+          "name": "Custom Read-Through Layer",
+          "patterns": []
+        }
+      ]
+    },
+    {
+      "id": "PAT-052",
+      "type": "redundant",
+      "sides": [
+        {
+          "name": "Service Discovery",
+          "patterns": [
+            "microservice/service-discovery"
+          ]
+        },
+        {
+          "name": "Kubernetes Service Discovery",
+          "patterns": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,3615 @@
+{
+  "$schema": "../schemas/standards-registry.schema.json",
+  "description": "Engineering standard -> verification traceability (knowledge/standards/14-standards-verification.md). One entry per row of the standards tables in knowledge/standards/01-12, keyed by the catalog IDs of the user-supplied deterministic enforcement catalog (DEC-004). Validated by scripts/check-standards-registry.py.",
+  "standards": [
+    {
+      "id": "STD-CODE-01",
+      "standard": "Google Java Style",
+      "source": {
+        "document": "knowledge/standards/01-coding-standards.md",
+        "row": "Google Java Style"
+      },
+      "coverage": "direct",
+      "gates": [
+        "pull-request"
+      ],
+      "catalogRule": "Formatting check; configured style rules",
+      "candidateTools": [
+        "Spotless + google-java-format",
+        "Checkstyle"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "checkstyle",
+          "rule": "google_checks",
+          "gate": true,
+          "check": "scripts/check-style.sh"
+        },
+        {
+          "tool": "google-java-format",
+          "rule": "formatting",
+          "gate": true,
+          "check": "scripts/check-style.sh"
+        }
+      ]
+    },
+    {
+      "id": "STD-CODE-02",
+      "standard": "Naming conventions",
+      "source": {
+        "document": "knowledge/standards/01-coding-standards.md",
+        "row": "Naming conventions"
+      },
+      "coverage": "direct",
+      "gates": [
+        "pull-request"
+      ],
+      "catalogRule": "Regex for classes, methods, constants and packages",
+      "candidateTools": [
+        "Checkstyle",
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "checkstyle",
+          "rule": "TypeName",
+          "gate": true,
+          "check": "scripts/check-style.sh"
+        },
+        {
+          "tool": "checkstyle",
+          "rule": "GoogleMethodName",
+          "gate": true,
+          "check": "scripts/check-style.sh"
+        },
+        {
+          "tool": "checkstyle",
+          "rule": "GoogleNonConstantFieldName",
+          "gate": true,
+          "check": "scripts/check-style.sh"
+        },
+        {
+          "tool": "checkstyle",
+          "rule": "ParameterName",
+          "gate": true,
+          "check": "scripts/check-style.sh"
+        },
+        {
+          "tool": "checkstyle",
+          "rule": "PackageName",
+          "gate": true,
+          "check": "scripts/check-style.sh"
+        },
+        {
+          "tool": "conftest",
+          "rule": "standards.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ],
+      "manualReview": "Whether names express the domain meaning; the checks enforce form only."
+    },
+    {
+      "id": "STD-CODE-03",
+      "standard": "Package conventions",
+      "source": {
+        "document": "knowledge/standards/01-coding-standards.md",
+        "row": "Package conventions"
+      },
+      "coverage": "direct",
+      "gates": [
+        "pull-request"
+      ],
+      "catalogRule": "Allowed package locations and dependencies",
+      "candidateTools": [
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-SOURCE-STRUCTURE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "checkstyle",
+          "rule": "PackageName",
+          "gate": true,
+          "check": "scripts/check-style.sh"
+        }
+      ]
+    },
+    {
+      "id": "STD-CODE-04",
+      "standard": "Javadoc conventions",
+      "source": {
+        "document": "knowledge/standards/01-coding-standards.md",
+        "row": "Javadoc conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request"
+      ],
+      "catalogRule": "Required documentation and valid tags; quality not proven",
+      "candidateTools": [
+        "Checkstyle",
+        "Javadoc doclint"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "checkstyle",
+          "rule": "MissingJavadocType",
+          "gate": true,
+          "check": "scripts/check-style.sh"
+        },
+        {
+          "tool": "checkstyle",
+          "rule": "MissingJavadocMethod",
+          "gate": true,
+          "check": "scripts/check-style.sh"
+        },
+        {
+          "tool": "checkstyle",
+          "rule": "JavadocMethod",
+          "gate": true,
+          "check": "scripts/check-style.sh"
+        },
+        {
+          "tool": "checkstyle",
+          "rule": "SummaryJavadoc",
+          "gate": true,
+          "check": "scripts/check-style.sh"
+        }
+      ],
+      "manualReview": "Whether the documentation is accurate and useful; the checks require its presence and form."
+    },
+    {
+      "id": "STD-CODE-05",
+      "standard": "Static code analysis",
+      "source": {
+        "document": "knowledge/standards/01-coding-standards.md",
+        "row": "Static code analysis"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request"
+      ],
+      "catalogRule": "Fail on selected rule violations and quality-gate thresholds",
+      "candidateTools": [
+        "PMD",
+        "SpotBugs",
+        "SonarQube"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "pmd",
+          "rule": "GodClass",
+          "gate": true,
+          "check": "scripts/check-structure.sh"
+        },
+        {
+          "tool": "pmd",
+          "rule": "CognitiveComplexity",
+          "gate": true,
+          "check": "scripts/check-structure.sh"
+        },
+        {
+          "tool": "sonarqube",
+          "rule": "quality-gate",
+          "gate": true,
+          "check": "scripts/check-quality.py"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.hardcoded-secret",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        }
+      ],
+      "manualReview": "Findings are signals, not proof of correctness. SpotBugs is not adopted; PMD, SonarQube and Semgrep cover static analysis (DEC-004, STC-061)."
+    },
+    {
+      "id": "STD-CODE-06",
+      "standard": "Null-safety conventions",
+      "source": {
+        "document": "knowledge/standards/01-coding-standards.md",
+        "row": "Null-safety conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request"
+      ],
+      "catalogRule": "Reject detected nullable dereferences in configured scope",
+      "candidateTools": [
+        "NullAway + Error Prone",
+        "Checker Framework"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "nullaway",
+          "rule": "NullAway",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "conftest",
+          "rule": "standards.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ],
+      "manualReview": "Unannotated libraries are trusted as non-null; reflection and serialization can still produce nulls at run time (DEC-004 Q5)."
+    },
+    {
+      "id": "STD-CODE-07",
+      "standard": "Exception handling conventions",
+      "source": {
+        "document": "knowledge/standards/01-coding-standards.md",
+        "row": "Exception handling conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request",
+        "integration"
+      ],
+      "catalogRule": "Ban selected catch patterns; verify exception-to-response mapping",
+      "candidateTools": [
+        "ArchUnit",
+        "PMD",
+        "MockMvc tests"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "pmd",
+          "rule": "EmptyCatchBlock",
+          "gate": true,
+          "check": "scripts/check-structure.sh"
+        },
+        {
+          "tool": "pmd",
+          "rule": "PreserveStackTrace",
+          "gate": true,
+          "check": "scripts/check-structure.sh"
+        },
+        {
+          "tool": "pmd",
+          "rule": "AvoidCatchingThrowable",
+          "gate": true,
+          "check": "scripts/check-structure.sh"
+        },
+        {
+          "tool": "pmd",
+          "rule": "AvoidLosingExceptionInformation",
+          "gate": true,
+          "check": "scripts/check-structure.sh"
+        },
+        {
+          "tool": "pmd",
+          "rule": "DoNotThrowExceptionInFinally",
+          "gate": true,
+          "check": "scripts/check-structure.sh"
+        },
+        {
+          "tool": "pmd",
+          "rule": "AvoidThrowingRawExceptionTypes",
+          "gate": true,
+          "check": "scripts/check-structure.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "CODE-CONSISTENT-ERROR-HANDLING",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "The mapping of each exception to its HTTP response needs MockMvc tests once a service exposes HTTP endpoints (trigger http-api)."
+    },
+    {
+      "id": "STD-CODE-08",
+      "standard": "Dependency management",
+      "source": {
+        "document": "knowledge/standards/01-coding-standards.md",
+        "row": "Dependency management"
+      },
+      "coverage": "direct",
+      "gates": [
+        "pull-request"
+      ],
+      "catalogRule": "Enforce Java version, convergence, banned dependencies; BOM pins versions",
+      "candidateTools": [
+        "Maven Enforcer",
+        "BOM",
+        "dependency analysis"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "maven-enforcer",
+          "rule": "requireJavaVersion",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "maven-enforcer",
+          "rule": "dependencyConvergence",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "maven-enforcer",
+          "rule": "requireReleaseDeps",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "conftest",
+          "rule": "build.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ],
+      "unverified": "No banned-dependency list or BOM requirement has been decided (DEC-003)."
+    },
+    {
+      "id": "STD-ARCH-01",
+      "standard": "Dependency direction",
+      "source": {
+        "document": "knowledge/standards/02-architecture-standards.md",
+        "row": "Dependency direction"
+      },
+      "coverage": "direct",
+      "gates": [
+        "pull-request"
+      ],
+      "catalogRule": "Reject dependencies forbidden by selected architecture profile",
+      "candidateTools": [
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-DEPENDENCY-DIRECTION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ]
+    },
+    {
+      "id": "STD-ARCH-02",
+      "standard": "Module boundaries",
+      "source": {
+        "document": "knowledge/standards/02-architecture-standards.md",
+        "row": "Module boundaries"
+      },
+      "coverage": "direct",
+      "gates": [
+        "pull-request"
+      ],
+      "catalogRule": "No prohibited dependencies or module cycles",
+      "candidateTools": [
+        "Spring Modulith verification",
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-SERVICE-ISOLATION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-NO-PACKAGE-CYCLES",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "conftest",
+          "rule": "build.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ],
+      "manualReview": "Spring Modulith is not adopted: Modular Monolith is not the selected architecture."
+    },
+    {
+      "id": "STD-ARCH-03",
+      "standard": "Package structure",
+      "source": {
+        "document": "knowledge/standards/02-architecture-standards.md",
+        "row": "Package structure"
+      },
+      "coverage": "direct",
+      "gates": [
+        "pull-request"
+      ],
+      "catalogRule": "Classes reside in permitted packages",
+      "candidateTools": [
+        "ArchUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-SOURCE-STRUCTURE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ]
+    },
+    {
+      "id": "STD-ARCH-04",
+      "standard": "Layer responsibilities",
+      "source": {
+        "document": "knowledge/standards/02-architecture-standards.md",
+        "row": "Layer responsibilities"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request"
+      ],
+      "catalogRule": "Controllers cannot use persistence directly; domain cannot import infrastructure, where applicable",
+      "candidateTools": [
+        "ArchUnit",
+        "custom static rules"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-ADAPTER-SEPARATION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-IO",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-BOOTSTRAP-ISOLATION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "manualReview": "Whether business rules live in the domain and orchestration in application services; package dependencies alone do not establish it."
+    },
+    {
+      "id": "STD-ARCH-05",
+      "standard": "Service ownership",
+      "source": {
+        "document": "knowledge/standards/02-architecture-standards.md",
+        "row": "Service ownership"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request"
+      ],
+      "catalogRule": "Required owner and owner approval; business ownership requires review",
+      "candidateTools": [
+        "CODEOWNERS + protected branches",
+        "service catalog schema"
+      ],
+      "state": "manual",
+      "verifiers": [],
+      "manualReview": "Each service README documents its responsibilities (services/AGENTS.md). Owner approval through CODEOWNERS and protected branches is a GitHub setting outside the repository files; review it there (DEC-004)."
+    },
+    {
+      "id": "STD-ARCH-06",
+      "standard": "Data ownership",
+      "source": {
+        "document": "knowledge/standards/02-architecture-standards.md",
+        "row": "Data ownership"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration",
+        "release"
+      ],
+      "catalogRule": "Reject cross-service writes using service credentials; validate declared ownership",
+      "candidateTools": [
+        "PostgreSQL grants",
+        "Testcontainers",
+        "OPA"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "compose.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        },
+        {
+          "tool": "data-isolation",
+          "rule": "cross-service-access",
+          "gate": true,
+          "check": "scripts/test-deployed.py"
+        }
+      ],
+      "unverified": "Each database is on an internal Compose network that only its service joins (compose.rego), and the deployed-service tests show that another service's network cannot reach it and another service's runtime and owner roles are refused by it (DEC-013 K9). A deployment outside Compose needs its own network and credential policy."
+    },
+    {
+      "id": "STD-ARCH-07",
+      "standard": "Architecture Decision Records (ADR)",
+      "source": {
+        "document": "knowledge/standards/02-architecture-standards.md",
+        "row": "Architecture Decision Records (ADR)"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request"
+      ],
+      "catalogRule": "Required sections and ADR links for declared architecture changes",
+      "candidateTools": [
+        "MADR template",
+        "markdownlint",
+        "custom CI script"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "docs",
+          "rule": "decision-records",
+          "gate": true,
+          "check": "scripts/check-docs.py"
+        },
+        {
+          "tool": "docs",
+          "rule": "knowledge-structure",
+          "gate": true,
+          "check": "scripts/check-docs.py"
+        }
+      ],
+      "manualReview": "Whether an architectural change has a decision record, and whether its rationale holds."
+    },
+    {
+      "id": "STD-ARCH-08",
+      "standard": "C4 model",
+      "source": {
+        "document": "knowledge/standards/02-architecture-standards.md",
+        "row": "C4 model"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request"
+      ],
+      "catalogRule": "Valid workspace, references and model syntax; accuracy requires review",
+      "candidateTools": [
+        "Structurizr CLI validate"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "structurizr",
+          "rule": "workspace-validation",
+          "gate": true,
+          "check": "scripts/check-c4.py"
+        }
+      ],
+      "unverified": "knowledge/architecture/c4/workspace.dsl is validated with the Structurizr CLI and must name every service as a container (scripts/check-c4.py, DEC-013 K8). Whether the model is accurate is a review question."
+    },
+    {
+      "id": "STD-API-01",
+      "standard": "REST conventions",
+      "source": {
+        "document": "knowledge/standards/03-api-standards.md",
+        "row": "REST conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request",
+        "integration"
+      ],
+      "catalogRule": "Resource naming, methods, status codes against explicit rules",
+      "candidateTools": [
+        "Spectral",
+        "MockMvc"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "spectral",
+          "rule": "spectral:oas",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        }
+      ],
+      "manualReview": "Resource naming and status-code conventions beyond Spectral's recommended rules are not decided.",
+      "unverified": "MockMvc tests of methods and status codes wait for an HTTP service (trigger http-api)."
+    },
+    {
+      "id": "STD-API-02",
+      "standard": "RFC 9110",
+      "source": {
+        "document": "knowledge/standards/03-api-standards.md",
+        "row": "RFC 9110"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Verify safe methods, status/header behavior and conditional requests as applicable",
+      "candidateTools": [
+        "MockMvc",
+        "REST Assured"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "API-001 (and conditional API-003, API-005, API-006) for rest-api services. Conditional requests and caching headers are not checked. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome; conditional rules may be declared not applicable with a reviewed reason."
+    },
+    {
+      "id": "STD-API-03",
+      "standard": "OpenAPI",
+      "source": {
+        "document": "knowledge/standards/03-api-standards.md",
+        "row": "OpenAPI"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request",
+        "integration"
+      ],
+      "catalogRule": "Validate spec and actual request/response contracts",
+      "candidateTools": [
+        "Redocly CLI or Spectral",
+        "contract tests"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "spectral",
+          "rule": "spectral:oas",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        }
+      ],
+      "unverified": "Contract tests that the implementation matches the document wait for an HTTP service (trigger http-api)."
+    },
+    {
+      "id": "STD-API-04",
+      "standard": "RFC 9457",
+      "source": {
+        "document": "knowledge/standards/03-api-standards.md",
+        "row": "RFC 9457"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Problem details media type, expected members and status consistency under factory profile",
+      "candidateTools": [
+        "MockMvc",
+        "JSON Schema validator"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "spectral",
+          "rule": "kbi-problem-details",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "CODE-CONSISTENT-ERROR-HANDLING",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Problem-details responses at run time (media type, members, status) need MockMvc tests (trigger http-api)."
+    },
+    {
+      "id": "STD-API-05",
+      "standard": "RFC 8259",
+      "source": {
+        "document": "knowledge/standards/03-api-standards.md",
+        "row": "RFC 8259"
+      },
+      "coverage": "direct",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Reject invalid JSON; validate payload shape separately",
+      "candidateTools": [
+        "Jackson strict parser",
+        "JSON Schema validator"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "INPUT-12 (malformed JSON rejected) and CONTRACT-001 to CONTRACT-004 for rest-api and api-contract services. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome; conditional rules may be declared not applicable with a reviewed reason."
+    },
+    {
+      "id": "STD-API-06",
+      "standard": "API versioning",
+      "source": {
+        "document": "knowledge/standards/03-api-standards.md",
+        "row": "API versioning"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request"
+      ],
+      "catalogRule": "Detect configured breaking changes; enforce selected version convention",
+      "candidateTools": [
+        "oasdiff",
+        "Spectral"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "openapi-diff",
+          "rule": "backward-compatibility",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        },
+        {
+          "tool": "asyncapi-diff",
+          "rule": "backward-compatibility",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        }
+      ],
+      "manualReview": "The version resolution convention, URI or header (STC-004), is not decided."
+    },
+    {
+      "id": "STD-API-07",
+      "standard": "Pagination conventions",
+      "source": {
+        "document": "knowledge/standards/03-api-standards.md",
+        "row": "Pagination conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request",
+        "integration"
+      ],
+      "catalogRule": "Response shape, page limits, stable ordering, cursor behavior",
+      "candidateTools": [
+        "Spectral",
+        "JUnit",
+        "Testcontainers"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "spectral",
+          "rule": "kbi-pagination",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        }
+      ],
+      "unverified": "Collection GETs declare limit (maximum at most 100) and cursor, or offset with a reason (DEC-013 K11 Q11). Ordering and cursor behavior need tests per endpoint."
+    },
+    {
+      "id": "STD-API-08",
+      "standard": "Idempotency conventions",
+      "source": {
+        "document": "knowledge/standards/03-api-standards.md",
+        "row": "Idempotency conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Repeated and concurrent requests produce one intended effect",
+      "candidateTools": [
+        "JUnit",
+        "Testcontainers",
+        "database UNIQUE constraints"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "spectral",
+          "rule": "kbi-idempotency",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        }
+      ],
+      "unverified": "Every POST declares x-idempotency with a reason (DEC-013 K11 Q13a). Idempotency-Key replay needs tests in the services that use it."
+    },
+    {
+      "id": "STD-API-09",
+      "standard": "Request validation",
+      "source": {
+        "document": "knowledge/standards/03-api-standards.md",
+        "row": "Request validation"
+      },
+      "coverage": "direct",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Reject missing, malformed or out-of-range fields",
+      "candidateTools": [
+        "Jakarta Validation",
+        "MockMvc"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "API-002, INPUT-01 and INPUT-03 for rest-api services; out-of-range values (INPUT-04) are conditional. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome; conditional rules may be declared not applicable with a reviewed reason."
+    },
+    {
+      "id": "STD-API-10",
+      "standard": "Date and time conventions",
+      "source": {
+        "document": "knowledge/standards/03-api-standards.md",
+        "row": "Date and time conventions"
+      },
+      "coverage": "direct",
+      "gates": [
+        "pull-request",
+        "integration"
+      ],
+      "catalogRule": "RFC 3339 timestamps, timezone policy and serialization round trips",
+      "candidateTools": [
+        "Spectral",
+        "JSON Schema with format assertion",
+        "JUnit Clock"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "spectral",
+          "rule": "kbi-timestamp-format",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        }
+      ],
+      "unverified": "Properties named *At, *Time or timestamp are date-time strings (DEC-013 K11 Q10). Other timestamp names and the UTC serialization are reviewed."
+    },
+    {
+      "id": "STD-SEC-01",
+      "standard": "OWASP ASVS",
+      "source": {
+        "document": "knowledge/standards/04-security-standards.md",
+        "row": "OWASP ASVS"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request",
+        "integration",
+        "release"
+      ],
+      "catalogRule": "Evidence per applicable versioned ASVS requirement; manual review for remaining controls",
+      "candidateTools": [
+        "Requirement-to-test matrix",
+        "Semgrep",
+        "ZAP",
+        "Spring Security tests"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "asvs-matrix",
+          "rule": "requirement-coverage",
+          "gate": true,
+          "check": "scripts/check-standards-registry.py"
+        }
+      ],
+      "unverified": "OWASP ASVS 5.0.0 Level 2 (DEC-013 K11 Q12): config/standards/asvs.json maps all 253 Level 1 and 2 requirements. Manual requirements are review items, and gap requirements are known shortfalls."
+    },
+    {
+      "id": "STD-SEC-02",
+      "standard": "OWASP Top 10",
+      "source": {
+        "document": "knowledge/standards/04-security-standards.md",
+        "row": "OWASP Top 10"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request",
+        "release"
+      ],
+      "catalogRule": "Detect selected vulnerability classes; not proof of complete coverage",
+      "candidateTools": [
+        "Semgrep",
+        "CodeQL",
+        "ZAP",
+        "Trivy"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.hardcoded-secret",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.config.hardcoded-secret",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.properties.hardcoded-secret",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.sensitive-data-in-logs",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "trivy",
+          "rule": "vulnerabilities",
+          "gate": true,
+          "check": "scripts/check-dependencies.sh"
+        },
+        {
+          "tool": "sonarqube",
+          "rule": "quality-gate",
+          "gate": true,
+          "check": "scripts/check-quality.py"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.sql-injection",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.command-injection",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.spel-injection",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.unsafe-deserialization",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.hardcoded-crypto-key",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.weak-cryptography",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.insecure-tls",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.config.actuator-exposure-all",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.properties.actuator-exposure-all",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.config.error-stacktrace",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.properties.error-stacktrace",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.default-credentials",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.weak-password-encoder",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "trivy",
+          "rule": "licenses",
+          "gate": true,
+          "check": "scripts/check-dependencies.sh"
+        }
+      ],
+      "manualReview": "The scans detect selected vulnerability classes only; they are not proof of complete OWASP Top 10 coverage.",
+      "unverified": "CodeQL and ZAP are not adopted; ZAP needs a deployed service (SEC-13, trigger deployment). The Semgrep rules match the listed shapes only (knowledge/standards/16-security-gates.md)."
+    },
+    {
+      "id": "STD-SEC-03",
+      "standard": "OAuth 2.0",
+      "source": {
+        "document": "knowledge/standards/04-security-standards.md",
+        "row": "OAuth 2.0"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Reject invalid credentials, scopes, token issuer/audience per profile",
+      "candidateTools": [
+        "Spring Security Test",
+        "WireMock"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        },
+        {
+          "tool": "conftest",
+          "rule": "integration.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ],
+      "unverified": "Rules AUTHN-01 to AUTHN-11 and AUTHZ-01 to AUTHZ-08 of knowledge/standards/16-security-gates.md, required by jwt-authentication and rbac. Scope checks beyond the tested ones, and authorization flows of clients, are reviewed. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
+    },
+    {
+      "id": "STD-SEC-04",
+      "standard": "OpenID Connect",
+      "source": {
+        "document": "knowledge/standards/04-security-standards.md",
+        "row": "OpenID Connect"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Verify discovery, ID token validation, nonce/state for applicable flows",
+      "candidateTools": [
+        "OpenID Foundation conformance suite",
+        "integration tests"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "identity-federation",
+      "verifiers": [],
+      "applicableWhen": "OpenID Connect waits for a browser client or an external identity provider (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "STD-SEC-05",
+      "standard": "RFC 7519",
+      "source": {
+        "document": "knowledge/standards/04-security-standards.md",
+        "row": "RFC 7519"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Reject invalid signatures, expired tokens and disallowed algorithms; assert configured claims",
+      "candidateTools": [
+        "Nimbus JOSE + JWT",
+        "Spring Security integration tests"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        },
+        {
+          "tool": "conftest",
+          "rule": "integration.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ],
+      "unverified": "Rules AUTHN-02 to AUTHN-07 with real signed tokens (DEC-008 Q3). Claims beyond issuer, audience, expiry and algorithm are reviewed. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
+    },
+    {
+      "id": "STD-SEC-06",
+      "standard": "TLS",
+      "source": {
+        "document": "knowledge/standards/04-security-standards.md",
+        "row": "TLS"
+      },
+      "coverage": "partial",
+      "gates": [
+        "release",
+        "runtime"
+      ],
+      "catalogRule": "Check minimum protocol, certificates, allowed configuration",
+      "candidateTools": [
+        "testssl.sh",
+        "OpenSSL",
+        "OPA/Kyverno"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.insecure-tls",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        }
+      ],
+      "unverified": "Disabled certificate and host name validation is blocked in code (DATA-08); invalid certificates are rejected in tests when a service calls HTTPS endpoints (DATA-09). Protocol versions and certificates of deployed endpoints wait for deployment (testssl.sh)."
+    },
+    {
+      "id": "STD-SEC-07",
+      "standard": "RBAC / ABAC conventions",
+      "source": {
+        "document": "knowledge/standards/04-security-standards.md",
+        "row": "RBAC / ABAC conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Execute role/attribute allow-deny matrix, including cross-tenant cases",
+      "candidateTools": [
+        "Spring Security Test",
+        "OPA policy tests"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "The role and permission matrix of AUTHZ-01 to AUTHZ-08 and the tenant rules TENANT-01 to TENANT-09 of knowledge/standards/16-security-gates.md. ABAC precedence (STC-049) is reviewed. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
+    },
+    {
+      "id": "STD-SEC-08",
+      "standard": "Secret management",
+      "source": {
+        "document": "knowledge/standards/04-security-standards.md",
+        "row": "Secret management"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request",
+        "release"
+      ],
+      "catalogRule": "Reject detected committed secrets and prohibited secret references",
+      "candidateTools": [
+        "Gitleaks",
+        "Trivy",
+        "OPA"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "gitleaks",
+          "rule": "default-rules",
+          "gate": true,
+          "check": "scripts/check-secrets.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.hardcoded-secret",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.config.hardcoded-secret",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.properties.hardcoded-secret",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-SECURITY-COMPONENTS",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "manualReview": "Secrets stored under innocuous names are not detected; runtime secret injection is CFG-07.",
+      "unverified": "Environment access outside bootstrap is blocked (ARCH-SEC-05); secret stores and rotation are reviewed."
+    },
+    {
+      "id": "STD-SEC-09",
+      "standard": "Password storage conventions",
+      "source": {
+        "document": "knowledge/standards/04-security-standards.md",
+        "row": "Password storage conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Require approved PasswordEncoder; verify hash parameters and no plaintext persistence",
+      "candidateTools": [
+        "ArchUnit",
+        "JUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.weak-password-encoder",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-SECURITY-COMPONENTS",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "Prohibited encoders are blocked (AUTHN-12); hash parameters are tested when a service declares password-authentication. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
+    },
+    {
+      "id": "STD-SEC-10",
+      "standard": "Audit logging",
+      "source": {
+        "document": "knowledge/standards/04-security-standards.md",
+        "row": "Audit logging"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Verify required audit events and fields; detect absent events in tested flows",
+      "candidateTools": [
+        "JUnit Logback ListAppender",
+        "integration tests"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "Rules AUDIT-01 to AUDIT-05, required by the security capability. Retention and access to audit records are reviewed (PC-046, STC-018). The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
+    },
+    {
+      "id": "STD-SEC-11",
+      "standard": "Data masking",
+      "source": {
+        "document": "knowledge/standards/04-security-standards.md",
+        "row": "Data masking"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Assert synthetic sensitive values never appear in tested logs/responses",
+      "candidateTools": [
+        "JUnit",
+        "Logback ListAppender",
+        "response contract tests"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.sensitive-data-in-logs",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "Canary tests DATA-01, DATA-02 and AUDIT-05 of knowledge/standards/16-security-gates.md, required by password-authentication, jwt-authentication and security. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
+    },
+    {
+      "id": "STD-DB-01",
+      "standard": "SQL standards",
+      "source": {
+        "document": "knowledge/standards/05-database-standards.md",
+        "row": "SQL standards"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request",
+        "integration"
+      ],
+      "catalogRule": "Lint supported SQL; execute against target database",
+      "candidateTools": [
+        "SQLFluff (PostgreSQL dialect)",
+        "Testcontainers"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "sqlfluff",
+          "rule": "lint",
+          "gate": true,
+          "check": "scripts/check-sql.sh"
+        }
+      ],
+      "unverified": "SQLFluff 4.5.0 lint of every migration (DEC-013 K11 Q8). Execution against PostgreSQL is the MIG rules' job."
+    },
+    {
+      "id": "STD-DB-02",
+      "standard": "Schema naming conventions",
+      "source": {
+        "document": "knowledge/standards/05-database-standards.md",
+        "row": "Schema naming conventions"
+      },
+      "coverage": "direct",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Table, column, index and constraint naming regex",
+      "candidateTools": [
+        "PostgreSQL catalog assertions",
+        "custom SQL lint"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "sql-conventions",
+          "rule": "naming",
+          "gate": true,
+          "check": "scripts/check-sql.sh"
+        }
+      ],
+      "unverified": "snake_case names and pk_, uk_, fk_, ck_, ix_ prefixes in migrations (DEC-013 K11 Q8). DDL outside the recognized statements is reviewed."
+    },
+    {
+      "id": "STD-DB-03",
+      "standard": "Migration conventions",
+      "source": {
+        "document": "knowledge/standards/05-database-standards.md",
+        "row": "Migration conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request",
+        "integration"
+      ],
+      "catalogRule": "Validate migration metadata; test clean install and upgrade from prior release",
+      "candidateTools": [
+        "Flyway validate OR Liquibase validate",
+        "Testcontainers"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "config.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        },
+        {
+          "tool": "sql-conventions",
+          "rule": "released-migrations",
+          "gate": true,
+          "check": "scripts/check-sql.sh"
+        }
+      ],
+      "unverified": "Flyway or Liquibase (STC-002) is chosen with the first database; migration validation, clean install and upgrade tests follow (trigger database). A service that sets no ddl-auto value keeps Spring Boot's embedded-database default (DEC-004 Q3). A migration released in a service's newest release tag (<service>-v<version>) must not change, not even a comment, or Flyway's checksums stop both releases (sql-conventions released-migrations); the tags are local until pushed, so the check compares only where they exist."
+    },
+    {
+      "id": "STD-DB-04",
+      "standard": "Transaction conventions",
+      "source": {
+        "document": "knowledge/standards/05-database-standards.md",
+        "row": "Transaction conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Rollback, atomicity and isolation behavior under defined scenarios",
+      "candidateTools": [
+        "Spring integration tests",
+        "Testcontainers"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "TX-001, TX-002, TX-003 and TX-008 for relational-database services; isolation rules TX-005 and TX-006 are conditional. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome; conditional rules may be declared not applicable with a reviewed reason."
+    },
+    {
+      "id": "STD-DB-05",
+      "standard": "Indexing conventions",
+      "source": {
+        "document": "knowledge/standards/05-database-standards.md",
+        "row": "Indexing conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Required indexes exist; workload-specific plan/performance checks",
+      "candidateTools": [
+        "PostgreSQL catalog checks",
+        "EXPLAIN (ANALYZE, BUFFERS)",
+        "pgTAP"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "MIG-005: required indexes exist after migration. Workload-specific plan and performance checks need a known workload (load-environment). The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome; conditional rules may be declared not applicable with a reviewed reason."
+    },
+    {
+      "id": "STD-DB-06",
+      "standard": "Data integrity constraints",
+      "source": {
+        "document": "knowledge/standards/05-database-standards.md",
+        "row": "Data integrity constraints"
+      },
+      "coverage": "direct",
+      "gates": [
+        "integration",
+        "runtime"
+      ],
+      "catalogRule": "Assert constraints exist and reject invalid records",
+      "candidateTools": [
+        "PostgreSQL PK/FK/UNIQUE/CHECK/NOT NULL",
+        "pgTAP"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "MIG-005 for every relational-database service; rejection of invalid records (DB-005 to DB-007) is conditional. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome; conditional rules may be declared not applicable with a reviewed reason."
+    },
+    {
+      "id": "STD-DB-07",
+      "standard": "Audit field conventions",
+      "source": {
+        "document": "knowledge/standards/05-database-standards.md",
+        "row": "Audit field conventions"
+      },
+      "coverage": "direct",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Required fields, defaults and update behavior",
+      "candidateTools": [
+        "pgTAP",
+        "JUnit",
+        "Testcontainers"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "sql-conventions",
+          "rule": "audit-columns",
+          "gate": true,
+          "check": "scripts/check-sql.sh"
+        },
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "created_at, updated_at, created_by and updated_by on every table (DEC-013 K11 Q9a); that the application fills them is DB-012 per service. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
+    },
+    {
+      "id": "STD-DB-08",
+      "standard": "Data retention policies",
+      "source": {
+        "document": "knowledge/standards/05-database-standards.md",
+        "row": "Data retention policies"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration",
+        "runtime"
+      ],
+      "catalogRule": "Verify expiry configuration and deletion/archival using fixed clock",
+      "candidateTools": [
+        "SQL assertions",
+        "scheduled-job tests",
+        "OPA"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "database",
+      "verifiers": [],
+      "applicableWhen": "A service owns a database. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "STD-DB-09",
+      "standard": "Backup and recovery policies",
+      "source": {
+        "document": "knowledge/standards/05-database-standards.md",
+        "row": "Backup and recovery policies"
+      },
+      "coverage": "measurement",
+      "gates": [
+        "release",
+        "runtime"
+      ],
+      "catalogRule": "Restore snapshot and check data integrity, RPO/RTO measurements",
+      "candidateTools": [
+        "pgBackRest checks",
+        "automated restore drill"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "restore-drill",
+          "rule": "integrity",
+          "gate": true,
+          "check": "scripts/test-restore-drill.py"
+        }
+      ],
+      "unverified": "Delivery backs the database up (pg_dump) and runs scripts/restore-drill.py on that backup before deploying: it restores into a scratch database, checks the Flyway history, the runtime role's grants and reads, and compares a dump and restore of the live database with the live one (Flyway history, constraints, indexes, grants, row counts and content digests). CI runs the drill's self-test with a fake shell; the drill itself needs the local deployment, so it runs only on the delivering machine. pg_dump backups only: no point-in-time recovery (WAL archiving, pgBackRest), and the backups live in a volume on the same machine."
+    },
+    {
+      "id": "STD-DB-10",
+      "standard": "Concurrency control conventions",
+      "source": {
+        "document": "knowledge/standards/05-database-standards.md",
+        "row": "Concurrency control conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Concurrent updates preserve specified invariants; detect lost updates in scenarios",
+      "candidateTools": [
+        "JUnit barriers/latches",
+        "Testcontainers"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "IT-14 rules CON-001 to CON-008 for relational-database services (DEC-013 K11 Q7b). The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
+    },
+    {
+      "id": "STD-MSG-01",
+      "standard": "AsyncAPI",
+      "source": {
+        "document": "knowledge/standards/06-messaging-standards.md",
+        "row": "AsyncAPI"
+      },
+      "coverage": "direct",
+      "gates": [
+        "pull-request"
+      ],
+      "catalogRule": "Valid document and organization-specific contract rules",
+      "candidateTools": [
+        "AsyncAPI CLI validate",
+        "Spectral"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "spectral",
+          "rule": "spectral:asyncapi",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        }
+      ]
+    },
+    {
+      "id": "STD-MSG-02",
+      "standard": "CloudEvents",
+      "source": {
+        "document": "knowledge/standards/06-messaging-standards.md",
+        "row": "CloudEvents"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Required attributes, format and selected binding compliance",
+      "candidateTools": [
+        "CloudEvents SDK",
+        "JSON Schema",
+        "JUnit"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "events",
+      "verifiers": [],
+      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "STD-MSG-03",
+      "standard": "Apache Avro / JSON Schema / Protobuf",
+      "source": {
+        "document": "knowledge/standards/06-messaging-standards.md",
+        "row": "Apache Avro / JSON Schema / Protobuf"
+      },
+      "coverage": "direct",
+      "gates": [
+        "pull-request",
+        "integration"
+      ],
+      "catalogRule": "Validate schema and serialized payloads",
+      "candidateTools": [
+        "Schema Registry",
+        "Avro compiler",
+        "JSON Schema validator",
+        "protoc"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "spectral",
+          "rule": "spectral:asyncapi",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        }
+      ],
+      "unverified": "The payload is JSON Schema in api/asyncapi.yaml, without a registry (DEC-010 Q4, STC-008). A consumer validates every event against that schema at runtime (DEC-011 Q1); no service has a consumer yet."
+    },
+    {
+      "id": "STD-MSG-04",
+      "standard": "Channel naming conventions",
+      "source": {
+        "document": "knowledge/standards/06-messaging-standards.md",
+        "row": "Channel naming conventions"
+      },
+      "coverage": "direct",
+      "gates": [
+        "pull-request",
+        "integration"
+      ],
+      "catalogRule": "Enforce topic/queue naming regex",
+      "candidateTools": [
+        "Spectral",
+        "broker AdminClient assertions"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "spectral",
+          "rule": "kbi-channel-naming",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        }
+      ],
+      "unverified": "Channels are <service>.<event-name>.v<major>, dead-letter topics add .dlt (DEC-010 Q4); scripts/test-api.py covers the rule."
+    },
+    {
+      "id": "STD-MSG-05",
+      "standard": "Event naming conventions",
+      "source": {
+        "document": "knowledge/standards/06-messaging-standards.md",
+        "row": "Event naming conventions"
+      },
+      "coverage": "direct",
+      "gates": [
+        "pull-request",
+        "integration"
+      ],
+      "catalogRule": "Enforce event type naming and allowed versions",
+      "candidateTools": [
+        "Spectral",
+        "JSON Schema"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "spectral",
+          "rule": "kbi-event-naming",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        }
+      ],
+      "unverified": "Message names, the CloudEvents type, are com.kbi.<service>.<event-name>.v<major> (DEC-010 Q4); scripts/test-api.py covers the rule."
+    },
+    {
+      "id": "STD-MSG-06",
+      "standard": "Schema evolution conventions",
+      "source": {
+        "document": "knowledge/standards/06-messaging-standards.md",
+        "row": "Schema evolution conventions"
+      },
+      "coverage": "direct",
+      "gates": [
+        "pull-request"
+      ],
+      "catalogRule": "Reject incompatible changes under pinned compatibility mode",
+      "candidateTools": [
+        "Schema Registry compatibility API",
+        "Buf breaking for Protobuf"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "asyncapi-diff",
+          "rule": "backward-compatibility",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        },
+        {
+          "tool": "asyncapi-diff",
+          "rule": "payload-compatibility",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        }
+      ],
+      "unverified": "Payload changes are classified by direction with the rules of tools/asyncapi-diff/payload.cjs (DEC-011 Q2); a changed pattern or a keyword outside those rules fails as not provably compatible, so it needs a new major channel or a decided approval."
+    },
+    {
+      "id": "STD-MSG-07",
+      "standard": "Delivery semantics",
+      "source": {
+        "document": "knowledge/standards/06-messaging-standards.md",
+        "row": "Delivery semantics"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Crash/restart and acknowledgment scenarios; duplicates/loss within test scope",
+      "candidateTools": [
+        "Kafka/RabbitMQ Testcontainers",
+        "Toxiproxy",
+        "JUnit"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "events",
+      "verifiers": [],
+      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "STD-MSG-08",
+      "standard": "Retry conventions",
+      "source": {
+        "document": "knowledge/standards/06-messaging-standards.md",
+        "row": "Retry conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Attempt limit, backoff, retryable errors and terminal outcome",
+      "candidateTools": [
+        "JUnit virtual/fixed clock",
+        "broker tests"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "events",
+      "verifiers": [],
+      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "STD-MSG-09",
+      "standard": "Dead-letter conventions",
+      "source": {
+        "document": "knowledge/standards/06-messaging-standards.md",
+        "row": "Dead-letter conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Exhausted messages reach expected destination with required metadata",
+      "candidateTools": [
+        "Broker Testcontainers",
+        "JUnit"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "events",
+      "verifiers": [],
+      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "STD-MSG-10",
+      "standard": "Message idempotency",
+      "source": {
+        "document": "knowledge/standards/06-messaging-standards.md",
+        "row": "Message idempotency"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Duplicate delivery does not duplicate defined business side effects",
+      "candidateTools": [
+        "Database UNIQUE constraints",
+        "broker replay tests"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "events",
+      "verifiers": [],
+      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "STD-MSG-11",
+      "standard": "Message ordering conventions",
+      "source": {
+        "document": "knowledge/standards/06-messaging-standards.md",
+        "row": "Message ordering conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Verify order per declared key/partition and retry strategy",
+      "candidateTools": [
+        "Broker Testcontainers",
+        "JUnit sequence assertions"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "events",
+      "verifiers": [],
+      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "STD-OBS-01",
+      "standard": "OpenTelemetry",
+      "source": {
+        "document": "knowledge/standards/07-observability-standards.md",
+        "row": "OpenTelemetry"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration",
+        "release"
+      ],
+      "catalogRule": "Required spans, resource attributes and exporter config",
+      "candidateTools": [
+        "OTel SDK in-memory exporter",
+        "collector config validation"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "first-service",
+      "verifiers": [],
+      "applicableWhen": "The first service exists under services/, with its build and behavior tests. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "STD-OBS-02",
+      "standard": "W3C Trace Context",
+      "source": {
+        "document": "knowledge/standards/07-observability-standards.md",
+        "row": "W3C Trace Context"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Valid traceparent propagation across selected boundaries",
+      "candidateTools": [
+        "OTel propagator tests",
+        "WireMock"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "first-service",
+      "verifiers": [],
+      "applicableWhen": "The first service exists under services/, with its build and behavior tests. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "STD-OBS-03",
+      "standard": "Structured logging",
+      "source": {
+        "document": "knowledge/standards/07-observability-standards.md",
+        "row": "Structured logging"
+      },
+      "coverage": "direct",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Log records parse and contain required fields",
+      "candidateTools": [
+        "JSON Schema",
+        "Logback ListAppender"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "springsettings.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        },
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "ECS fields in every service's console logs (DEC-013 K11 Q2) and OBS-006. Additional fields are not checked. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
+    },
+    {
+      "id": "STD-OBS-04",
+      "standard": "Logging level conventions",
+      "source": {
+        "document": "knowledge/standards/07-observability-standards.md",
+        "row": "Logging level conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Expected severity for tested scenarios",
+      "candidateTools": [
+        "JUnit logging assertions",
+        "config policy"
+      ],
+      "state": "manual",
+      "verifiers": [],
+      "manualReview": "Log levels follow DEC-013 K11 Q2: ERROR for unexpected failures, WARN for handled degradation, INFO for lifecycle and audit events, DEBUG off by default. Reviewed in pull requests."
+    },
+    {
+      "id": "STD-OBS-05",
+      "standard": "Correlation ID conventions",
+      "source": {
+        "document": "knowledge/standards/07-observability-standards.md",
+        "row": "Correlation ID conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Incoming or generated ID propagated to defined downstream calls",
+      "candidateTools": [
+        "MockMvc",
+        "WireMock",
+        "JUnit"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "first-service",
+      "verifiers": [],
+      "applicableWhen": "The first service exists under services/, with its build and behavior tests. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "STD-OBS-06",
+      "standard": "Metric naming conventions",
+      "source": {
+        "document": "knowledge/standards/07-observability-standards.md",
+        "row": "Metric naming conventions"
+      },
+      "coverage": "direct",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Names, tags, units and allowed cardinality dimensions",
+      "candidateTools": [
+        "Micrometer MeterRegistry tests",
+        "promtool"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "security",
+      "verifiers": [],
+      "applicableWhen": "A service authenticates and authorizes requests. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "STD-OBS-07",
+      "standard": "Health check conventions",
+      "source": {
+        "document": "knowledge/standards/07-observability-standards.md",
+        "row": "Health check conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration",
+        "release"
+      ],
+      "catalogRule": "Probe paths/config and expected healthy/unhealthy behavior",
+      "candidateTools": [
+        "Actuator endpoint tests",
+        "kubeconform",
+        "OPA"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "compose.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ],
+      "unverified": "Every Compose service declares a health check, and local delivery waits for it (DEC-013 K24); Kubernetes probes wait for a cluster."
+    },
+    {
+      "id": "STD-OBS-08",
+      "standard": "SLI / SLO conventions",
+      "source": {
+        "document": "knowledge/standards/07-observability-standards.md",
+        "row": "SLI / SLO conventions"
+      },
+      "coverage": "measurement",
+      "gates": [
+        "release",
+        "runtime"
+      ],
+      "catalogRule": "Validate SLI rules; measure error budget consumption",
+      "candidateTools": [
+        "Prometheus",
+        "Sloth",
+        "promtool rule tests"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "sloth",
+          "rule": "generated-rules",
+          "gate": true,
+          "check": "scripts/check-slo.py"
+        },
+        {
+          "tool": "promtool",
+          "rule": "rule-tests",
+          "gate": true,
+          "check": "scripts/check-slo.py"
+        }
+      ],
+      "unverified": "Each service declares its SLOs in services/<name>/slo.yaml (DEC-013 K38 Q1). scripts/check-slo.py validates them with Sloth, fails when slo-rules.yaml is not what Sloth generates, and runs promtool check and test rules; the local Prometheus evaluates the rules (DEC-013 K38 Q2). No service declares SLOs yet; whether the objectives fit the users is a review question."
+    },
+    {
+      "id": "STD-OBS-09",
+      "standard": "Alerting conventions",
+      "source": {
+        "document": "knowledge/standards/07-observability-standards.md",
+        "row": "Alerting conventions"
+      },
+      "coverage": "direct",
+      "gates": [
+        "release"
+      ],
+      "catalogRule": "Valid expressions and alert firing for synthetic series",
+      "candidateTools": [
+        "promtool check rules and test rules"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "promtool",
+          "rule": "rule-tests",
+          "gate": true,
+          "check": "scripts/check-slo.py"
+        }
+      ],
+      "unverified": "Sloth's multi-window burn-rate alerts (page and ticket) are unit-tested with synthetic series: a fast burn pages, a slow burn opens a ticket, healthy traffic and failing /actuator calls alert nobody (services/<name>/slo-tests.yaml). The local Prometheus shows alerts; no Alertmanager notifies anyone (DEC-013 K38 Q2)."
+    },
+    {
+      "id": "STD-TEST-01",
+      "standard": "Unit testing conventions",
+      "source": {
+        "document": "knowledge/standards/08-testing-standards.md",
+        "row": "Unit testing conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request"
+      ],
+      "catalogRule": "Required unit suite executes and passes",
+      "candidateTools": [
+        "JUnit",
+        "Maven Surefire",
+        "Mockito"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "test-quality",
+          "rule": "service-build",
+          "gate": true,
+          "check": "scripts/check-test-quality.py"
+        },
+        {
+          "tool": "conftest",
+          "rule": "standards.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ],
+      "manualReview": "Whether the unit tests assert the behavior that matters; coverage and mutation results are report-only (DEC-001)."
+    },
+    {
+      "id": "STD-TEST-02",
+      "standard": "Integration testing conventions",
+      "source": {
+        "document": "knowledge/standards/08-testing-standards.md",
+        "row": "Integration testing conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Required integration scenarios execute and pass",
+      "candidateTools": [
+        "JUnit",
+        "Testcontainers",
+        "Maven Failsafe"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "integration.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        },
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "Whether each tagged test asserts its rule's outcome, and the reasons given for not-applicable rules, need review; partial-assurance rules hold for the tested scenarios only (knowledge/standards/15-integration-tests.md, DEC-007)."
+    },
+    {
+      "id": "STD-TEST-03",
+      "standard": "Contract testing conventions",
+      "source": {
+        "document": "knowledge/standards/08-testing-standards.md",
+        "row": "Contract testing conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Provider/consumer contract verification",
+      "candidateTools": [
+        "Pact",
+        "Spring Cloud Contract"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "openapi-diff",
+          "rule": "backward-compatibility",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        }
+      ],
+      "unverified": "openapi-diff refuses a breaking change to a contract under services/<name>/api/. Pact is not adopted; how a consumer's stubs are checked against the provider's contract is decided with the first service that calls another."
+    },
+    {
+      "id": "STD-TEST-04",
+      "standard": "End-to-end testing conventions",
+      "source": {
+        "document": "knowledge/standards/08-testing-standards.md",
+        "row": "End-to-end testing conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "release"
+      ],
+      "catalogRule": "Critical workflow assertions against deployed service",
+      "candidateTools": [
+        "REST Assured",
+        "Karate"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "first-service",
+      "verifiers": [],
+      "applicableWhen": "The first service exists under services/, with its build and behavior tests. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "STD-TEST-05",
+      "standard": "Architecture testing",
+      "source": {
+        "document": "knowledge/standards/08-testing-standards.md",
+        "row": "Architecture testing"
+      },
+      "coverage": "direct",
+      "gates": [
+        "pull-request"
+      ],
+      "catalogRule": "Selected architecture rules pass",
+      "candidateTools": [
+        "ArchUnit",
+        "Spring Modulith"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "hexagonal-responsibilities",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ]
+    },
+    {
+      "id": "STD-TEST-06",
+      "standard": "Performance testing",
+      "source": {
+        "document": "knowledge/standards/08-testing-standards.md",
+        "row": "Performance testing"
+      },
+      "coverage": "measurement",
+      "gates": [
+        "release"
+      ],
+      "catalogRule": "Thresholds for p95/p99, throughput and errors on fixed workload",
+      "candidateTools": [
+        "k6",
+        "Gatling",
+        "JMeter"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "load-environment",
+      "verifiers": [],
+      "applicableWhen": "A load environment exists: k6 scripts with thresholds under performance/ (config/k6/README.md)."
+    },
+    {
+      "id": "STD-TEST-07",
+      "standard": "Security testing",
+      "source": {
+        "document": "knowledge/standards/08-testing-standards.md",
+        "row": "Security testing"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request",
+        "release"
+      ],
+      "catalogRule": "Required scans and access-control scenarios pass",
+      "candidateTools": [
+        "ZAP",
+        "Semgrep",
+        "Spring Security Test"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.sensitive-data-in-logs",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "trivy",
+          "rule": "vulnerabilities",
+          "gate": true,
+          "check": "scripts/check-dependencies.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.sql-injection",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.command-injection",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.spel-injection",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.unsafe-deserialization",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.hardcoded-crypto-key",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.weak-cryptography",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.insecure-tls",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "Access-control and abuse scenarios are the behavioral rules of knowledge/standards/16-security-gates.md. ZAP waits for a deployed service (SEC-13, trigger deployment). The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
+    },
+    {
+      "id": "STD-TEST-08",
+      "standard": "Code coverage requirements",
+      "source": {
+        "document": "knowledge/standards/08-testing-standards.md",
+        "row": "Code coverage requirements"
+      },
+      "coverage": "direct",
+      "gates": [
+        "pull-request"
+      ],
+      "catalogRule": "Enforce line/branch thresholds; mutation score if selected",
+      "candidateTools": [
+        "JaCoCo check",
+        "PIT (optional mutation testing)"
+      ],
+      "state": "report-only",
+      "verifiers": [
+        {
+          "tool": "jacoco",
+          "rule": "line-coverage",
+          "gate": false,
+          "check": "scripts/check-test-quality.py"
+        },
+        {
+          "tool": "jacoco",
+          "rule": "branch-coverage",
+          "gate": false,
+          "check": "scripts/check-test-quality.py"
+        },
+        {
+          "tool": "pit",
+          "rule": "mutation-score",
+          "gate": false,
+          "check": "scripts/check-test-quality.py"
+        }
+      ],
+      "unverified": "No factory-wide threshold is decided (DEC-001); a service may set one through a decided record."
+    },
+    {
+      "id": "STD-TEST-09",
+      "standard": "Test naming conventions",
+      "source": {
+        "document": "knowledge/standards/08-testing-standards.md",
+        "row": "Test naming conventions"
+      },
+      "coverage": "direct",
+      "gates": [
+        "pull-request"
+      ],
+      "catalogRule": "Naming rules for tests",
+      "candidateTools": [
+        "Checkstyle",
+        "ArchUnit",
+        "custom lint"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "standards.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ]
+    },
+    {
+      "id": "STD-TEST-10",
+      "standard": "Test data management",
+      "source": {
+        "document": "knowledge/standards/08-testing-standards.md",
+        "row": "Test data management"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Isolated fixtures, deterministic seeds/clock and repeatable setup",
+      "candidateTools": [
+        "Testcontainers",
+        "fixture schema validation",
+        "JUnit"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "integration.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ],
+      "unverified": "Pinned container images and bounded waits instead of Thread.sleep in *IT classes are checked (DEC-007 Q5); fixture isolation, seeds and fixed clocks need review."
+    },
+    {
+      "id": "STD-REL-01",
+      "standard": "Timeout policies",
+      "source": {
+        "document": "knowledge/standards/09-reliability-standards.md",
+        "row": "Timeout policies"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Required timeout values and bounded failure under delayed dependency",
+      "candidateTools": [
+        "Configuration schema",
+        "WireMock",
+        "Toxiproxy"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "springsettings.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ],
+      "unverified": "SMTP connect, read and write timeouts of at most 5, 10 and 10 seconds, required by policy for every mail-sending service (DEC-013 K4)."
+    },
+    {
+      "id": "STD-REL-02",
+      "standard": "Retry policies",
+      "source": {
+        "document": "knowledge/standards/09-reliability-standards.md",
+        "row": "Retry policies"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Max attempts, error classification and total deadline constraint",
+      "candidateTools": [
+        "Resilience4j + JUnit",
+        "OPA"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "remote-calls",
+      "verifiers": [],
+      "applicableWhen": "A service calls another service or an external system. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "STD-REL-03",
+      "standard": "Circuit breaker policies",
+      "source": {
+        "document": "knowledge/standards/09-reliability-standards.md",
+        "row": "Circuit breaker policies"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "State transitions for defined failures and recovery",
+      "candidateTools": [
+        "Resilience4j + JUnit"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "remote-calls",
+      "verifiers": [],
+      "applicableWhen": "A service calls another service or an external system. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "STD-REL-04",
+      "standard": "Rate limiting policies",
+      "source": {
+        "document": "knowledge/standards/09-reliability-standards.md",
+        "row": "Rate limiting policies"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Allowed burst/rate and rejection behavior under chosen window",
+      "candidateTools": [
+        "Bucket4j/Redis limiter + integration tests",
+        "k6"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "RES-010 and ABUSE-01 for rate-limiter services (DEC-013 K11 Q13b). Limits are per instance until a deployment shares them (ABUSE-05). The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome."
+    },
+    {
+      "id": "STD-REL-05",
+      "standard": "Concurrency limiting policies",
+      "source": {
+        "document": "knowledge/standards/09-reliability-standards.md",
+        "row": "Concurrency limiting policies"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Max simultaneous operations and rejection/queue behavior",
+      "candidateTools": [
+        "Resilience4j bulkhead + JUnit",
+        "k6"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "remote-calls",
+      "verifiers": [],
+      "applicableWhen": "A service calls another service or an external system. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "STD-REL-06",
+      "standard": "Backpressure policies",
+      "source": {
+        "document": "knowledge/standards/09-reliability-standards.md",
+        "row": "Backpressure policies"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Demand/queue bounds and overload behavior",
+      "candidateTools": [
+        "Reactor StepVerifier",
+        "bounded executor tests"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "load-environment",
+      "verifiers": [],
+      "applicableWhen": "A service queues work under load: bounded queue and overload tests."
+    },
+    {
+      "id": "STD-REL-07",
+      "standard": "Graceful shutdown",
+      "source": {
+        "document": "knowledge/standards/09-reliability-standards.md",
+        "row": "Graceful shutdown"
+      },
+      "coverage": "partial",
+      "gates": [
+        "release"
+      ],
+      "catalogRule": "Shutdown settings and tested in-flight completion",
+      "candidateTools": [
+        "Kubernetes policy",
+        "process termination integration test"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "compose.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ],
+      "unverified": "A request in flight completes during shutdown, and Compose's stop_grace_period must exceed the application's shutdown phase (STC-015, DEC-013 K28 Q2). Work that outlives the deadline is not recovered."
+    },
+    {
+      "id": "STD-REL-08",
+      "standard": "Availability targets",
+      "source": {
+        "document": "knowledge/standards/09-reliability-standards.md",
+        "row": "Availability targets"
+      },
+      "coverage": "measurement",
+      "gates": [
+        "runtime"
+      ],
+      "catalogRule": "Measure uptime/error ratio over defined window",
+      "candidateTools": [
+        "Prometheus",
+        "synthetic probes"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "sloth",
+          "rule": "generated-rules",
+          "gate": true,
+          "check": "scripts/check-slo.py"
+        },
+        {
+          "tool": "promtool",
+          "rule": "rule-tests",
+          "gate": true,
+          "check": "scripts/check-slo.py"
+        }
+      ],
+      "unverified": "Availability is the share of API requests without a server error over 30 days (DEC-013 K38 Q1); the error budget and its remaining share are recorded by the generated rules, tested with promtool. It is measured by the local Prometheus only while the stack runs; a stopped stack yields no data, not an outage, and no synthetic probe runs."
+    },
+    {
+      "id": "STD-REL-09",
+      "standard": "RPO and RTO",
+      "source": {
+        "document": "knowledge/standards/09-reliability-standards.md",
+        "row": "RPO and RTO"
+      },
+      "coverage": "measurement",
+      "gates": [
+        "runtime"
+      ],
+      "catalogRule": "Measure data loss and restoration duration",
+      "candidateTools": [
+        "Automated backup/restore and failover drills"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "database",
+      "verifiers": [],
+      "applicableWhen": "A service owns a database. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "STD-REL-10",
+      "standard": "Resource isolation",
+      "source": {
+        "document": "knowledge/standards/09-reliability-standards.md",
+        "row": "Resource isolation"
+      },
+      "coverage": "partial",
+      "gates": [
+        "release"
+      ],
+      "catalogRule": "Resource requests/limits, bulkheads and tested isolation",
+      "candidateTools": [
+        "OPA/Kyverno",
+        "kubeconform",
+        "load/fault tests"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "compose.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ],
+      "unverified": "Memory and CPU limits are required in the local Compose deployment (DEC-013 K24); isolation under load waits for a load environment."
+    },
+    {
+      "id": "STD-CFG-01",
+      "standard": "Twelve-Factor App",
+      "source": {
+        "document": "knowledge/standards/10-configuration-standards.md",
+        "row": "Twelve-Factor App"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request",
+        "release"
+      ],
+      "catalogRule": "Verify selected config, statelessness and artifact rules; not full certification",
+      "candidateTools": [
+        "OPA",
+        "ArchUnit",
+        "CI scripts"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "hosted-environment",
+      "verifiers": [],
+      "applicableWhen": "Deployment pipelines exist: checks for build/release/run separation, statelessness and disposability.",
+      "unverified": "The configuration factor is covered by CFG-02 and SEC-08."
+    },
+    {
+      "id": "STD-CFG-02",
+      "standard": "Externalized configuration",
+      "source": {
+        "document": "knowledge/standards/10-configuration-standards.md",
+        "row": "Externalized configuration"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Ban specified hardcoded values; assert override behavior",
+      "candidateTools": [
+        "ArchUnit",
+        "Spring Boot context tests"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.hardcoded-secret",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.config.hardcoded-secret",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.properties.hardcoded-secret",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "gitleaks",
+          "rule": "default-rules",
+          "gate": true,
+          "check": "scripts/check-secrets.sh"
+        }
+      ],
+      "unverified": "Hard-coded non-secret settings and override behavior need Spring context tests (trigger first-service)."
+    },
+    {
+      "id": "STD-CFG-03",
+      "standard": "Environment variable conventions",
+      "source": {
+        "document": "knowledge/standards/10-configuration-standards.md",
+        "row": "Environment variable conventions"
+      },
+      "coverage": "direct",
+      "gates": [
+        "release"
+      ],
+      "catalogRule": "Validate names and required variables against profile",
+      "candidateTools": [
+        "OPA/Conftest",
+        "JSON Schema"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "compose.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ],
+      "unverified": "Service settings are <SERVICE>_<NAME> in upper snake case; names a framework or image defines keep their prefix (SPRING_, MANAGEMENT_, OTEL_, POSTGRES_, JAVA_TOOL_OPTIONS) (DEC-013 K28 Q4). Required variables are checked by Compose's ${NAME:?} at start."
+    },
+    {
+      "id": "STD-CFG-04",
+      "standard": "Spring profile conventions",
+      "source": {
+        "document": "knowledge/standards/10-configuration-standards.md",
+        "row": "Spring profile conventions"
+      },
+      "coverage": "direct",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Allowed profiles and required profile-specific configuration",
+      "candidateTools": [
+        "ApplicationContextRunner",
+        "CI config lint"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "CODE-NO-PROFILES",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "conftest",
+          "rule": "operations.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ],
+      "unverified": "No @Profile in production code and only application-local profile files (DEC-013 K11 Q13c). Secrets in application-local are caught by Semgrep and Gitleaks."
+    },
+    {
+      "id": "STD-CFG-05",
+      "standard": "Configuration validation",
+      "source": {
+        "document": "knowledge/standards/10-configuration-standards.md",
+        "row": "Configuration validation"
+      },
+      "coverage": "direct",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Invalid configuration fails startup",
+      "candidateTools": [
+        "@ConfigurationProperties + @Validated",
+        "context tests"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "Configuration rules CFG-001 to CFG-003 for services that bind @ConfigurationProperties. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome; conditional rules may be declared not applicable with a reviewed reason."
+    },
+    {
+      "id": "STD-CFG-06",
+      "standard": "Feature flag conventions",
+      "source": {
+        "document": "knowledge/standards/10-configuration-standards.md",
+        "row": "Feature flag conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "integration"
+      ],
+      "catalogRule": "Known flag keys, safe defaults and both branches tested",
+      "candidateTools": [
+        "JUnit",
+        "flag configuration schema"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "feature-flags",
+      "verifiers": [],
+      "applicableWhen": "Convention decided (DEC-066 K11 Q13d): boolean @ConfigurationProperties under <service>.features.*, default false, both branches tested (CFG-007). Applies when a service introduces a flag."
+    },
+    {
+      "id": "STD-CFG-07",
+      "standard": "Secret injection conventions",
+      "source": {
+        "document": "knowledge/standards/10-configuration-standards.md",
+        "row": "Secret injection conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "release"
+      ],
+      "catalogRule": "Approved secret references; reject literal credentials in manifests",
+      "candidateTools": [
+        "OPA/Kyverno",
+        "Gitleaks"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "gitleaks",
+          "rule": "default-rules",
+          "gate": true,
+          "check": "scripts/check-secrets.sh"
+        }
+      ],
+      "unverified": "Approved secret references in deployment manifests (OPA or Kyverno) wait for manifests (trigger deployment)."
+    },
+    {
+      "id": "STD-DEP-01",
+      "standard": "Semantic Versioning (SemVer)",
+      "source": {
+        "document": "knowledge/standards/11-build-and-deployment-standards.md",
+        "row": "Semantic Versioning (SemVer)"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request",
+        "release"
+      ],
+      "catalogRule": "Version syntax and API breakage/version policy; other breaking changes require review",
+      "candidateTools": [
+        "SemVer parser",
+        "release-please",
+        "oasdiff"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "delivery",
+          "rule": "release-version",
+          "gate": true,
+          "check": "scripts/test-deliver-local.py"
+        },
+        {
+          "tool": "changelog",
+          "rule": "version-consistency",
+          "gate": true,
+          "check": "scripts/test-deliver-local.py"
+        }
+      ],
+      "unverified": "Per-service SemVer from Conventional Commits (DEC-013 K23 Q3): CI tests the version computation and the release tag with fakes; API breakage beyond openapi-diff needs review. Real publishing, signing and deployment run only on this machine (DEC-013 K24, DEC-013 K28 Q1)."
+    },
+    {
+      "id": "STD-DEP-02",
+      "standard": "Conventional Commits",
+      "source": {
+        "document": "knowledge/standards/11-build-and-deployment-standards.md",
+        "row": "Conventional Commits"
+      },
+      "coverage": "direct",
+      "gates": [
+        "pull-request"
+      ],
+      "catalogRule": "Commit message syntax",
+      "candidateTools": [
+        "commitlint",
+        "CI commit-range check"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "commits",
+          "rule": "conventional-commits",
+          "gate": true,
+          "check": "scripts/check-commits.py"
+        }
+      ],
+      "manualReview": "Whether each commit's type matches its change."
+    },
+    {
+      "id": "STD-DEP-03",
+      "standard": "OCI specifications",
+      "source": {
+        "document": "knowledge/standards/11-build-and-deployment-standards.md",
+        "row": "OCI specifications"
+      },
+      "coverage": "partial",
+      "gates": [
+        "release"
+      ],
+      "catalogRule": "Image format, required metadata and factory container rules",
+      "candidateTools": [
+        "OCI image tooling",
+        "container-structure-test",
+        "Trivy"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "container-structure-test",
+          "rule": "image-structure",
+          "gate": true,
+          "check": "scripts/check-image.py"
+        },
+        {
+          "tool": "trivy",
+          "rule": "vulnerabilities",
+          "gate": true,
+          "check": "scripts/check-image.py"
+        }
+      ],
+      "unverified": "Each service image is built, structure-tested and scanned (DEC-013 K24); image signatures are verified only by local delivery."
+    },
+    {
+      "id": "STD-DEP-04",
+      "standard": "Infrastructure as Code",
+      "source": {
+        "document": "knowledge/standards/11-build-and-deployment-standards.md",
+        "row": "Infrastructure as Code"
+      },
+      "coverage": "partial",
+      "gates": [
+        "release"
+      ],
+      "catalogRule": "Syntax/schema, planned changes and selected policy checks",
+      "candidateTools": [
+        "terraform validate/plan",
+        "Checkov",
+        "kubeconform"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "hosted-environment",
+      "verifiers": [],
+      "applicableWhen": "Infrastructure definitions exist: validation, planned-change review and policy checks."
+    },
+    {
+      "id": "STD-DEP-05",
+      "standard": "GitOps conventions",
+      "source": {
+        "document": "knowledge/standards/11-build-and-deployment-standards.md",
+        "row": "GitOps conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "release",
+        "runtime"
+      ],
+      "catalogRule": "Declared vs observed state; approved deployment source",
+      "candidateTools": [
+        "Argo CD diff/sync status",
+        "OPA"
+      ],
+      "state": "not-yet-applicable",
+      "trigger": "hosted-environment",
+      "verifiers": [],
+      "applicableWhen": "A GitOps controller manages deployments: declared versus observed state checks."
+    },
+    {
+      "id": "STD-DEP-06",
+      "standard": "SPDX / CycloneDX",
+      "source": {
+        "document": "knowledge/standards/11-build-and-deployment-standards.md",
+        "row": "SPDX / CycloneDX"
+      },
+      "coverage": "partial",
+      "gates": [
+        "release"
+      ],
+      "catalogRule": "Generate and validate selected SBOM format; inventory completeness not proven",
+      "candidateTools": [
+        "Syft",
+        "CycloneDX Maven plugin",
+        "schema validator"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "cyclonedx",
+          "rule": "sbom-inventory",
+          "gate": true,
+          "check": "scripts/check-sbom.py"
+        }
+      ],
+      "unverified": "CycloneDX JSON from every service build, with format, artifact and runtime completeness checked (DEC-013 K1); no schema validation, and no release-bound SBOM until a release exists."
+    },
+    {
+      "id": "STD-DEP-07",
+      "standard": "SLSA",
+      "source": {
+        "document": "knowledge/standards/11-build-and-deployment-standards.md",
+        "row": "SLSA"
+      },
+      "coverage": "partial",
+      "gates": [
+        "release"
+      ],
+      "catalogRule": "Verify provenance/signature and selected build requirements",
+      "candidateTools": [
+        "slsa-verifier",
+        "Cosign",
+        "trusted builder policies"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "delivery",
+          "rule": "sign-and-attest",
+          "gate": true,
+          "check": "scripts/test-deliver-local.py"
+        }
+      ],
+      "unverified": "SLSA Build Level 1: CI tests that delivery signs the image, attests its SBOM and provenance and verifies all three before deploying. Higher levels need a hosted builder. Real publishing, signing and deployment run only on this machine (DEC-013 K24, DEC-013 K28 Q1)."
+    },
+    {
+      "id": "STD-DEP-08",
+      "standard": "CI/CD quality gates",
+      "source": {
+        "document": "knowledge/standards/11-build-and-deployment-standards.md",
+        "row": "CI/CD quality gates"
+      },
+      "coverage": "direct",
+      "gates": [
+        "pull-request",
+        "release"
+      ],
+      "catalogRule": "Block merge/release when required check fails or is absent",
+      "candidateTools": [
+        "GitHub required status checks",
+        "Maven verify",
+        "policy tests"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "github-actions",
+          "rule": "principle-verification.yml",
+          "gate": true,
+          "check": ".github/workflows/principle-verification.yml"
+        },
+        {
+          "tool": "github-actions",
+          "rule": "architectural-responsibility.yml",
+          "gate": true,
+          "check": ".github/workflows/architectural-responsibility.yml"
+        },
+        {
+          "tool": "github-actions",
+          "rule": "structural-responsibility.yml",
+          "gate": true,
+          "check": ".github/workflows/structural-responsibility.yml"
+        },
+        {
+          "tool": "github-actions",
+          "rule": "centralized-quality.yml",
+          "gate": true,
+          "check": ".github/workflows/centralized-quality.yml"
+        },
+        {
+          "tool": "git-hooks",
+          "rule": "pre-commit",
+          "gate": false,
+          "check": "scripts/verify-local.py"
+        },
+        {
+          "tool": "git-hooks",
+          "rule": "commit-msg",
+          "gate": false,
+          "check": "scripts/verify-local.py"
+        }
+      ],
+      "manualReview": "Whether these workflows are required status checks for merging; branch protection is a GitHub setting outside the repository files. The workflows run on pull requests and pushes to main; other branches rely on the local Git hooks, which each clone installs with scripts/install-hooks.sh and which --no-verify skips (DEC-009)."
+    },
+    {
+      "id": "STD-DEP-09",
+      "standard": "Artifact naming conventions",
+      "source": {
+        "document": "knowledge/standards/11-build-and-deployment-standards.md",
+        "row": "Artifact naming conventions"
+      },
+      "coverage": "direct",
+      "gates": [
+        "pull-request",
+        "release"
+      ],
+      "catalogRule": "Artifact ID, image tag and version naming",
+      "candidateTools": [
+        "CI regex validation",
+        "Maven Enforcer custom rule"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "build.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        },
+        {
+          "tool": "delivery",
+          "rule": "release-version",
+          "gate": true,
+          "check": "scripts/test-deliver-local.py"
+        }
+      ],
+      "unverified": "Root pom coordinates are com.kbi:<service> (build.rego); delivery names the image kbi/<service> and the release tag <service>-v<version>, which its self-test checks (DEC-013 K30 Q1)."
+    },
+    {
+      "id": "STD-DEP-10",
+      "standard": "Rollback conventions",
+      "source": {
+        "document": "knowledge/standards/11-build-and-deployment-standards.md",
+        "row": "Rollback conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "release"
+      ],
+      "catalogRule": "Verify previous artifact deploys and functions with supported schema",
+      "candidateTools": [
+        "Deployment smoke tests",
+        "automated rollback drill",
+        "migration compatibility tests"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "delivery",
+          "rule": "rollback",
+          "gate": true,
+          "check": "scripts/test-deliver-local.py"
+        }
+      ],
+      "unverified": "CI tests that a failed version is replaced by the previous digest, after restoring the pre-deployment backup when it migrated the schema, and the restore drill. Real publishing, signing and deployment run only on this machine (DEC-013 K24, DEC-013 K28 Q1)."
+    },
+    {
+      "id": "STD-DOC-01",
+      "standard": "README conventions",
+      "source": {
+        "document": "knowledge/standards/12-documentation-standards.md",
+        "row": "README conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request"
+      ],
+      "catalogRule": "Required headings, formatting and setup instructions presence",
+      "candidateTools": [
+        "markdownlint-cli2",
+        "custom required-section check"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "docs",
+          "rule": "links",
+          "gate": true,
+          "check": "scripts/check-docs.py"
+        },
+        {
+          "tool": "conftest",
+          "rule": "services.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ],
+      "manualReview": "Whether each service README documents its base package, modules, applicable standards and build commands (services/AGENTS.md)."
+    },
+    {
+      "id": "STD-DOC-02",
+      "standard": "ADR conventions",
+      "source": {
+        "document": "knowledge/standards/12-documentation-standards.md",
+        "row": "ADR conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request"
+      ],
+      "catalogRule": "ADR ID, status, decision and consequences sections",
+      "candidateTools": [
+        "MADR template",
+        "markdownlint",
+        "CI script"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "docs",
+          "rule": "decision-records",
+          "gate": true,
+          "check": "scripts/check-docs.py"
+        },
+        {
+          "tool": "docs",
+          "rule": "knowledge-structure",
+          "gate": true,
+          "check": "scripts/check-docs.py"
+        }
+      ],
+      "manualReview": "Whether each record states its scope, options and rationale."
+    },
+    {
+      "id": "STD-DOC-03",
+      "standard": "C4 model",
+      "source": {
+        "document": "knowledge/standards/12-documentation-standards.md",
+        "row": "C4 model"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request"
+      ],
+      "catalogRule": "Valid model and relationships",
+      "candidateTools": [
+        "Structurizr CLI validate"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "structurizr",
+          "rule": "workspace-validation",
+          "gate": true,
+          "check": "scripts/check-c4.py"
+        }
+      ],
+      "unverified": "knowledge/architecture/c4/workspace.dsl is validated with the Structurizr CLI and must name every service as a container (scripts/check-c4.py, DEC-013 K8). Whether the model is accurate is a review question."
+    },
+    {
+      "id": "STD-DOC-04",
+      "standard": "OpenAPI",
+      "source": {
+        "document": "knowledge/standards/12-documentation-standards.md",
+        "row": "OpenAPI"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request",
+        "integration"
+      ],
+      "catalogRule": "Valid description and consistency with tested endpoints",
+      "candidateTools": [
+        "Redocly CLI",
+        "Spectral",
+        "contract tests"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "spectral",
+          "rule": "spectral:oas",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        },
+        {
+          "tool": "openapi-diff",
+          "rule": "backward-compatibility",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        }
+      ],
+      "unverified": "Consistency with the implemented endpoints needs contract tests (trigger http-api)."
+    },
+    {
+      "id": "STD-DOC-05",
+      "standard": "AsyncAPI",
+      "source": {
+        "document": "knowledge/standards/12-documentation-standards.md",
+        "row": "AsyncAPI"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request",
+        "integration"
+      ],
+      "catalogRule": "Valid description and tested message consistency",
+      "candidateTools": [
+        "AsyncAPI CLI",
+        "Spectral",
+        "broker contract tests"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "spectral",
+          "rule": "spectral:asyncapi",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        }
+      ],
+      "unverified": "Consistency with published messages needs broker contract tests (trigger events)."
+    },
+    {
+      "id": "STD-DOC-06",
+      "standard": "Data dictionary",
+      "source": {
+        "document": "knowledge/standards/12-documentation-standards.md",
+        "row": "Data dictionary"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request",
+        "integration"
+      ],
+      "catalogRule": "Required definitions and actual columns/types match",
+      "candidateTools": [
+        "JSON Schema",
+        "PostgreSQL catalog comparison"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "sql-conventions",
+          "rule": "data-dictionary",
+          "gate": true,
+          "check": "scripts/check-sql.sh"
+        }
+      ],
+      "unverified": "A COMMENT ON every table and column (DEC-013 K11 Q9b). Whether a comment is accurate is reviewed."
+    },
+    {
+      "id": "STD-DOC-07",
+      "standard": "Runbook conventions",
+      "source": {
+        "document": "knowledge/standards/12-documentation-standards.md",
+        "row": "Runbook conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request",
+        "release"
+      ],
+      "catalogRule": "Required sections and tested procedures",
+      "candidateTools": [
+        "markdownlint",
+        "link checker",
+        "scripted operational drills"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "docs",
+          "rule": "runbook-sections",
+          "gate": true,
+          "check": "scripts/check-docs.py"
+        },
+        {
+          "tool": "docs",
+          "rule": "links",
+          "gate": true,
+          "check": "scripts/check-docs.py"
+        }
+      ],
+      "manualReview": "Whether each runbook's procedures match the scripts they name; the restore drill (BackupRestoreIT) and rollback (scripts/test-deliver-local.py) are tested, manual steps are not (DEC-013 K27)."
+    },
+    {
+      "id": "STD-DOC-08",
+      "standard": "Changelog conventions",
+      "source": {
+        "document": "knowledge/standards/12-documentation-standards.md",
+        "row": "Changelog conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "release"
+      ],
+      "catalogRule": "Release entry and version consistency",
+      "candidateTools": [
+        "release-please",
+        "git-cliff",
+        "custom CI check"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "changelog",
+          "rule": "release-notes",
+          "gate": true,
+          "check": "scripts/test-deliver-local.py"
+        },
+        {
+          "tool": "changelog",
+          "rule": "version-consistency",
+          "gate": true,
+          "check": "scripts/test-deliver-local.py"
+        }
+      ],
+      "manualReview": "Release notes live in annotated local release tags (DEC-013 K27 Q1); `python3 scripts/changelog.py --check <service>` checks the real tags, which are local and not in CI."
+    },
+    {
+      "id": "STD-DOC-09",
+      "standard": "PRD conventions",
+      "source": {
+        "document": "knowledge/standards/12-documentation-standards.md",
+        "row": "PRD conventions"
+      },
+      "coverage": "partial",
+      "gates": [
+        "pull-request"
+      ],
+      "catalogRule": "Required frontmatter schema, sections, traceable requirement IDs, unambiguous prose, valid links, diagrams, acceptance scenarios, and contracts",
+      "candidateTools": [
+        "check-jsonschema",
+        "Conftest",
+        "markdownlint-cli2",
+        "Vale",
+        "cspell",
+        "Lychee",
+        "@cucumber/gherkin",
+        "mermaid",
+        "Spectral"
+      ],
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "jsonschema",
+          "rule": "prd.schema.json",
+          "gate": true,
+          "check": "scripts/check-prd.py"
+        },
+        {
+          "tool": "conftest",
+          "rule": "prd.rego",
+          "gate": true,
+          "check": "scripts/check-prd.py"
+        },
+        {
+          "tool": "markdownlint-cli2",
+          "rule": "prd-formatting",
+          "gate": true,
+          "check": "scripts/check-prd.py"
+        },
+        {
+          "tool": "vale",
+          "rule": "PRD",
+          "gate": true,
+          "check": "scripts/check-prd.py"
+        },
+        {
+          "tool": "cspell",
+          "rule": "prd-spelling",
+          "gate": true,
+          "check": "scripts/check-prd.py"
+        },
+        {
+          "tool": "lychee",
+          "rule": "links-and-anchors",
+          "gate": true,
+          "check": "scripts/check-prd.py"
+        },
+        {
+          "tool": "prd-blocks",
+          "rule": "gherkin",
+          "gate": true,
+          "check": "scripts/check-prd.py"
+        },
+        {
+          "tool": "prd-blocks",
+          "rule": "mermaid",
+          "gate": true,
+          "check": "scripts/check-prd.py"
+        },
+        {
+          "tool": "prd-immutability",
+          "rule": "approved-immutable",
+          "gate": true,
+          "check": "scripts/check-prd.py"
+        },
+        {
+          "tool": "spectral",
+          "rule": "spectral:oas",
+          "gate": true,
+          "check": "scripts/check-prd.py"
+        },
+        {
+          "tool": "spectral",
+          "rule": "spectral:asyncapi",
+          "gate": true,
+          "check": "scripts/check-prd.py"
+        }
+      ],
+      "manualReview": "Whether a PRD's product strategy, scope boundaries, business trade-offs, and edge cases are complete and accurate."
+    }
+  ]
+}

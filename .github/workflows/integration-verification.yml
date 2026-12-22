@@ -1,0 +1,52 @@
+name: Integration verification
+
+# Integration test evidence gate (knowledge/standards/15-integration-tests.md, DEC-007 Q3, Q4):
+# every service with integration-tests.json runs its build with Failsafe and Testcontainers (Docker
+# is available on GitHub-hosted Ubuntu runners), and each rule its capabilities require needs a
+# tagged *IT test that ran and passed. Blocking on pull requests. The static rules (declaration,
+# Failsafe configuration, integration test code) run in principle-verification.yml (policies job);
+# the catalog registry in standards-verification.yml.
+
+on:
+  # Local Git hooks verify daily work on other branches (DEC-009); CI gates main.
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify the evidence gate, including a real Spring Boot Failsafe build
+        run: python3 scripts/verification_mode.py run --name "Verify the evidence gate, including a real Spring Boot Failsafe build" -- python3 scripts/test-integration-tests.py
+      - name: Verify required integration rules of every service
+        run: python3 scripts/verification_mode.py run --name "Verify required integration rules of every service" -- python3 scripts/check-integration-tests.py
+      # The build above writes each service's CycloneDX SBOM (SEC-16, DEC-013 K1).
+      - name: Verify the SBOM check
+        run: python3 scripts/verification_mode.py run --name "Verify the SBOM check" -- python3 scripts/test-sbom.py
+      - name: Verify every service's SBOM lists its runtime dependencies
+        run: python3 scripts/verification_mode.py run --name "Verify every service's SBOM lists its runtime dependencies" -- python3 scripts/check-sbom.py
+      - name: Upload SBOMs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: services/*/target/classes/META-INF/sbom/application.cdx.json
+          if-no-files-found: ignore
+      - name: Upload Failsafe reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failsafe-reports
+          path: services/*/target/failsafe-reports/
+          if-no-files-found: ignore

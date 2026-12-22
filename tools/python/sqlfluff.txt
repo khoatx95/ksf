@@ -1,0 +1,3 @@
+# Installed by `python3 scripts/tools.py path sqlfluff` into its own venv (DEC-013 K11 Q8).
+# The top-level version is pinned; transitive dependencies are resolved by pip.
+sqlfluff==4.5.0

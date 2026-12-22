@@ -1,0 +1,36 @@
+# Known framework, persistence, and transport namespaces forbidden in the core.
+# Match the exact package and descendants, not an arbitrary string prefix.
+# Extend this list when introducing an SDK; it is not an exhaustive classifier.
+org.springframework
+org.hibernate
+jakarta.persistence
+javax.persistence
+java.sql
+javax.sql
+jakarta.servlet
+javax.servlet
+jakarta.ws.rs
+javax.ws.rs
+jakarta.inject
+javax.inject
+jakarta.transaction
+javax.transaction
+jakarta.validation
+javax.validation
+java.net.http
+org.apache.kafka
+org.apache.http
+org.apache.hc
+redis.clients
+io.lettuce
+org.redisson
+io.grpc
+okhttp3
+retrofit2
+feign
+com.fasterxml.jackson
+# Jackson 3 (Spring Boot 4), Gson, JSON-B and JSON-P: serialization frameworks (ARCH-FW-007, DEC-006).
+tools.jackson
+com.google.gson
+jakarta.json
+javax.json

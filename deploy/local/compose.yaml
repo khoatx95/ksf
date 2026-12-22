@@ -1,0 +1,206 @@
+# Local deployment of the factory's services (DEC-013 K24 Q2). Run it only through
+# scripts/deliver-local.py, which fills the variables below from the macOS Keychain and pins each
+# service image by digest. Policies: config/conftest/policy/compose.rego.
+#
+# Every container: no extra privileges, all capabilities dropped, read-only root file system,
+# memory and CPU limits, a health check, ports bound to this machine only, and named volumes only
+# (host directory mounts slow Docker Desktop down; see config/semgrep/README.md).
+name: kbi-local
+
+services:
+  # Local OCI registry: images are pushed once and deployed by digest (DEC-013 K24 Q3).
+  registry:
+    image: registry:3@sha256:29172d09b5bc18e830ee72cb587f969766f6305b479daacab52575e1bbc27469
+    ports:
+      - "127.0.0.1:5005:5000"
+    volumes:
+      - registry-data:/var/lib/registry
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:5000/v2/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+          cpus: "0.5"
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+  # Traces of the services over OTLP; UI on 127.0.0.1:16686, traces kept in memory (DEC-013 K26 Q3).
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0@sha256:3823829974ccfc2485d2e48b165579091f32295022ae80ca49704e2f4834116e
+    ports:
+      - "127.0.0.1:${JAEGER_PORT:-16686}:16686"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:13133/status"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.5"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - services
+
+  # Metrics of the services over OTLP, kept 30 days; evaluates the SLO rules that Sloth generates from
+  # services/<name>/slo.yaml (DEC-013 K38 Q2, Q3). UI on 127.0.0.1:19090. No Alertmanager: alerts are
+  # shown here, nobody is notified. Run it through scripts/deliver-local.py, which fills its
+  # configuration volume.
+  prometheus:
+    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --web.enable-otlp-receiver
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-19090}:9090"
+    volumes:
+      - prometheus-data:/prometheus
+      # deploy/local/prometheus.yml and services/<name>/slo-rules.yaml, which delivery copies in
+      # on stdin (scripts/deliver-local.py provision_prometheus): no host file is mounted.
+      - prometheus-config:/etc/prometheus:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 384m
+          cpus: "0.5"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - services
+
+  # The event broker (DEC-010 Q7): one Apache Kafka node in KRaft mode. Services reach it on the
+  # "events" network as kafka:9092; this machine reaches it on 127.0.0.1:19094 to publish by hand.
+  # No authentication until a hosted environment exists (DEC-010 Q5).
+  # Topics are created by the services that own them, never automatically.
+  kafka:
+    image: apache/kafka:4.4.0@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://127.0.0.1:${KAFKA_PORT:-19094}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_HEAP_OPTS: -Xms384m -Xmx384m
+    ports:
+      - "127.0.0.1:${KAFKA_PORT:-19094}:9094"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+      # The image writes its generated configuration there at startup.
+      - kafka-config:/opt/kafka/config
+    read_only: true
+    tmpfs:
+      - /tmp
+      # Kafka's own log files; its log lines stay on the console. The image has no such directory,
+      # so Docker makes it root's 755 again when the container restarts: the owner (the image's
+      # appuser) is set here, or Kafka cannot write after a stop and start.
+      - /opt/kafka/logs:uid=1000,gid=1000,mode=0755
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-broker-api-versions.sh", "--bootstrap-server", "localhost:9092"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 768m
+          cpus: "1"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - events
+
+  # The SMTP server of the local stack: it keeps every mail the services send,
+  # in memory; inbox and API on 127.0.0.1:18025. Nothing leaves the machine.
+  mailpit:
+    # Keeps its default of the newest 500 messages.
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-18025}:8025"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+          cpus: "0.25"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - services
+
+# Services and Jaeger talk on "services"; each database is on an internal network that only its own
+# service joins, so no other service can reach it (DEC-013 K9, config/conftest/policy/compose.rego).
+# The broker is on "events", which the services that publish or consume events join (DEC-010). The
+# registry stays on the default network.
+#
+# A new service adds its container, its database (postgres:17-alpine, pinned by digest like the
+# images above) on an internal "<name>-data" network, and the database's data and backups volumes,
+# and registers itself in SERVICES of scripts/deliver-local.py.
+networks:
+  services:
+  events:
+
+volumes:
+  registry-data:
+  # 30 days of metrics (DEC-013 K38 Q2).
+  prometheus-data:
+  # The broker's log segments and its generated configuration (DEC-010 Q7).
+  kafka-data:
+  kafka-config:
+  prometheus-config:

@@ -1,0 +1,17 @@
+rules:
+  - id: kbi.java.mapstruct-unmapped-target-policy
+    message: >-
+      This MapStruct annotation lowers the unmapped target policy. Unmapped target fields must fail
+      compilation (Data Mapper pattern, DEC-005 Q4); map or explicitly ignore each target field instead.
+    severity: ERROR
+    languages: [java]
+    metadata:
+      patterns: [application/data-mapper]
+    patterns:
+      - pattern: "@$ANNOTATION(..., unmappedTargetPolicy = $POLICY, ...)"
+      - metavariable-regex:
+          metavariable: $ANNOTATION
+          regex: ^(org\.mapstruct\.)?(Mapper|MapperConfig|BeanMapping)$
+      - metavariable-regex:
+          metavariable: $POLICY
+          regex: ^((org\.mapstruct\.)?ReportingPolicy\.)?(IGNORE|WARN)$

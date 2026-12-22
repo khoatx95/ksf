@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kbi.example/schemas/architecture-registry.schema.json",
+  "title": "config/architecture/registry.json",
+  "description": "Architecture constraint -> fitness function traceability (knowledge/architecture/05-architecture-verification.md). Semantic checks (coverage, sources, rules, CI wiring) are in scripts/check-architecture-registry.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "constraints"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "constraints": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/constraint"
+      }
+    }
+  },
+  "$defs": {
+    "constraint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "constraint",
+        "sources",
+        "level",
+        "state",
+        "verifiers"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^ARCH-[0-9]{3}$"
+        },
+        "constraint": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sources": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "document"
+            ],
+            "properties": {
+              "document": {
+                "type": "string",
+                "pattern": "^knowledge/[a-z0-9/-]+\\.md$"
+              },
+              "row": {
+                "type": "string",
+                "minLength": 1
+              },
+              "section": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$"
+              }
+            },
+            "oneOf": [
+              {
+                "required": [
+                  "row"
+                ]
+              },
+              {
+                "required": [
+                  "section"
+                ]
+              }
+            ]
+          }
+        },
+        "level": {
+          "enum": [
+            "specification",
+            "source",
+            "build",
+            "contract",
+            "integration",
+            "deployment",
+            "runtime"
+          ]
+        },
+        "state": {
+          "enum": [
+            "enforced",
+            "report-only",
+            "not-yet-applicable",
+            "manual"
+          ]
+        },
+        "verifiers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tool",
+              "rule",
+              "gate",
+              "check"
+            ],
+            "properties": {
+              "tool": {
+                "type": "string",
+                "minLength": 1
+              },
+              "rule": {
+                "type": "string",
+                "minLength": 1
+              },
+              "gate": {
+                "type": "boolean"
+              },
+              "check": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        "manualReview": {
+          "type": "string",
+          "minLength": 1
+        },
+        "applicableWhen": {
+          "type": "string",
+          "minLength": 1
+        },
+        "unverified": {
+          "type": "string",
+          "minLength": 1
+        },
+        "trigger": {
+          "description": "What must exist before a deferred or not-yet-applicable entry can be verified (config/follow-ups/triggers.json).",
+          "type": "string",
+          "pattern": "^[a-z-]+$"
+        }
+      }
+    }
+  }
+}

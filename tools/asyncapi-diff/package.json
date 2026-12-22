@@ -1,0 +1,9 @@
+{
+  "name": "kbi-asyncapi-diff",
+  "private": true,
+  "description": "Pinned @asyncapi/diff for AsyncAPI compatibility (DEC-003); install with `npm ci` (see config/spectral/README.md).",
+  "dependencies": {
+    "@asyncapi/diff": "0.6.1",
+    "js-yaml": "5.5.0"
+  }
+}

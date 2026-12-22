@@ -1,0 +1,26 @@
+management:
+  endpoints:
+    web:
+      exposure:
+        # ruleid: kbi.config.actuator-exposure-all
+        include: "*"
+server:
+  error:
+    # ruleid: kbi.config.error-stacktrace
+    include-stacktrace: always
+---
+management:
+  endpoints:
+    web:
+      exposure:
+        # ok: kbi.config.actuator-exposure-all
+        include: health,info,prometheus
+server:
+  error:
+    # ok: kbi.config.error-stacktrace
+    include-stacktrace: never
+spring:
+  security:
+    user:
+      # ruleid: kbi.config.hardcoded-secret
+      password: admin

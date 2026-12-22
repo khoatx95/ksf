@@ -1,0 +1,226 @@
+rules:
+  - id: kbi.java.sql-injection
+    message: >-
+      SQL is built from strings with $METHOD (INPUT-06). Use bind parameters (?, :name) or a
+      query builder; never concatenate or format request data into SQL.
+    severity: ERROR
+    languages: [java]
+    metadata:
+      security-rules: [INPUT-06]
+      decision: DEC-008
+    patterns:
+      - pattern-either:
+          - pattern: $OBJ.$METHOD($ARG, ...)
+          - patterns:
+              - pattern-inside: |
+                  String $QUERY = $ARG;
+                  ...
+              - pattern: $OBJ.$METHOD($QUERY, ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(query|queryForObject|queryForList|queryForMap|queryForRowSet|queryForStream|queryForLong|queryForInt|update|batchUpdate|execute|executeQuery|executeUpdate|executeLargeUpdate|addBatch|prepareStatement|prepareCall|createQuery|createNativeQuery|sql)$
+      - metavariable-pattern:
+          metavariable: $ARG
+          patterns:
+            - pattern-either:
+                - pattern: $A + $B
+                - pattern: String.format(...)
+                - pattern: $S.formatted(...)
+            - pattern-not: '"..."'
+      - metavariable-regex:
+          metavariable: $ARG
+          regex: (?is).*\b(select|insert|update|delete|merge|from|where|values|order\s+by|call)\b.*
+
+  - id: kbi.java.command-injection
+    message: >-
+      An operating system command is built from a non-constant value (INPUT-07). Run fixed commands
+      with constant arguments, or avoid the shell altogether.
+    severity: ERROR
+    languages: [java]
+    metadata:
+      security-rules: [INPUT-07]
+      decision: DEC-008
+    patterns:
+      - pattern-either:
+          - pattern: Runtime.getRuntime().exec(..., $CMD, ...)
+          - pattern: (Runtime $RUNTIME).exec(..., $CMD, ...)
+          - pattern: new ProcessBuilder(..., $CMD, ...)
+          - pattern: (ProcessBuilder $BUILDER).command(..., $CMD, ...)
+      - metavariable-pattern:
+          metavariable: $CMD
+          patterns:
+            - pattern: $VALUE
+            - pattern-not: '"..."'
+
+  - id: kbi.java.spel-injection
+    message: >-
+      A SpEL expression is parsed from a non-constant value (INPUT-08). Evaluate only constant
+      expressions; never parse expressions from request data.
+    severity: ERROR
+    languages: [java]
+    metadata:
+      security-rules: [INPUT-08]
+      decision: DEC-008
+    patterns:
+      - pattern-either:
+          - pattern: $PARSER.parseExpression($EXPRESSION, ...)
+          - pattern: $PARSER.parseRaw($EXPRESSION)
+      - metavariable-pattern:
+          metavariable: $EXPRESSION
+          patterns:
+            - pattern: $VALUE
+            - pattern-not: '"..."'
+
+  - id: kbi.java.unsafe-deserialization
+    message: >-
+      Unsafe deserialization (INPUT-10): Java serialization, XMLDecoder or polymorphic typing by
+      class name lets input choose the classes to instantiate. Use JSON with explicit types.
+    severity: ERROR
+    languages: [java]
+    metadata:
+      security-rules: [INPUT-10]
+      decision: DEC-008
+    pattern-either:
+      - pattern: new ObjectInputStream(...)
+      - pattern: new java.io.ObjectInputStream(...)
+      - pattern: new XMLDecoder(...)
+      - pattern: new java.beans.XMLDecoder(...)
+      - pattern: SerializationUtils.deserialize(...)
+      - pattern: $MAPPER.enableDefaultTyping(...)
+      - pattern: $MAPPER.enableDefaultTypingAsProperty(...)
+      - pattern: $MAPPER.activateDefaultTyping(...)
+      - pattern: $MAPPER.activateDefaultTypingAsProperty(...)
+      - patterns:
+          - pattern: '@JsonTypeInfo(..., use = $ID, ...)'
+          - metavariable-regex:
+              metavariable: $ID
+              regex: ^(JsonTypeInfo\.)?Id\.(MINIMAL_)?CLASS$
+
+  - id: kbi.java.hardcoded-crypto-key
+    message: >-
+      A cryptographic key, IV or password is fixed in source code (DATA-04). Load keys from a
+      secret store and generate IVs with SecureRandom for every encryption.
+    severity: ERROR
+    languages: [java]
+    metadata:
+      security-rules: [DATA-04]
+      decision: DEC-008
+    patterns:
+      - pattern-either:
+          - pattern: new SecretKeySpec($KEY, ...)
+          - pattern: new IvParameterSpec($KEY, ...)
+          - pattern: new GCMParameterSpec($LENGTH, $KEY, ...)
+          - pattern: new PBEKeySpec($KEY, ...)
+          - pattern: new javax.crypto.spec.SecretKeySpec($KEY, ...)
+          - pattern: new javax.crypto.spec.IvParameterSpec($KEY, ...)
+          - pattern: new javax.crypto.spec.GCMParameterSpec($LENGTH, $KEY, ...)
+          - pattern: new javax.crypto.spec.PBEKeySpec($KEY, ...)
+      - metavariable-pattern:
+          metavariable: $KEY
+          pattern-either:
+            - pattern: '"...".getBytes(...)'
+            - pattern: '"...".toCharArray()'
+            - pattern: 'new byte[] { ... }'
+            - pattern: 'new byte[$SIZE]'
+            - pattern: $DECODER.decode("...")
+            - pattern: $FORMAT.parseHex("...")
+
+  - id: kbi.java.weak-cryptography
+    message: >-
+      A prohibited cryptographic algorithm or mode is used (DATA-05): MD5, SHA-1, DES, 3DES, RC2,
+      RC4, Blowfish, ECB, or "AES" without a mode (which means ECB). Use SHA-256 or stronger, and
+      AES/GCM.
+    severity: ERROR
+    languages: [java]
+    metadata:
+      security-rules: [DATA-05]
+      decision: DEC-008
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: MessageDigest.getInstance("$ALGORITHM", ...)
+              - pattern: java.security.MessageDigest.getInstance("$ALGORITHM", ...)
+          - metavariable-regex:
+              metavariable: $ALGORITHM
+              regex: (?i)^(md2|md4|md5|sha|sha-?1)$
+      - patterns:
+          - pattern-either:
+              - pattern: Cipher.getInstance("$ALGORITHM", ...)
+              - pattern: KeyGenerator.getInstance("$ALGORITHM", ...)
+              - pattern: SecretKeyFactory.getInstance("$ALGORITHM", ...)
+              - pattern: javax.crypto.Cipher.getInstance("$ALGORITHM", ...)
+              - pattern: javax.crypto.KeyGenerator.getInstance("$ALGORITHM", ...)
+              - pattern: javax.crypto.SecretKeyFactory.getInstance("$ALGORITHM", ...)
+          - metavariable-regex:
+              metavariable: $ALGORITHM
+              regex: (?i)^((des|desede|tripledes|3des|rc2|rc4|arcfour|blowfish)(/.*)?|[^/]+/ecb/.*|aes|pbewithmd5.*|pbewithsha1anddes.*)$
+      - patterns:
+          - pattern-either:
+              - pattern: Mac.getInstance("$ALGORITHM", ...)
+              - pattern: javax.crypto.Mac.getInstance("$ALGORITHM", ...)
+          - metavariable-regex:
+              metavariable: $ALGORITHM
+              regex: (?i)^hmac(md5|md4)$
+      - patterns:
+          - pattern: DigestUtils.$FUNCTION(...)
+          - metavariable-regex:
+              metavariable: $FUNCTION
+              regex: ^(md2|md5|sha|sha1)(Hex)?$|^md5Digest(AsHex)?$
+      - pattern: Hashing.md5()
+      - pattern: Hashing.sha1()
+
+  - id: kbi.java.weak-password-encoder
+    message: >-
+      A prohibited password encoder is used (AUTHN-12): plain text or a fast digest. Use
+      BCryptPasswordEncoder, Argon2PasswordEncoder or a DelegatingPasswordEncoder with one of them.
+    severity: ERROR
+    languages: [java]
+    metadata:
+      security-rules: [AUTHN-12]
+      decision: DEC-008
+    pattern-either:
+      - pattern: NoOpPasswordEncoder.getInstance()
+      - pattern: new StandardPasswordEncoder(...)
+      - pattern: new MessageDigestPasswordEncoder(...)
+      - pattern: new Md4PasswordEncoder(...)
+      - pattern: new Md5PasswordEncoder(...)
+      - pattern: new ShaPasswordEncoder(...)
+      - pattern: new LdapShaPasswordEncoder(...)
+
+  - id: kbi.java.insecure-tls
+    message: >-
+      TLS certificate or host name validation is disabled (DATA-08). Keep the default trust
+      manager and host name verifier; add certificates to a trust store instead.
+    severity: ERROR
+    languages: [java]
+    metadata:
+      security-rules: [DATA-08]
+      decision: DEC-008
+    pattern-either:
+      - pattern: |
+          void checkServerTrusted(...) {}
+      - pattern: |
+          X509Certificate[] getAcceptedIssuers() { return null; }
+      - pattern: NoopHostnameVerifier.INSTANCE
+      - pattern: new NoopHostnameVerifier()
+      - pattern: InsecureTrustManagerFactory.INSTANCE
+      - pattern: TrustAllStrategy.INSTANCE
+      - pattern: new TrustAllStrategy()
+      - pattern: TrustSelfSignedStrategy.INSTANCE
+      - pattern: new TrustSelfSignedStrategy()
+      - pattern: $CONNECTION.setHostnameVerifier(($HOST, $SESSION) -> true)
+      - pattern: HttpsURLConnection.setDefaultHostnameVerifier(($HOST, $SESSION) -> true)
+      - pattern: $BUILDER.loadTrustMaterial($STORE, ($CHAIN, $TYPE) -> true)
+
+  - id: kbi.java.default-credentials
+    message: >-
+      Built-in user credentials are fixed in source code (CONFIG-06). Authenticate against the
+      identity provider or a user store; never ship default users or passwords.
+    severity: ERROR
+    languages: [java]
+    metadata:
+      security-rules: [CONFIG-06]
+      decision: DEC-008
+    pattern-either:
+      - pattern: User.withDefaultPasswordEncoder()
+      - pattern: $BUILDER.password("...")

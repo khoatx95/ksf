@@ -1,0 +1,2412 @@
+{
+  "$schema": "../schemas/security-gates-registry.schema.json",
+  "description": "Security gate catalog (knowledge/standards/16-security-gates.md, DEC-008): the 20 gates with their verifiers and state, the capabilities the catalog adds to the integration test vocabulary, and the 78 checklist rules. Test rules need a passing @Tag(\"<RULE-ID>\") *IT test through the integration evidence gate when a declared or detected capability requires them; static rules are Semgrep and ArchUnit rules. sameAs names a rule whose tagged tests also count. tokenRules lists the token validation rules whose tests must use real signed tokens (DEC-008 Q3). Validated by scripts/check-standards-registry.py.",
+  "capabilities": {
+    "security": {
+      "description": "The service uses Spring Security (DEC-008 Q2 addition)",
+      "detect": {
+        "dependencies": [
+          "org.springframework.boot:spring-boot-starter-security",
+          "org.springframework.boot:spring-boot-starter-oauth2-resource-server",
+          "org.springframework.boot:spring-boot-starter-security-oauth2-resource-server",
+          "org.springframework.boot:spring-boot-starter-oauth2-client",
+          "org.springframework.boot:spring-boot-starter-security-oauth2-client",
+          "org.springframework.security:spring-security-config",
+          "org.springframework.security:spring-security-web"
+        ],
+        "annotations": [
+          "EnableWebSecurity",
+          "EnableWebFluxSecurity",
+          "EnableMethodSecurity"
+        ]
+      }
+    },
+    "password-authentication": {
+      "description": "The service verifies passwords it stores (declared only; DEC-008 Q2 addition)",
+      "detect": {}
+    },
+    "encryption": {
+      "description": "The service encrypts data at rest (declared only; DEC-008 Q2 addition)",
+      "detect": {}
+    }
+  },
+  "tokenRules": [
+    "AUTHN-02",
+    "AUTHN-03",
+    "AUTHN-04",
+    "AUTHN-05",
+    "AUTHN-06",
+    "AUTHN-07",
+    "AUTHN-004",
+    "AUTHN-005",
+    "AUTHN-006"
+  ],
+  "gates": [
+    {
+      "id": "SEC-01",
+      "name": "Static application security testing (SAST)",
+      "tools": [
+        "Semgrep",
+        "CodeQL",
+        "SpotBugs + FindSecBugs"
+      ],
+      "blocking": "Blocking security finding detected",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.sql-injection",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.command-injection",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.spel-injection",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.unsafe-deserialization",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.hardcoded-crypto-key",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.weak-cryptography",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.weak-password-encoder",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.insecure-tls",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.sensitive-data-in-logs",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.config.actuator-exposure-all",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.properties.actuator-exposure-all",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.config.error-stacktrace",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.properties.error-stacktrace",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.default-credentials",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.hardcoded-secret",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.config.hardcoded-secret",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.properties.hardcoded-secret",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        }
+      ],
+      "unverified": "Pattern rules find the listed shapes in one file; data flow across methods and classes without a rule (for example XXE, open redirect, LDAP injection) are left to the behavioral rules and review. CodeQL and FindSecBugs are not adopted (DEC-008)."
+    },
+    {
+      "id": "SEC-02",
+      "name": "Software composition analysis (SCA)",
+      "tools": [
+        "OWASP Dependency-Check",
+        "Trivy",
+        "OSV-Scanner"
+      ],
+      "blocking": "Vulnerability exceeds policy threshold",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "trivy",
+          "rule": "vulnerabilities",
+          "gate": true,
+          "check": "scripts/check-dependencies.sh"
+        }
+      ],
+      "unverified": "Known vulnerabilities only; the database changes daily. CRITICAL findings fail even without a fix, unless an exception that expires within 90 days accepts them; HIGH findings without a fix, and MEDIUM and lower, are reported only (DEC-008 Q6, DEC-013 K33 Q3)."
+    },
+    {
+      "id": "SEC-03",
+      "name": "Secret detection",
+      "tools": [
+        "Gitleaks",
+        "TruffleHog"
+      ],
+      "blocking": "Unapproved secret detected",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "gitleaks",
+          "rule": "default-rules",
+          "gate": true,
+          "check": "scripts/check-secrets.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.hardcoded-secret",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.config.hardcoded-secret",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.properties.hardcoded-secret",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        }
+      ],
+      "unverified": "Known credential patterns and credential-like names only; untracked local files are not scanned."
+    },
+    {
+      "id": "SEC-04",
+      "name": "Authentication",
+      "tools": [
+        "JUnit",
+        "Spring Security Test",
+        "MockMvc"
+      ],
+      "blocking": "Invalid credentials or tokens accepted",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        },
+        {
+          "tool": "conftest",
+          "rule": "integration.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ],
+      "unverified": "The evidence gate shows that a tagged test ran and passed, not that it asserts the right outcome; assertion quality and not-applicable reasons are reviewed."
+    },
+    {
+      "id": "SEC-05",
+      "name": "Authorization",
+      "tools": [
+        "JUnit",
+        "Spring Security Test",
+        "MockMvc"
+      ],
+      "blocking": "Unauthorized operation succeeds",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "The evidence gate shows that a tagged test ran and passed, not that it asserts the right outcome; assertion quality and not-applicable reasons are reviewed."
+    },
+    {
+      "id": "SEC-06",
+      "name": "Input validation",
+      "tools": [
+        "JUnit",
+        "jqwik",
+        "MockMvc"
+      ],
+      "blocking": "Input violating security contract accepted",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "The evidence gate shows that a tagged test ran and passed, not that it asserts the right outcome; assertion quality and not-applicable reasons are reviewed."
+    },
+    {
+      "id": "SEC-07",
+      "name": "Injection prevention",
+      "tools": [
+        "FindSecBugs",
+        "Semgrep",
+        "Testcontainers"
+      ],
+      "blocking": "Unsafe code pattern or successful injection",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.sql-injection",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.command-injection",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.spel-injection",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.unsafe-deserialization",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "The evidence gate shows that a tagged test ran and passed, not that it asserts the right outcome; assertion quality and not-applicable reasons are reviewed."
+    },
+    {
+      "id": "SEC-08",
+      "name": "Sensitive data protection",
+      "tools": [
+        "JUnit",
+        "Semgrep",
+        "Testcontainers"
+      ],
+      "blocking": "Sensitive data exposed or improperly protected",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.hardcoded-crypto-key",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.weak-cryptography",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.weak-password-encoder",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.insecure-tls",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.sensitive-data-in-logs",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "The evidence gate shows that a tagged test ran and passed, not that it asserts the right outcome; assertion quality and not-applicable reasons are reviewed."
+    },
+    {
+      "id": "SEC-09",
+      "name": "Security configuration",
+      "tools": [
+        "ArchUnit",
+        "Semgrep",
+        "Spring Boot Test"
+      ],
+      "blocking": "Prohibited configuration detected",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "semgrep",
+          "rule": "kbi.config.actuator-exposure-all",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.properties.actuator-exposure-all",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.config.error-stacktrace",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.properties.error-stacktrace",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.default-credentials",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "The evidence gate shows that a tagged test ran and passed, not that it asserts the right outcome; assertion quality and not-applicable reasons are reviewed."
+    },
+    {
+      "id": "SEC-10",
+      "name": "API security",
+      "tools": [
+        "REST Assured",
+        "Schemathesis",
+        "OWASP ZAP"
+      ],
+      "blocking": "API security contract violated",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "schemathesis",
+          "rule": "contract-conformance",
+          "gate": true,
+          "check": "scripts/test-deployed.py"
+        }
+      ],
+      "unverified": "Schemathesis fuzzes each deployed service from its OpenAPI contract; a 5xx or a response that breaks the contract fails (DEC-013 K25). Authorization rules are tested by the integration evidence gate."
+    },
+    {
+      "id": "SEC-11",
+      "name": "Multi-tenant isolation",
+      "tools": [
+        "JUnit",
+        "Testcontainers",
+        "REST Assured"
+      ],
+      "blocking": "Cross-tenant access succeeds",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "The evidence gate shows that a tagged test ran and passed, not that it asserts the right outcome; assertion quality and not-applicable reasons are reviewed."
+    },
+    {
+      "id": "SEC-12",
+      "name": "Security architecture",
+      "tools": [
+        "ArchUnit",
+        "Semgrep"
+      ],
+      "blocking": "Security boundary violated",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-DEPENDENCY-DIRECTION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "PATTERN-PERSISTENCE-ADAPTER",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-SECURITY-COMPONENTS",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Types and calls are matched by name; reflection and application-defined wrappers are not recognized. Entry point policies (ARCH-SEC-07) are verified by tests."
+    },
+    {
+      "id": "SEC-13",
+      "name": "Dynamic application security testing (DAST)",
+      "tools": [
+        "OWASP ZAP"
+      ],
+      "blocking": "Runtime finding exceeds threshold",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "zap",
+          "rule": "high-risk",
+          "gate": true,
+          "check": "scripts/test-deployed.py"
+        }
+      ],
+      "unverified": "The OWASP ZAP API scan runs against each deployed service; High alerts fail, others are reported (DEC-013 K25 Q2)."
+    },
+    {
+      "id": "SEC-14",
+      "name": "Container security",
+      "tools": [
+        "Trivy",
+        "Grype"
+      ],
+      "blocking": "Prohibited vulnerability or image configuration",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "trivy",
+          "rule": "vulnerabilities",
+          "gate": true,
+          "check": "scripts/check-image.py"
+        },
+        {
+          "tool": "conftest",
+          "rule": "dockerfile.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ],
+      "unverified": "Operating-system packages of each service image are scanned with the SEC-02 thresholds; the Java libraries in it are scanned by check-dependencies.sh from the build manifests (DEC-013 K24)."
+    },
+    {
+      "id": "SEC-15",
+      "name": "Infrastructure security",
+      "tools": [
+        "Checkov",
+        "Conftest",
+        "Kyverno"
+      ],
+      "blocking": "Deployment violates security policy",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "compose.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        },
+        {
+          "tool": "conftest",
+          "rule": "dockerfile.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ],
+      "unverified": "The local Compose deployment and the service Dockerfiles are checked (DEC-013 K24); Kubernetes manifests wait for a cluster."
+    },
+    {
+      "id": "SEC-16",
+      "name": "Software supply chain security",
+      "tools": [
+        "CycloneDX",
+        "Cosign",
+        "SLSA tooling"
+      ],
+      "blocking": "Required SBOM, signature or provenance missing or invalid",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "cyclonedx",
+          "rule": "sbom-inventory",
+          "gate": true,
+          "check": "scripts/check-sbom.py"
+        },
+        {
+          "tool": "maven-enforcer",
+          "rule": "requireNoRepositories",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "The build SBOM of every service (CycloneDX, every runtime dependency, Maven Central only) is checked (DEC-013 K1). Signing (Cosign) and SLSA provenance wait for a release artifact (DEC-008 Q8); the SBOM is not yet bound to a released artifact."
+    },
+    {
+      "id": "SEC-17",
+      "name": "License compliance",
+      "tools": [
+        "ORT",
+        "License Maven Plugin + policy rules"
+      ],
+      "blocking": "Prohibited license detected",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "trivy",
+          "rule": "licenses",
+          "gate": true,
+          "check": "scripts/check-dependencies.sh"
+        }
+      ],
+      "unverified": "Licenses as Trivy classifies them from the Maven metadata; a package listing several licenses passes when one is allowed. A package fails when every license it offers is forbidden or strong copyleft (GPL without the Classpath exception); LGPL, GPL with the Classpath exception, EPL and MPL are reported only, since services are deployed with unmodified libraries, not distributed (DEC-008 Q7, DEC-013 K33 Q4)."
+    },
+    {
+      "id": "SEC-18",
+      "name": "Security logging and auditing",
+      "tools": [
+        "JUnit",
+        "Logback ListAppender"
+      ],
+      "blocking": "Required audit event missing or sensitive data logged",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.sensitive-data-in-logs",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        }
+      ],
+      "unverified": "The evidence gate shows that a tagged test ran and passed, not that it asserts the right outcome; assertion quality and not-applicable reasons are reviewed."
+    },
+    {
+      "id": "SEC-19",
+      "name": "Abuse protection",
+      "tools": [
+        "JUnit",
+        "Testcontainers",
+        "k6"
+      ],
+      "blocking": "Rate or concurrency limit violated",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "Functional limits only. Load-based abuse tests (k6) wait for a load environment (DEC-008 Q8). The evidence gate shows that a tagged test ran and passed, not that it asserts the right outcome; assertion quality and not-applicable reasons are reviewed."
+    },
+    {
+      "id": "SEC-20",
+      "name": "Security regression",
+      "tools": [
+        "JUnit",
+        "Testcontainers"
+      ],
+      "blocking": "Previously fixed vulnerability reproduced",
+      "state": "not-yet-applicable",
+      "verifiers": [],
+      "trigger": "security-fix",
+      "applicableWhen": "The first security fix: its regression test is tagged with the vulnerability ID and the rule is added to this catalog (DEC-008 Q8)."
+    }
+  ],
+  "rules": [
+    {
+      "id": "AUTHN-01",
+      "gate": "SEC-04",
+      "rule": "Missing access token",
+      "expected": "HTTP 401",
+      "kind": "test",
+      "capabilities": [
+        "jwt-authentication"
+      ],
+      "conditional": false,
+      "sameAs": "AUTHN-003",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUTHN-02",
+      "gate": "SEC-04",
+      "rule": "Invalid JWT signature",
+      "expected": "HTTP 401",
+      "kind": "test",
+      "capabilities": [
+        "jwt-authentication"
+      ],
+      "conditional": false,
+      "sameAs": "AUTHN-005",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        },
+        {
+          "tool": "conftest",
+          "rule": "integration.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ]
+    },
+    {
+      "id": "AUTHN-03",
+      "gate": "SEC-04",
+      "rule": "Expired access token",
+      "expected": "HTTP 401",
+      "kind": "test",
+      "capabilities": [
+        "jwt-authentication"
+      ],
+      "conditional": false,
+      "sameAs": "AUTHN-004",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        },
+        {
+          "tool": "conftest",
+          "rule": "integration.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ]
+    },
+    {
+      "id": "AUTHN-04",
+      "gate": "SEC-04",
+      "rule": "Invalid issuer",
+      "expected": "HTTP 401",
+      "kind": "test",
+      "capabilities": [
+        "jwt-authentication"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        },
+        {
+          "tool": "conftest",
+          "rule": "integration.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ]
+    },
+    {
+      "id": "AUTHN-05",
+      "gate": "SEC-04",
+      "rule": "Invalid audience",
+      "expected": "HTTP 401",
+      "kind": "test",
+      "capabilities": [
+        "jwt-authentication"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        },
+        {
+          "tool": "conftest",
+          "rule": "integration.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ]
+    },
+    {
+      "id": "AUTHN-06",
+      "gate": "SEC-04",
+      "rule": "Unsupported signing algorithm",
+      "expected": "HTTP 401",
+      "kind": "test",
+      "capabilities": [
+        "jwt-authentication"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        },
+        {
+          "tool": "conftest",
+          "rule": "integration.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ]
+    },
+    {
+      "id": "AUTHN-07",
+      "gate": "SEC-04",
+      "rule": "Refresh token used as access token",
+      "expected": "HTTP 401",
+      "kind": "test",
+      "capabilities": [
+        "jwt-authentication"
+      ],
+      "conditional": true,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        },
+        {
+          "tool": "conftest",
+          "rule": "integration.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ]
+    },
+    {
+      "id": "AUTHN-08",
+      "gate": "SEC-04",
+      "rule": "Revoked token, where revocation required",
+      "expected": "HTTP 401",
+      "kind": "test",
+      "capabilities": [
+        "jwt-authentication"
+      ],
+      "conditional": true,
+      "sameAs": "AUTHN-008",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUTHN-09",
+      "gate": "SEC-04",
+      "rule": "Valid access token",
+      "expected": "Authentication succeeds",
+      "kind": "test",
+      "capabilities": [
+        "jwt-authentication"
+      ],
+      "conditional": false,
+      "sameAs": "AUTHN-001",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUTHN-10",
+      "gate": "SEC-04",
+      "rule": "Incorrect credentials",
+      "expected": "Authentication fails",
+      "kind": "test",
+      "capabilities": [
+        "password-authentication"
+      ],
+      "conditional": false,
+      "sameAs": "AUTHN-002",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUTHN-11",
+      "gate": "SEC-04",
+      "rule": "Refresh token replay when rotation enabled",
+      "expected": "Rejected",
+      "kind": "test",
+      "capabilities": [
+        "jwt-authentication"
+      ],
+      "conditional": true,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUTHN-12",
+      "gate": "SEC-04",
+      "rule": "Password storage",
+      "expected": "Approved password hashing algorithm",
+      "kind": "test",
+      "capabilities": [
+        "password-authentication"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.weak-password-encoder",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-SECURITY-COMPONENTS",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ]
+    },
+    {
+      "id": "AUTHZ-01",
+      "gate": "SEC-05",
+      "rule": "Missing required permission",
+      "expected": "HTTP 403",
+      "kind": "test",
+      "capabilities": [
+        "rbac"
+      ],
+      "conditional": false,
+      "sameAs": "AUTHZ-002",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUTHZ-02",
+      "gate": "SEC-05",
+      "rule": "Incorrect role",
+      "expected": "HTTP 403",
+      "kind": "test",
+      "capabilities": [
+        "rbac"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUTHZ-03",
+      "gate": "SEC-05",
+      "rule": "Access another user's resource",
+      "expected": "Denied",
+      "kind": "test",
+      "capabilities": [
+        "rbac"
+      ],
+      "conditional": true,
+      "sameAs": "AUTHZ-004",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUTHZ-04",
+      "gate": "SEC-05",
+      "rule": "Administrative endpoint accessed by ordinary user",
+      "expected": "Denied",
+      "kind": "test",
+      "capabilities": [
+        "rbac"
+      ],
+      "conditional": true,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUTHZ-05",
+      "gate": "SEC-05",
+      "rule": "Unauthorized method invocation",
+      "expected": "AccessDeniedException",
+      "kind": "test",
+      "capabilities": [
+        "rbac"
+      ],
+      "conditional": true,
+      "sameAs": "AUTHZ-003",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUTHZ-06",
+      "gate": "SEC-05",
+      "rule": "Privilege escalation",
+      "expected": "Denied",
+      "kind": "test",
+      "capabilities": [
+        "rbac"
+      ],
+      "conditional": false,
+      "sameAs": "AUTHZ-005",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUTHZ-07",
+      "gate": "SEC-05",
+      "rule": "Authorized request",
+      "expected": "Allowed",
+      "kind": "test",
+      "capabilities": [
+        "rbac"
+      ],
+      "conditional": false,
+      "sameAs": "AUTHZ-001",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUTHZ-08",
+      "gate": "SEC-05",
+      "rule": "Endpoint without explicit authorization policy",
+      "expected": "Build fails under proposed policy",
+      "kind": "test",
+      "capabilities": [
+        "security"
+      ],
+      "requires": [
+        "rest-api"
+      ],
+      "conditional": false,
+      "sameAs": "CONFIG-07",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "INPUT-01",
+      "gate": "SEC-06",
+      "rule": "Missing required fields",
+      "expected": "Rejected",
+      "kind": "test",
+      "capabilities": [
+        "rest-api"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "INPUT-02",
+      "gate": "SEC-06",
+      "rule": "Oversized request body",
+      "expected": "Rejected",
+      "kind": "test",
+      "capabilities": [
+        "rest-api"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "INPUT-03",
+      "gate": "SEC-06",
+      "rule": "Invalid field format",
+      "expected": "Rejected",
+      "kind": "test",
+      "capabilities": [
+        "rest-api"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "INPUT-04",
+      "gate": "SEC-06",
+      "rule": "Invalid numeric range",
+      "expected": "Rejected",
+      "kind": "test",
+      "capabilities": [
+        "rest-api"
+      ],
+      "conditional": true,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "INPUT-05",
+      "gate": "SEC-06",
+      "rule": "Unauthorized property assignment",
+      "expected": "Protected fields unchanged",
+      "kind": "test",
+      "capabilities": [
+        "rest-api"
+      ],
+      "conditional": true,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "INPUT-06",
+      "gate": "SEC-07",
+      "rule": "SQL injection",
+      "expected": "No unintended database operation",
+      "kind": "test",
+      "capabilities": [
+        "relational-database"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.sql-injection",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        }
+      ]
+    },
+    {
+      "id": "INPUT-07",
+      "gate": "SEC-07",
+      "rule": "OS command injection",
+      "expected": "No unauthorized command execution",
+      "kind": "test",
+      "capabilities": [
+        "rest-api",
+        "messaging"
+      ],
+      "conditional": true,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.command-injection",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        }
+      ]
+    },
+    {
+      "id": "INPUT-08",
+      "gate": "SEC-07",
+      "rule": "SpEL injection",
+      "expected": "No unauthorized evaluation",
+      "kind": "test",
+      "capabilities": [
+        "rest-api",
+        "messaging"
+      ],
+      "conditional": true,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.spel-injection",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        }
+      ]
+    },
+    {
+      "id": "INPUT-09",
+      "gate": "SEC-07",
+      "rule": "Path traversal",
+      "expected": "Denied",
+      "kind": "test",
+      "capabilities": [
+        "rest-api"
+      ],
+      "conditional": true,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "INPUT-10",
+      "gate": "SEC-07",
+      "rule": "Unsafe deserialization",
+      "expected": "Rejected",
+      "kind": "test",
+      "capabilities": [
+        "rest-api",
+        "messaging"
+      ],
+      "conditional": true,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.unsafe-deserialization",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        }
+      ]
+    },
+    {
+      "id": "INPUT-11",
+      "gate": "SEC-07",
+      "rule": "SSRF",
+      "expected": "Prohibited destination blocked",
+      "kind": "test",
+      "capabilities": [
+        "external-http-client"
+      ],
+      "conditional": true,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "INPUT-12",
+      "gate": "SEC-06",
+      "rule": "Malformed JSON",
+      "expected": "Rejected safely",
+      "kind": "test",
+      "capabilities": [
+        "rest-api"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "DATA-01",
+      "gate": "SEC-08",
+      "rule": "Password in API response",
+      "expected": "Never exposed",
+      "kind": "test",
+      "capabilities": [
+        "password-authentication"
+      ],
+      "requires": [
+        "rest-api"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "DATA-02",
+      "gate": "SEC-08",
+      "rule": "Access token in logs",
+      "expected": "Never exposed",
+      "kind": "test",
+      "capabilities": [
+        "jwt-authentication"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.sensitive-data-in-logs",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        }
+      ]
+    },
+    {
+      "id": "DATA-03",
+      "gate": "SEC-08",
+      "rule": "Fields requiring encryption",
+      "expected": "Encrypted at rest",
+      "kind": "test",
+      "capabilities": [
+        "encryption"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "DATA-04",
+      "gate": "SEC-08",
+      "rule": "Hardcoded encryption key",
+      "expected": "Build fails",
+      "kind": "static",
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.hardcoded-crypto-key",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        }
+      ]
+    },
+    {
+      "id": "DATA-05",
+      "gate": "SEC-08",
+      "rule": "Prohibited cryptographic algorithm",
+      "expected": "Build fails",
+      "kind": "static",
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.weak-cryptography",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        }
+      ]
+    },
+    {
+      "id": "DATA-06",
+      "gate": "SEC-08",
+      "rule": "Key rotation",
+      "expected": "Old and new data handled according to policy",
+      "kind": "test",
+      "capabilities": [
+        "encryption"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "DATA-07",
+      "gate": "SEC-08",
+      "rule": "Modified AES-GCM ciphertext",
+      "expected": "Decryption rejected",
+      "kind": "test",
+      "capabilities": [
+        "encryption"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "DATA-08",
+      "gate": "SEC-08",
+      "rule": "TLS certificate validation disabled",
+      "expected": "Build fails",
+      "kind": "static",
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.insecure-tls",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        }
+      ]
+    },
+    {
+      "id": "DATA-09",
+      "gate": "SEC-08",
+      "rule": "Invalid TLS certificate",
+      "expected": "Connection rejected",
+      "kind": "test",
+      "capabilities": [
+        "external-http-client"
+      ],
+      "conditional": true,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CONFIG-01",
+      "gate": "SEC-09",
+      "rule": "Production Actuator endpoints",
+      "expected": "Only approved endpoints exposed",
+      "kind": "test",
+      "capabilities": [
+        "observability"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.config.actuator-exposure-all",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.properties.actuator-exposure-all",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        }
+      ]
+    },
+    {
+      "id": "CONFIG-02",
+      "gate": "SEC-09",
+      "rule": "Swagger/OpenAPI endpoints",
+      "expected": "Disabled or protected according to policy",
+      "kind": "test",
+      "capabilities": [
+        "rest-api"
+      ],
+      "conditional": true,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CONFIG-03",
+      "gate": "SEC-09",
+      "rule": "CORS",
+      "expected": "Only approved origins permitted",
+      "kind": "test",
+      "capabilities": [
+        "rest-api"
+      ],
+      "conditional": true,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CONFIG-04",
+      "gate": "SEC-09",
+      "rule": "CSRF",
+      "expected": "Appropriate for authentication mechanism",
+      "kind": "test",
+      "capabilities": [
+        "security"
+      ],
+      "requires": [
+        "rest-api"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CONFIG-05",
+      "gate": "SEC-09",
+      "rule": "Exception stack trace",
+      "expected": "Not exposed to clients",
+      "kind": "test",
+      "capabilities": [
+        "rest-api"
+      ],
+      "conditional": false,
+      "sameAs": "ERR-004",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.config.error-stacktrace",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.properties.error-stacktrace",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        }
+      ]
+    },
+    {
+      "id": "CONFIG-06",
+      "gate": "SEC-09",
+      "rule": "Default credentials",
+      "expected": "Prohibited",
+      "kind": "static",
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.default-credentials",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.config.hardcoded-secret",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.properties.hardcoded-secret",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        }
+      ]
+    },
+    {
+      "id": "CONFIG-07",
+      "gate": "SEC-09",
+      "rule": "Security filter chain coverage",
+      "expected": "Every endpoint has intended security policy",
+      "kind": "test",
+      "capabilities": [
+        "security"
+      ],
+      "requires": [
+        "rest-api"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "CONFIG-08",
+      "gate": "SEC-09",
+      "rule": "Management endpoints",
+      "expected": "Protected according to policy",
+      "kind": "test",
+      "capabilities": [
+        "observability"
+      ],
+      "requires": [
+        "security"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.config.actuator-exposure-all",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.properties.actuator-exposure-all",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        }
+      ]
+    },
+    {
+      "id": "CONFIG-09",
+      "gate": "SEC-09",
+      "rule": "Session management",
+      "expected": "Matches application security model",
+      "kind": "test",
+      "capabilities": [
+        "security"
+      ],
+      "requires": [
+        "rest-api"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "TENANT-01",
+      "gate": "SEC-11",
+      "rule": "Read another tenant's resource",
+      "expected": "Denied",
+      "kind": "test",
+      "capabilities": [
+        "multi-tenant"
+      ],
+      "conditional": false,
+      "sameAs": "TENANT-001",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "TENANT-02",
+      "gate": "SEC-11",
+      "rule": "Update another tenant's resource",
+      "expected": "Denied",
+      "kind": "test",
+      "capabilities": [
+        "multi-tenant"
+      ],
+      "conditional": false,
+      "sameAs": "TENANT-002",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "TENANT-03",
+      "gate": "SEC-11",
+      "rule": "Delete another tenant's resource",
+      "expected": "Denied",
+      "kind": "test",
+      "capabilities": [
+        "multi-tenant"
+      ],
+      "conditional": false,
+      "sameAs": "TENANT-003",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "TENANT-04",
+      "gate": "SEC-11",
+      "rule": "List resources",
+      "expected": "Only authorized tenant data returned",
+      "kind": "test",
+      "capabilities": [
+        "multi-tenant"
+      ],
+      "conditional": false,
+      "sameAs": "TENANT-004",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "TENANT-05",
+      "gate": "SEC-11",
+      "rule": "Manipulated tenant identifier",
+      "expected": "Denied",
+      "kind": "test",
+      "capabilities": [
+        "multi-tenant"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "TENANT-06",
+      "gate": "SEC-11",
+      "rule": "Cache key isolation",
+      "expected": "No cross-tenant leakage",
+      "kind": "test",
+      "capabilities": [
+        "multi-tenant"
+      ],
+      "requires": [
+        "cache"
+      ],
+      "conditional": false,
+      "sameAs": "TENANT-005",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "TENANT-07",
+      "gate": "SEC-11",
+      "rule": "Background job tenant context",
+      "expected": "Correct tenant selected",
+      "kind": "test",
+      "capabilities": [
+        "multi-tenant"
+      ],
+      "requires": [
+        "scheduled-job"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "TENANT-08",
+      "gate": "SEC-11",
+      "rule": "Kafka event tenant context",
+      "expected": "Correct tenant selected",
+      "kind": "test",
+      "capabilities": [
+        "multi-tenant"
+      ],
+      "requires": [
+        "messaging"
+      ],
+      "conditional": false,
+      "sameAs": "TENANT-006",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "TENANT-09",
+      "gate": "SEC-11",
+      "rule": "Missing required tenant context",
+      "expected": "Rejected",
+      "kind": "test",
+      "capabilities": [
+        "multi-tenant"
+      ],
+      "conditional": false,
+      "sameAs": "TENANT-007",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "ARCH-SEC-01",
+      "gate": "SEC-12",
+      "rule": "Framework-independent domain cannot depend on Spring Security",
+      "expected": "ArchUnit",
+      "kind": "static",
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ]
+    },
+    {
+      "id": "ARCH-SEC-02",
+      "gate": "SEC-12",
+      "rule": "Controller cannot directly access persistence repositories",
+      "expected": "ArchUnit",
+      "kind": "static",
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-DEPENDENCY-DIRECTION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "PATTERN-PERSISTENCE-ADAPTER",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ]
+    },
+    {
+      "id": "ARCH-SEC-03",
+      "gate": "SEC-12",
+      "rule": "JWT processing restricted to approved components",
+      "expected": "ArchUnit",
+      "kind": "static",
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-SECURITY-COMPONENTS",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ]
+    },
+    {
+      "id": "ARCH-SEC-04",
+      "gate": "SEC-12",
+      "rule": "Cryptography restricted to approved components",
+      "expected": "ArchUnit, Semgrep",
+      "kind": "static",
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-SECURITY-COMPONENTS",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.weak-cryptography",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        }
+      ]
+    },
+    {
+      "id": "ARCH-SEC-05",
+      "gate": "SEC-12",
+      "rule": "Secrets accessed through approved providers",
+      "expected": "ArchUnit, Semgrep",
+      "kind": "static",
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-SECURITY-COMPONENTS",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.hardcoded-secret",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        }
+      ]
+    },
+    {
+      "id": "ARCH-SEC-06",
+      "gate": "SEC-12",
+      "rule": "Password hashing restricted to approved implementations",
+      "expected": "ArchUnit, Semgrep",
+      "kind": "static",
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-SECURITY-COMPONENTS",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "semgrep",
+          "rule": "kbi.java.weak-password-encoder",
+          "gate": true,
+          "check": "scripts/check-semgrep.sh"
+        }
+      ]
+    },
+    {
+      "id": "ARCH-SEC-07",
+      "gate": "SEC-12",
+      "rule": "Protected entry points declare approved authorization policies",
+      "expected": "ArchUnit, custom rules",
+      "kind": "test",
+      "capabilities": [
+        "security"
+      ],
+      "requires": [
+        "rest-api"
+      ],
+      "conditional": false,
+      "sameAs": "CONFIG-07",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "ARCH-SEC-08",
+      "gate": "SEC-12",
+      "rule": "Security context modification restricted to approved components",
+      "expected": "ArchUnit",
+      "kind": "static",
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-SECURITY-COMPONENTS",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ]
+    },
+    {
+      "id": "AUDIT-01",
+      "gate": "SEC-18",
+      "rule": "Failed authentication",
+      "expected": "Security event recorded",
+      "kind": "test",
+      "capabilities": [
+        "security"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUDIT-02",
+      "gate": "SEC-18",
+      "rule": "Authorization failure",
+      "expected": "Security event recorded",
+      "kind": "test",
+      "capabilities": [
+        "security"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUDIT-03",
+      "gate": "SEC-18",
+      "rule": "Permission modification",
+      "expected": "Audit record created",
+      "kind": "test",
+      "capabilities": [
+        "security"
+      ],
+      "conditional": true,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUDIT-04",
+      "gate": "SEC-18",
+      "rule": "Sensitive operation",
+      "expected": "Actor and operation recorded",
+      "kind": "test",
+      "capabilities": [
+        "security"
+      ],
+      "conditional": true,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "AUDIT-05",
+      "gate": "SEC-18",
+      "rule": "Sensitive audit fields",
+      "expected": "Redacted",
+      "kind": "test",
+      "capabilities": [
+        "security"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "ABUSE-01",
+      "gate": "SEC-19",
+      "rule": "Rate limit exceeded",
+      "expected": "Rejected, typically HTTP 429",
+      "kind": "test",
+      "capabilities": [
+        "rate-limiter"
+      ],
+      "conditional": false,
+      "sameAs": "RES-010",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "ABUSE-02",
+      "gate": "SEC-19",
+      "rule": "Concurrency limit exceeded",
+      "expected": "Rejected or bounded",
+      "kind": "test",
+      "capabilities": [
+        "rest-api"
+      ],
+      "conditional": true,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "ABUSE-03",
+      "gate": "SEC-19",
+      "rule": "Excessive pagination size",
+      "expected": "Rejected or capped",
+      "kind": "test",
+      "capabilities": [
+        "rest-api"
+      ],
+      "conditional": true,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "ABUSE-04",
+      "gate": "SEC-19",
+      "rule": "Repeated failed login attempts",
+      "expected": "Throttled according to policy",
+      "kind": "test",
+      "capabilities": [
+        "password-authentication"
+      ],
+      "conditional": false,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "ABUSE-05",
+      "gate": "SEC-19",
+      "rule": "Distributed rate limiting",
+      "expected": "Enforced across instances",
+      "kind": "test",
+      "capabilities": [
+        "rate-limiter"
+      ],
+      "conditional": true,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    },
+    {
+      "id": "ABUSE-06",
+      "gate": "SEC-19",
+      "rule": "Excessive processing duration",
+      "expected": "Timeout enforced",
+      "kind": "test",
+      "capabilities": [
+        "rest-api"
+      ],
+      "conditional": true,
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ]
+    }
+  ]
+}

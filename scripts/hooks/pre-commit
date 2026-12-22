@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Every check the staged paths select, fast ones first (DEC-009). Installed by scripts/install-hooks.sh.
+set -euo pipefail
+exec python3 "$(git rev-parse --show-toplevel)/scripts/verify-local.py" pre-commit

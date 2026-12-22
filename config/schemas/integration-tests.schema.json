@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kbi.example/schemas/integration-tests.schema.json",
+  "title": "services/<name>/integration-tests.json",
+  "description": "Integration test declaration of one Java service (knowledge/standards/15-integration-tests.md, DEC-007; security rules of knowledge/standards/16-security-gates.md, DEC-008): its capabilities, the Failsafe reports the evidence gate reads, conditional rules that do not apply, and waivers approved by decided records. Consistency with the build, code and catalog is checked by config/conftest/policy/integration.rego; evidence by scripts/check-integration-tests.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "failsafeReports",
+    "capabilities"
+  ],
+  "properties": {
+    "buildCommand": {
+      "description": "Builds the service and runs its integration tests, for example [\"./mvnw\", \"--batch-mode\", \"verify\"].",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "failsafeReports": {
+      "description": "Directories with Failsafe TEST-*.xml reports, relative to the service.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "not": {
+          "pattern": "(^/|(^|/)\\.\\.(/|$))"
+        }
+      }
+    },
+    "capabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "api-contract",
+          "cache",
+          "configuration-properties",
+          "connection-pool",
+          "distributed-lock",
+          "encryption",
+          "external-http-client",
+          "jwt-authentication",
+          "messaging",
+          "multi-tenant",
+          "observability",
+          "password-authentication",
+          "rate-limiter",
+          "rbac",
+          "relational-database",
+          "rest-api",
+          "saga",
+          "scheduled-job",
+          "security",
+          "transactional-outbox"
+        ]
+      }
+    },
+    "notApplicable": {
+      "description": "Conditional rules that do not apply, each with the reason.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[A-Z]+(-[A-Z]+)*-[0-9]{2,3}$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "waivers": {
+      "description": "Unconditional rules waived by a decided record with an integration-test-decision block. A security rule's waiver needs an expiry date (DEC-008 Q2), repeated in the block.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rule",
+          "decision"
+        ],
+        "properties": {
+          "rule": {
+            "type": "string",
+            "pattern": "^[A-Z]+(-[A-Z]+)*-[0-9]{2,3}$"
+          },
+          "decision": {
+            "type": "string",
+            "pattern": "^knowledge/decisions/DEC-[0-9]{3}-[a-z0-9-]+\\.md$"
+          },
+          "expires": {
+            "description": "ISO date; the waiver ends at the start of that date.",
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+          }
+        }
+      }
+    }
+  }
+}

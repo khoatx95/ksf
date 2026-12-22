@@ -1,0 +1,1751 @@
+{
+  "$schema": "../schemas/asvs-matrix.schema.json",
+  "description": "OWASP ASVS 5.0.0 Level 1 and 2 requirements mapped to the checks that verify them (DEC-013 K11 Q12). checked: listed rules verify the requirement for services with the matching capabilities, and evidence names service tests for requirements no catalog rule covers; manual: a review question; gap: applicable and not met yet; not-applicable: with the reason.",
+  "standard": "OWASP Application Security Verification Standard",
+  "version": "5.0.0",
+  "level": 2,
+  "source": {
+    "url": "https://raw.githubusercontent.com/OWASP/ASVS/v5.0.0/5.0/docs_en/OWASP_Application_Security_Verification_Standard_5.0.0_en.flat.json",
+    "sha256": "8201b20eec2908c3380ac600c91c8ba746346fbb808859366abb232027532311",
+    "license": "CC BY-SA 4.0, OWASP Foundation"
+  },
+  "requirements": [
+    {
+      "id": "V1.1.1",
+      "level": 2,
+      "status": "manual",
+      "note": "Canonical decoding and output encoding are reviewed; JSON responses are written by Jackson."
+    },
+    {
+      "id": "V1.1.2",
+      "level": 2,
+      "status": "manual",
+      "note": "Canonical decoding and output encoding are reviewed; JSON responses are written by Jackson."
+    },
+    {
+      "id": "V1.2.1",
+      "level": 1,
+      "status": "manual",
+      "note": "No HTML, URL, LDAP, XPath, LaTeX or regex built from input; reviewed per change."
+    },
+    {
+      "id": "V1.2.2",
+      "level": 1,
+      "status": "manual",
+      "note": "No HTML, URL, LDAP, XPath, LaTeX or regex built from input; reviewed per change."
+    },
+    {
+      "id": "V1.2.3",
+      "level": 1,
+      "status": "manual",
+      "note": "No HTML, URL, LDAP, XPath, LaTeX or regex built from input; reviewed per change."
+    },
+    {
+      "id": "V1.2.4",
+      "level": 1,
+      "status": "checked",
+      "rules": [
+        "INPUT-06",
+        "kbi.java.sql-injection"
+      ],
+      "note": "Parameterized queries; concatenated SQL is rejected."
+    },
+    {
+      "id": "V1.2.5",
+      "level": 1,
+      "status": "checked",
+      "rules": [
+        "kbi.java.command-injection"
+      ],
+      "note": "Commands built from input are rejected."
+    },
+    {
+      "id": "V1.2.6",
+      "level": 2,
+      "status": "manual",
+      "note": "No HTML, URL, LDAP, XPath, LaTeX or regex built from input; reviewed per change."
+    },
+    {
+      "id": "V1.2.7",
+      "level": 2,
+      "status": "manual",
+      "note": "No HTML, URL, LDAP, XPath, LaTeX or regex built from input; reviewed per change."
+    },
+    {
+      "id": "V1.2.8",
+      "level": 2,
+      "status": "manual",
+      "note": "No HTML, URL, LDAP, XPath, LaTeX or regex built from input; reviewed per change."
+    },
+    {
+      "id": "V1.2.9",
+      "level": 2,
+      "status": "manual",
+      "note": "No HTML, URL, LDAP, XPath, LaTeX or regex built from input; reviewed per change."
+    },
+    {
+      "id": "V1.3.1",
+      "level": 1,
+      "status": "manual",
+      "note": "No HTML, SVG, template, JNDI, memcache, format-string or mail input; reviewed per change."
+    },
+    {
+      "id": "V1.3.2",
+      "level": 1,
+      "status": "checked",
+      "rules": [
+        "kbi.java.spel-injection"
+      ],
+      "note": "SpEL parsed from input is rejected; no eval."
+    },
+    {
+      "id": "V1.3.3",
+      "level": 2,
+      "status": "manual",
+      "note": "No HTML, SVG, template, JNDI, memcache, format-string or mail input; reviewed per change."
+    },
+    {
+      "id": "V1.3.4",
+      "level": 2,
+      "status": "manual",
+      "note": "No HTML, SVG, template, JNDI, memcache, format-string or mail input; reviewed per change."
+    },
+    {
+      "id": "V1.3.5",
+      "level": 2,
+      "status": "manual",
+      "note": "No HTML, SVG, template, JNDI, memcache, format-string or mail input; reviewed per change."
+    },
+    {
+      "id": "V1.3.6",
+      "level": 2,
+      "status": "manual",
+      "note": "No HTML, SVG, template, JNDI, memcache, format-string or mail input; reviewed per change."
+    },
+    {
+      "id": "V1.3.7",
+      "level": 2,
+      "status": "manual",
+      "note": "No HTML, SVG, template, JNDI, memcache, format-string or mail input; reviewed per change."
+    },
+    {
+      "id": "V1.3.8",
+      "level": 2,
+      "status": "manual",
+      "note": "No HTML, SVG, template, JNDI, memcache, format-string or mail input; reviewed per change."
+    },
+    {
+      "id": "V1.3.9",
+      "level": 2,
+      "status": "manual",
+      "note": "No HTML, SVG, template, JNDI, memcache, format-string or mail input; reviewed per change."
+    },
+    {
+      "id": "V1.3.10",
+      "level": 2,
+      "status": "manual",
+      "note": "No HTML, SVG, template, JNDI, memcache, format-string or mail input; reviewed per change."
+    },
+    {
+      "id": "V1.3.11",
+      "level": 2,
+      "status": "manual",
+      "note": "No HTML, SVG, template, JNDI, memcache, format-string or mail input; reviewed per change."
+    },
+    {
+      "id": "V1.4.1",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "Java is memory safe; resources are covered by the RESOURCE rules."
+    },
+    {
+      "id": "V1.4.2",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "Java is memory safe; resources are covered by the RESOURCE rules."
+    },
+    {
+      "id": "V1.4.3",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "Java is memory safe; resources are covered by the RESOURCE rules."
+    },
+    {
+      "id": "V1.5.1",
+      "level": 1,
+      "status": "manual",
+      "note": "No XML parsing; reviewed per change."
+    },
+    {
+      "id": "V1.5.2",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "kbi.java.unsafe-deserialization"
+      ],
+      "note": "Java serialization and polymorphic typing are rejected."
+    },
+    {
+      "id": "V2.1.1",
+      "level": 1,
+      "status": "manual",
+      "note": "Validation rules are documented in each service's OpenAPI contract and README."
+    },
+    {
+      "id": "V2.1.2",
+      "level": 2,
+      "status": "manual",
+      "note": "Validation rules are documented in each service's OpenAPI contract and README."
+    },
+    {
+      "id": "V2.1.3",
+      "level": 2,
+      "status": "manual",
+      "note": "Validation rules are documented in each service's OpenAPI contract and README."
+    },
+    {
+      "id": "V2.2.1",
+      "level": 1,
+      "status": "checked",
+      "rules": [
+        "API-002",
+        "INPUT-01",
+        "INPUT-03"
+      ],
+      "note": "Positive validation of request fields."
+    },
+    {
+      "id": "V2.2.2",
+      "level": 1,
+      "status": "checked",
+      "rules": [
+        "API-002"
+      ],
+      "note": "Validation runs in the service (Jakarta Validation and domain rules)."
+    },
+    {
+      "id": "V2.2.3",
+      "level": 2,
+      "status": "manual",
+      "note": "Combined-field consistency is reviewed per service."
+    },
+    {
+      "id": "V2.3.1",
+      "level": 1,
+      "status": "manual",
+      "note": "Business flows are reviewed per service."
+    },
+    {
+      "id": "V2.3.2",
+      "level": 2,
+      "status": "manual",
+      "note": "Business flows are reviewed per service."
+    },
+    {
+      "id": "V2.3.3",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "TX-001",
+        "TX-002",
+        "TX-003",
+        "TX-008"
+      ],
+      "note": "Business operations run in one transaction."
+    },
+    {
+      "id": "V2.3.4",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "CON-001",
+        "CON-005",
+        "CON-008"
+      ],
+      "note": "Row locks with a timeout guard read-modify-write (DEC-013 K11 Q7b, Q14)."
+    },
+    {
+      "id": "V2.4.1",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "ABUSE-04",
+        "RES-010",
+        "ABUSE-01"
+      ],
+      "note": "Services with a login endpoint lock accounts after repeated failures and rate limit it per client address (listed rules)."
+    },
+    {
+      "id": "V3.2.1",
+      "level": 1,
+      "status": "not-applicable",
+      "note": "No service renders browser content, sets cookies or has a frontend; revisit when one does."
+    },
+    {
+      "id": "V3.2.2",
+      "level": 1,
+      "status": "not-applicable",
+      "note": "No service renders browser content, sets cookies or has a frontend; revisit when one does."
+    },
+    {
+      "id": "V3.3.1",
+      "level": 1,
+      "status": "not-applicable",
+      "note": "No service renders browser content, sets cookies or has a frontend; revisit when one does."
+    },
+    {
+      "id": "V3.3.2",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service renders browser content, sets cookies or has a frontend; revisit when one does."
+    },
+    {
+      "id": "V3.3.3",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service renders browser content, sets cookies or has a frontend; revisit when one does."
+    },
+    {
+      "id": "V3.3.4",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service renders browser content, sets cookies or has a frontend; revisit when one does."
+    },
+    {
+      "id": "V3.4.1",
+      "level": 1,
+      "status": "not-applicable",
+      "note": "No service renders browser content, sets cookies or has a frontend; revisit when one does."
+    },
+    {
+      "id": "V3.4.2",
+      "level": 1,
+      "status": "not-applicable",
+      "note": "No service renders browser content, sets cookies or has a frontend; revisit when one does."
+    },
+    {
+      "id": "V3.4.3",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service renders browser content, sets cookies or has a frontend; revisit when one does."
+    },
+    {
+      "id": "V3.4.4",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service renders browser content, sets cookies or has a frontend; revisit when one does."
+    },
+    {
+      "id": "V3.4.5",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service renders browser content, sets cookies or has a frontend; revisit when one does."
+    },
+    {
+      "id": "V3.4.6",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service renders browser content, sets cookies or has a frontend; revisit when one does."
+    },
+    {
+      "id": "V3.5.1",
+      "level": 1,
+      "status": "not-applicable",
+      "note": "No service renders browser content, sets cookies or has a frontend; revisit when one does."
+    },
+    {
+      "id": "V3.5.2",
+      "level": 1,
+      "status": "not-applicable",
+      "note": "No service renders browser content, sets cookies or has a frontend; revisit when one does."
+    },
+    {
+      "id": "V3.5.3",
+      "level": 1,
+      "status": "not-applicable",
+      "note": "No service renders browser content, sets cookies or has a frontend; revisit when one does."
+    },
+    {
+      "id": "V3.5.4",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service renders browser content, sets cookies or has a frontend; revisit when one does."
+    },
+    {
+      "id": "V3.5.5",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service renders browser content, sets cookies or has a frontend; revisit when one does."
+    },
+    {
+      "id": "V3.7.1",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service renders browser content, sets cookies or has a frontend; revisit when one does."
+    },
+    {
+      "id": "V3.7.2",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service renders browser content, sets cookies or has a frontend; revisit when one does."
+    },
+    {
+      "id": "V4.1.1",
+      "level": 1,
+      "status": "checked",
+      "rules": [
+        "API-007",
+        "CONTRACT-002"
+      ],
+      "note": "Responses match the declared content types."
+    },
+    {
+      "id": "V4.1.2",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No user-facing browser endpoints."
+    },
+    {
+      "id": "V4.1.3",
+      "level": 2,
+      "status": "manual",
+      "note": "Intermediary headers are not trusted (remote address only); reviewed per deployment."
+    },
+    {
+      "id": "V4.2.1",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "INPUT-02"
+      ],
+      "note": "Request body size is bounded and malformed messages are rejected."
+    },
+    {
+      "id": "V4.3.1",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No GraphQL."
+    },
+    {
+      "id": "V4.3.2",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No GraphQL."
+    },
+    {
+      "id": "V4.4.1",
+      "level": 1,
+      "status": "not-applicable",
+      "note": "No WebSocket."
+    },
+    {
+      "id": "V4.4.2",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No WebSocket."
+    },
+    {
+      "id": "V4.4.3",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No WebSocket."
+    },
+    {
+      "id": "V4.4.4",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No WebSocket."
+    },
+    {
+      "id": "V5.1.1",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No file handling."
+    },
+    {
+      "id": "V5.2.1",
+      "level": 1,
+      "status": "not-applicable",
+      "note": "No service accepts file uploads yet; the first one that does decides and tests these controls."
+    },
+    {
+      "id": "V5.2.2",
+      "level": 1,
+      "status": "not-applicable",
+      "note": "No service accepts file uploads yet; the first one that does decides and tests these controls."
+    },
+    {
+      "id": "V5.2.3",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service accepts file uploads yet; the first one that does decides and tests these controls."
+    },
+    {
+      "id": "V5.3.1",
+      "level": 1,
+      "status": "not-applicable",
+      "note": "No service accepts file uploads yet; the first one that does decides and tests these controls."
+    },
+    {
+      "id": "V5.3.2",
+      "level": 1,
+      "status": "not-applicable",
+      "note": "Uploaded files are stored in the database; no file system path or file name is built from input (INPUT-09)."
+    },
+    {
+      "id": "V5.4.1",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service accepts file uploads yet; the first one that does decides and tests these controls."
+    },
+    {
+      "id": "V5.4.2",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service accepts file uploads yet; the first one that does decides and tests these controls."
+    },
+    {
+      "id": "V5.4.3",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service accepts file uploads yet; the first one that does decides and tests these controls."
+    },
+    {
+      "id": "V6.1.1",
+      "level": 1,
+      "status": "not-applicable",
+      "note": "No service authenticates users yet; the first one that does decides and tests this control."
+    },
+    {
+      "id": "V6.1.2",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service authenticates users yet; the first one that does decides and tests this control."
+    },
+    {
+      "id": "V6.1.3",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service authenticates users yet; the first one that does decides and tests this control."
+    },
+    {
+      "id": "V6.2.1",
+      "level": 1,
+      "status": "checked",
+      "rules": [
+        "API-002"
+      ],
+      "note": "Services that accept passwords require at least 12 characters (listed rule)."
+    },
+    {
+      "id": "V6.2.2",
+      "level": 1,
+      "status": "not-applicable",
+      "note": "No service authenticates users yet; the first one that does decides and tests this control."
+    },
+    {
+      "id": "V6.2.3",
+      "level": 1,
+      "status": "not-applicable",
+      "note": "No service authenticates users yet; the first one that does decides and tests this control."
+    },
+    {
+      "id": "V6.2.4",
+      "level": 1,
+      "status": "not-applicable",
+      "note": "No service authenticates users yet; the first one that does decides and tests this control."
+    },
+    {
+      "id": "V6.2.5",
+      "level": 1,
+      "status": "manual",
+      "note": "Services that accept passwords add no composition rules; reviewed per change."
+    },
+    {
+      "id": "V6.2.6",
+      "level": 1,
+      "status": "not-applicable",
+      "note": "No password input fields; JSON API."
+    },
+    {
+      "id": "V6.2.7",
+      "level": 1,
+      "status": "not-applicable",
+      "note": "No browser forms."
+    },
+    {
+      "id": "V6.2.8",
+      "level": 1,
+      "status": "manual",
+      "note": "Services verify passwords as received and reject, never truncate, input their hash cannot take; reviewed per change."
+    },
+    {
+      "id": "V6.2.9",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "API-002"
+      ],
+      "note": "Services that accept passwords accept at least 64 characters (listed rule)."
+    },
+    {
+      "id": "V6.2.10",
+      "level": 2,
+      "status": "manual",
+      "note": "No periodic rotation is required."
+    },
+    {
+      "id": "V6.2.11",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service authenticates users yet; the first one that does decides and tests this control."
+    },
+    {
+      "id": "V6.2.12",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service authenticates users yet; the first one that does decides and tests this control."
+    },
+    {
+      "id": "V6.3.1",
+      "level": 1,
+      "status": "checked",
+      "rules": [
+        "ABUSE-04",
+        "RES-010"
+      ],
+      "note": "Services with a login endpoint lock accounts after repeated failures and rate limit it per client address (listed rules)."
+    },
+    {
+      "id": "V6.3.2",
+      "level": 1,
+      "status": "checked",
+      "rules": [
+        "CONFIG-06",
+        "kbi.java.default-credentials"
+      ],
+      "note": "No default credentials: the listed rules reject them in configuration and code of every service."
+    },
+    {
+      "id": "V6.3.3",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service authenticates users yet; the first one that does decides and tests this control."
+    },
+    {
+      "id": "V6.3.4",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service authenticates users yet; the first one that does decides and tests this control."
+    },
+    {
+      "id": "V6.4.1",
+      "level": 1,
+      "status": "manual",
+      "note": "No generated initial passwords; reviewed per change."
+    },
+    {
+      "id": "V6.4.2",
+      "level": 1,
+      "status": "manual",
+      "note": "No password hints or secret questions."
+    },
+    {
+      "id": "V6.4.3",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service authenticates users yet; the first one that does decides and tests this control."
+    },
+    {
+      "id": "V6.4.4",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service authenticates users yet; the first one that does decides and tests this control."
+    },
+    {
+      "id": "V6.5.1",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service authenticates users yet; the first one that does decides and tests this control."
+    },
+    {
+      "id": "V6.5.2",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service authenticates users yet; the first one that does decides and tests this control."
+    },
+    {
+      "id": "V6.5.3",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service authenticates users yet; the first one that does decides and tests this control."
+    },
+    {
+      "id": "V6.5.4",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service authenticates users yet; the first one that does decides and tests this control."
+    },
+    {
+      "id": "V6.5.5",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service authenticates users yet; the first one that does decides and tests this control."
+    },
+    {
+      "id": "V6.6.1",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No out-of-band authentication."
+    },
+    {
+      "id": "V6.6.2",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No out-of-band authentication."
+    },
+    {
+      "id": "V6.6.3",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No out-of-band authentication."
+    },
+    {
+      "id": "V6.8.1",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No external identity provider."
+    },
+    {
+      "id": "V6.8.2",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No external identity provider."
+    },
+    {
+      "id": "V6.8.3",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No external identity provider."
+    },
+    {
+      "id": "V6.8.4",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No external identity provider."
+    },
+    {
+      "id": "V7.1.1",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service issues tokens or sessions yet; the first one that does decides and tests this control."
+    },
+    {
+      "id": "V7.1.2",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service issues tokens or sessions yet; the first one that does decides and tests this control."
+    },
+    {
+      "id": "V7.1.3",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service issues tokens or sessions yet; the first one that does decides and tests this control."
+    },
+    {
+      "id": "V7.2.1",
+      "level": 1,
+      "status": "checked",
+      "rules": [
+        "AUTHN-02",
+        "AUTHN-09"
+      ],
+      "note": "Tokens are verified in the service."
+    },
+    {
+      "id": "V7.2.2",
+      "level": 1,
+      "status": "checked",
+      "rules": [
+        "AUTHN-02",
+        "AUTHN-03"
+      ],
+      "note": "Services that issue tokens issue self-contained signed tokens, generated per login (listed rules)."
+    },
+    {
+      "id": "V7.2.3",
+      "level": 1,
+      "status": "not-applicable",
+      "note": "No reference tokens."
+    },
+    {
+      "id": "V7.2.4",
+      "level": 1,
+      "status": "checked",
+      "rules": [
+        "AUTHN-001"
+      ],
+      "note": "Services that issue tokens issue a new one at each login (listed rule)."
+    },
+    {
+      "id": "V7.3.1",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "AUTHN-03"
+      ],
+      "note": "Services that accept access tokens reject expired ones (listed rule); the token lifetime is decided with the first service that issues tokens."
+    },
+    {
+      "id": "V7.3.2",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "AUTHN-03"
+      ],
+      "note": "Absolute lifetime of 15 minutes."
+    },
+    {
+      "id": "V7.4.1",
+      "level": 1,
+      "status": "checked",
+      "rules": [
+        "AUTHN-08"
+      ],
+      "note": "Services that must revoke tokens reject revoked ones (listed rule)."
+    },
+    {
+      "id": "V7.4.2",
+      "level": 1,
+      "status": "checked",
+      "rules": [
+        "AUTHN-08"
+      ],
+      "note": "Services that must revoke tokens reject revoked ones (listed rule), including those of disabled accounts."
+    },
+    {
+      "id": "V7.4.3",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service issues tokens or sessions yet; the first one that does decides and tests this control."
+    },
+    {
+      "id": "V7.4.4",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No pages."
+    },
+    {
+      "id": "V7.4.5",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service issues tokens or sessions yet; the first one that does decides and tests this control."
+    },
+    {
+      "id": "V7.5.1",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service issues tokens or sessions yet; the first one that does decides and tests this control."
+    },
+    {
+      "id": "V7.5.2",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service issues tokens or sessions yet; the first one that does decides and tests this control."
+    },
+    {
+      "id": "V7.6.1",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service issues tokens or sessions yet; the first one that does decides and tests this control."
+    },
+    {
+      "id": "V7.6.2",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service issues tokens or sessions yet; the first one that does decides and tests this control."
+    },
+    {
+      "id": "V8.1.1",
+      "level": 1,
+      "status": "manual",
+      "note": "Function-level rules are listed in each service's endpoint policies and README."
+    },
+    {
+      "id": "V8.1.2",
+      "level": 2,
+      "status": "manual",
+      "note": "No field-level rules; responses never contain password data."
+    },
+    {
+      "id": "V8.2.1",
+      "level": 1,
+      "status": "checked",
+      "rules": [
+        "AUTHZ-01",
+        "AUTHZ-02",
+        "AUTHZ-07",
+        "CONFIG-07"
+      ],
+      "note": "Every endpoint has an explicit policy; anything else is denied."
+    },
+    {
+      "id": "V8.2.2",
+      "level": 1,
+      "status": "manual",
+      "note": "Data-specific access is decided per service and reviewed per change."
+    },
+    {
+      "id": "V8.2.3",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "DATA-01",
+        "INPUT-05"
+      ],
+      "note": "Password data never leaves the service; unknown fields are rejected."
+    },
+    {
+      "id": "V8.3.1",
+      "level": 1,
+      "status": "checked",
+      "rules": [
+        "AUTHZ-05",
+        "AUTHZ-06"
+      ],
+      "note": "Authorization in the service; tampered role claims are rejected."
+    },
+    {
+      "id": "V8.4.1",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "Not multi-tenant."
+    },
+    {
+      "id": "V9.1.1",
+      "level": 1,
+      "status": "checked",
+      "rules": [
+        "AUTHN-02"
+      ],
+      "note": "Signatures are verified before claims are read."
+    },
+    {
+      "id": "V9.1.2",
+      "level": 1,
+      "status": "checked",
+      "rules": [
+        "AUTHN-06"
+      ],
+      "note": "Services accept only the token algorithms they allow-list (listed rule)."
+    },
+    {
+      "id": "V9.1.3",
+      "level": 1,
+      "status": "checked",
+      "rules": [
+        "AUTHN-02"
+      ],
+      "note": "The verification key is configured, never taken from the token."
+    },
+    {
+      "id": "V9.2.1",
+      "level": 1,
+      "status": "checked",
+      "rules": [
+        "AUTHN-03"
+      ],
+      "note": "exp and nbf are enforced."
+    },
+    {
+      "id": "V9.2.2",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service issues tokens or sessions yet; the first one that does decides and tests this control."
+    },
+    {
+      "id": "V9.2.3",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "AUTHN-05"
+      ],
+      "note": "The aud claim is validated."
+    },
+    {
+      "id": "V9.2.4",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "AUTHN-05"
+      ],
+      "note": "Issued tokens carry the configured audience."
+    },
+    {
+      "id": "V10.1.1",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V10.1.2",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V10.2.1",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V10.2.2",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V10.3.1",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V10.3.2",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V10.3.3",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V10.3.4",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V10.4.1",
+      "level": 1,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V10.4.2",
+      "level": 1,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V10.4.3",
+      "level": 1,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V10.4.4",
+      "level": 1,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V10.4.5",
+      "level": 1,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V10.4.6",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V10.4.7",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V10.4.8",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V10.4.9",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V10.4.10",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V10.4.11",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V10.5.1",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V10.5.2",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V10.5.3",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V10.5.4",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V10.5.5",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V10.6.1",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V10.6.2",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V10.7.1",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V10.7.2",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V10.7.3",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+    },
+    {
+      "id": "V11.1.1",
+      "level": 2,
+      "status": "manual",
+      "note": "Cryptographic keys and their rotation are documented in each service README; no key inventory yet."
+    },
+    {
+      "id": "V11.1.2",
+      "level": 2,
+      "status": "manual",
+      "note": "Cryptographic keys and their rotation are documented in each service README; no key inventory yet."
+    },
+    {
+      "id": "V11.2.1",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "ARCH-SECURITY-COMPONENTS"
+      ],
+      "note": "Spring Security, Nimbus and the JDK provide all cryptography."
+    },
+    {
+      "id": "V11.2.2",
+      "level": 2,
+      "status": "manual",
+      "note": "Algorithms are configured in one place (bootstrap)."
+    },
+    {
+      "id": "V11.2.3",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "kbi.java.weak-cryptography"
+      ],
+      "note": "RSA keys of at least 2048 bits; weak algorithms are rejected."
+    },
+    {
+      "id": "V11.3.1",
+      "level": 1,
+      "status": "checked",
+      "rules": [
+        "kbi.java.weak-cryptography"
+      ],
+      "note": "ECB and mode-less AES are rejected."
+    },
+    {
+      "id": "V11.3.2",
+      "level": 1,
+      "status": "checked",
+      "rules": [
+        "kbi.java.weak-cryptography"
+      ],
+      "note": "Only approved ciphers pass the static rule."
+    },
+    {
+      "id": "V11.3.3",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "DATA-07"
+      ],
+      "note": "Services that encrypt with AES-GCM reject modified ciphertext (listed rule)."
+    },
+    {
+      "id": "V11.4.1",
+      "level": 1,
+      "status": "checked",
+      "rules": [
+        "kbi.java.weak-cryptography"
+      ],
+      "note": "MD5 and SHA-1 are rejected."
+    },
+    {
+      "id": "V11.4.2",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "AUTHN-12",
+        "kbi.java.weak-password-encoder"
+      ],
+      "note": "Password hashes use an approved adaptive function with a cost factor (listed rules)."
+    },
+    {
+      "id": "V11.4.3",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "kbi.java.weak-cryptography"
+      ],
+      "note": "Signatures use SHA-256 or stronger (listed rule)."
+    },
+    {
+      "id": "V11.4.4",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No key derivation from passwords."
+    },
+    {
+      "id": "V11.5.1",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No service generates secrets or random tokens yet; revisit when one does (at least 128 bits from SecureRandom; UUIDs are identifiers, never secrets)."
+    },
+    {
+      "id": "V11.6.1",
+      "level": 2,
+      "status": "manual",
+      "note": "Keys are generated outside the service and documented in its README."
+    },
+    {
+      "id": "V12.1.1",
+      "level": 1,
+      "status": "manual",
+      "note": "TLS terminates in the deployment, which does not exist yet; reviewed with the first deployment."
+    },
+    {
+      "id": "V12.1.2",
+      "level": 2,
+      "status": "manual",
+      "note": "TLS terminates in the deployment, which does not exist yet; reviewed with the first deployment."
+    },
+    {
+      "id": "V12.1.3",
+      "level": 2,
+      "status": "manual",
+      "note": "TLS terminates in the deployment, which does not exist yet; reviewed with the first deployment."
+    },
+    {
+      "id": "V12.2.1",
+      "level": 1,
+      "status": "manual",
+      "note": "TLS terminates in the deployment, which does not exist yet; reviewed with the first deployment."
+    },
+    {
+      "id": "V12.2.2",
+      "level": 1,
+      "status": "manual",
+      "note": "TLS terminates in the deployment, which does not exist yet; reviewed with the first deployment."
+    },
+    {
+      "id": "V12.3.1",
+      "level": 2,
+      "status": "manual",
+      "note": "TLS terminates in the deployment, which does not exist yet; reviewed with the first deployment."
+    },
+    {
+      "id": "V12.3.2",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "kbi.java.insecure-tls"
+      ],
+      "note": "Disabled certificate validation is rejected."
+    },
+    {
+      "id": "V12.3.3",
+      "level": 2,
+      "status": "manual",
+      "note": "TLS terminates in the deployment, which does not exist yet; reviewed with the first deployment."
+    },
+    {
+      "id": "V12.3.4",
+      "level": 2,
+      "status": "manual",
+      "note": "TLS terminates in the deployment, which does not exist yet; reviewed with the first deployment."
+    },
+    {
+      "id": "V13.1.1",
+      "level": 2,
+      "status": "manual",
+      "note": "Communication needs are documented in each service README."
+    },
+    {
+      "id": "V13.2.1",
+      "level": 2,
+      "status": "manual",
+      "note": "Service-to-service and database credentials are reviewed per deployment: no service exists yet."
+    },
+    {
+      "id": "V13.2.2",
+      "level": 2,
+      "status": "manual",
+      "note": "Backend credentials come from the environment; reviewed per deployment."
+    },
+    {
+      "id": "V13.2.3",
+      "level": 2,
+      "status": "manual",
+      "note": "Backend credentials come from the environment; reviewed per deployment."
+    },
+    {
+      "id": "V13.2.4",
+      "level": 2,
+      "status": "manual",
+      "note": "Backend credentials come from the environment; reviewed per deployment."
+    },
+    {
+      "id": "V13.2.5",
+      "level": 2,
+      "status": "manual",
+      "note": "Backend credentials come from the environment; reviewed per deployment."
+    },
+    {
+      "id": "V13.3.1",
+      "level": 2,
+      "status": "manual",
+      "note": "No secret store yet; secrets are environment variables."
+    },
+    {
+      "id": "V13.3.2",
+      "level": 2,
+      "status": "manual",
+      "note": "Secrets come from the environment; a secret store is a deployment decision."
+    },
+    {
+      "id": "V13.4.1",
+      "level": 1,
+      "status": "manual",
+      "note": "Built artifacts contain no source control metadata; checked with the first container image."
+    },
+    {
+      "id": "V13.4.2",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "CONFIG-05",
+        "kbi.config.error-stacktrace"
+      ],
+      "note": "No stack traces or debug output to clients."
+    },
+    {
+      "id": "V13.4.3",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "CONFIG-07"
+      ],
+      "note": "Unlisted paths are denied."
+    },
+    {
+      "id": "V13.4.4",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "CONFIG-07",
+        "API-005"
+      ],
+      "note": "Only declared methods are served; TRACE is not."
+    },
+    {
+      "id": "V13.4.5",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "CONFIG-01",
+        "CONFIG-08",
+        "kbi.config.actuator-exposure-all"
+      ],
+      "note": "Only the health endpoint is exposed (DEC-013 K11 Q1)."
+    },
+    {
+      "id": "V14.1.1",
+      "level": 2,
+      "status": "manual",
+      "note": "Sensitive and personal data are identified in each service README."
+    },
+    {
+      "id": "V14.1.2",
+      "level": 2,
+      "status": "manual",
+      "note": "Sensitive data (passwords, hashes, tokens) is identified in each service README."
+    },
+    {
+      "id": "V14.2.1",
+      "level": 1,
+      "status": "checked",
+      "rules": [
+        "DATA-01"
+      ],
+      "note": "Credentials travel in JSON bodies only."
+    },
+    {
+      "id": "V14.2.2",
+      "level": 2,
+      "status": "manual",
+      "note": "Token responses are Cache-Control: no-store; proxies are a deployment concern."
+    },
+    {
+      "id": "V14.2.3",
+      "level": 2,
+      "status": "manual",
+      "note": "No third-party trackers."
+    },
+    {
+      "id": "V14.2.4",
+      "level": 2,
+      "status": "manual",
+      "note": "Retention follows the interim policy of DEC-013 K11 Q13f."
+    },
+    {
+      "id": "V14.3.1",
+      "level": 1,
+      "status": "not-applicable",
+      "note": "No browser client storage."
+    },
+    {
+      "id": "V14.3.2",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No browser client storage."
+    },
+    {
+      "id": "V14.3.3",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No browser client storage."
+    },
+    {
+      "id": "V15.1.1",
+      "level": 1,
+      "status": "manual",
+      "note": "Remediation time frames follow DEC-002 and DEC-008 (fixable HIGH and CRITICAL block)."
+    },
+    {
+      "id": "V15.1.2",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "SEC-16"
+      ],
+      "note": "A CycloneDX SBOM of every service build is checked for complete runtime dependencies, and the Maven Enforcer accepts only Maven Central (DEC-013 K1)."
+    },
+    {
+      "id": "V15.1.3",
+      "level": 2,
+      "status": "manual",
+      "note": "Password hashing is the expensive operation; rate limited (DEC-013 K11 Q13b)."
+    },
+    {
+      "id": "V15.2.1",
+      "level": 1,
+      "status": "checked",
+      "rules": [
+        "SEC-02"
+      ],
+      "note": "Fixable HIGH and CRITICAL vulnerabilities block (DEC-008 Q6)."
+    },
+    {
+      "id": "V15.2.2",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "RES-010",
+        "INPUT-02"
+      ],
+      "note": "Rate limits and bounded request bodies."
+    },
+    {
+      "id": "V15.2.3",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "CONFIG-07",
+        "CONFIG-01"
+      ],
+      "note": "No endpoints beyond the declared ones."
+    },
+    {
+      "id": "V15.3.1",
+      "level": 1,
+      "status": "checked",
+      "rules": [
+        "DATA-01",
+        "CONTRACT-003"
+      ],
+      "note": "Responses contain only the contract's fields."
+    },
+    {
+      "id": "V15.3.2",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No outbound HTTP calls."
+    },
+    {
+      "id": "V15.3.3",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "INPUT-05"
+      ],
+      "note": "Unknown properties are rejected."
+    },
+    {
+      "id": "V15.3.4",
+      "level": 2,
+      "status": "manual",
+      "note": "The remote address is used as is; proxy headers are not trusted until a deployment defines them."
+    },
+    {
+      "id": "V15.3.5",
+      "level": 2,
+      "status": "manual",
+      "note": "Java typing and Jackson binding; reviewed per change."
+    },
+    {
+      "id": "V15.3.6",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No JavaScript."
+    },
+    {
+      "id": "V15.3.7",
+      "level": 2,
+      "status": "manual",
+      "note": "JSON bodies only; no repeated query parameters are read."
+    },
+    {
+      "id": "V16.1.1",
+      "level": 2,
+      "status": "manual",
+      "note": "The audit logger and its events are documented in each service README."
+    },
+    {
+      "id": "V16.2.1",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "AUDIT-01",
+        "AUDIT-02"
+      ],
+      "note": "Audit events carry type, actor, subject and detail; ECS adds time and service."
+    },
+    {
+      "id": "V16.2.2",
+      "level": 2,
+      "status": "manual",
+      "note": "UTC timestamps in ECS logs; time synchronization is a deployment concern."
+    },
+    {
+      "id": "V16.2.3",
+      "level": 2,
+      "status": "manual",
+      "note": "Logs go to the console only."
+    },
+    {
+      "id": "V16.2.4",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "OBS-006"
+      ],
+      "note": "ECS structured logs (DEC-013 K11 Q2)."
+    },
+    {
+      "id": "V16.2.5",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "AUDIT-05",
+        "DATA-02",
+        "kbi.java.sensitive-data-in-logs"
+      ],
+      "note": "Passwords and tokens are never logged."
+    },
+    {
+      "id": "V16.3.1",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "AUDIT-01"
+      ],
+      "note": "Services that authenticate audit failed authentication (listed rule)."
+    },
+    {
+      "id": "V16.3.2",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "AUDIT-02"
+      ],
+      "note": "Authorization failures are logged."
+    },
+    {
+      "id": "V16.3.3",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "AUDIT-01",
+        "AUDIT-02",
+        "AUDIT-04"
+      ],
+      "note": "Documented security events are logged."
+    },
+    {
+      "id": "V16.3.4",
+      "level": 2,
+      "status": "manual",
+      "note": "Unexpected errors are logged at ERROR (DEC-013 K11 Q2)."
+    },
+    {
+      "id": "V16.4.1",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "AUDIT-05"
+      ],
+      "note": "Audit values are reduced to a safe character set; forged lines are impossible."
+    },
+    {
+      "id": "V16.4.2",
+      "level": 2,
+      "status": "manual",
+      "note": "Log protection is a deployment concern."
+    },
+    {
+      "id": "V16.4.3",
+      "level": 2,
+      "status": "manual",
+      "note": "Log shipping is a deployment concern."
+    },
+    {
+      "id": "V16.5.1",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "ERR-003",
+        "ERR-004",
+        "ERR-005"
+      ],
+      "note": "Generic 500 problem details."
+    },
+    {
+      "id": "V16.5.2",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "OBS-008"
+      ],
+      "note": "Health reflects a failed database; requests fail closed."
+    },
+    {
+      "id": "V16.5.3",
+      "level": 2,
+      "status": "checked",
+      "rules": [
+        "ERR-003",
+        "CONFIG-07"
+      ],
+      "note": "Unexpected failures answer 500; unknown paths are denied."
+    },
+    {
+      "id": "V17.1.1",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No WebRTC."
+    },
+    {
+      "id": "V17.2.1",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No WebRTC."
+    },
+    {
+      "id": "V17.2.2",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No WebRTC."
+    },
+    {
+      "id": "V17.2.3",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No WebRTC."
+    },
+    {
+      "id": "V17.2.4",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No WebRTC."
+    },
+    {
+      "id": "V17.3.1",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No WebRTC."
+    },
+    {
+      "id": "V17.3.2",
+      "level": 2,
+      "status": "not-applicable",
+      "note": "No WebRTC."
+    }
+  ]
+}

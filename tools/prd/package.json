@@ -1,0 +1,16 @@
+{
+  "name": "kbi-prd-tools",
+  "private": true,
+  "type": "module",
+  "description": "Pinned Markdown PRD verification tools (markdownlint-cli2, cspell, @cucumber/gherkin, mermaid, js-yaml); install with `npm ci` (see config/prd/README.md).",
+  "dependencies": {
+    "@cucumber/gherkin": "43.1.1",
+    "@cucumber/messages": "35.0.0",
+    "cspell": "10.7.0",
+    "dompurify": "3.5.1",
+    "js-yaml": "5.6.0",
+    "jsdom": "26.1.0",
+    "markdownlint-cli2": "0.24.2",
+    "mermaid": "12.4.1"
+  }
+}

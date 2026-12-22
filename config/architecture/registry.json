@@ -1,0 +1,547 @@
+{
+  "$schema": "../schemas/architecture-registry.schema.json",
+  "description": "Architecture constraint -> fitness function traceability (knowledge/architecture/05-architecture-verification.md, DEC-003). Every mandatory constraint in knowledge/architecture has an executable check or a documented manual review. Validated by scripts/check-architecture-registry.py.",
+  "constraints": [
+    {
+      "id": "ARCH-001",
+      "constraint": "Production classes live only in the documented responsibility packages (domain, application model, ports, services, adapters, bootstrap).",
+      "sources": [
+        {
+          "document": "knowledge/architecture/01-code-architecture.md",
+          "row": "Domain"
+        },
+        {
+          "document": "knowledge/architecture/01-code-architecture.md",
+          "row": "Application"
+        },
+        {
+          "document": "knowledge/architecture/01-code-architecture.md",
+          "row": "Inbound ports"
+        },
+        {
+          "document": "knowledge/architecture/01-code-architecture.md",
+          "row": "Inbound adapters"
+        },
+        {
+          "document": "knowledge/architecture/01-code-architecture.md",
+          "row": "Outbound ports"
+        },
+        {
+          "document": "knowledge/architecture/01-code-architecture.md",
+          "row": "Outbound adapters"
+        },
+        {
+          "document": "knowledge/architecture/01-code-architecture.md",
+          "section": "source-structure"
+        }
+      ],
+      "level": "source",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-SOURCE-STRUCTURE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "manualReview": "Whether behavior sits with its responsibility: business rules and invariants in the domain, orchestration in application services, mapping and transport concerns in adapters. Package names alone do not establish it."
+    },
+    {
+      "id": "ARCH-002",
+      "constraint": "The domain depends only on domain code: no application, adapter, bootstrap, framework, persistence, transport or infrastructure I/O dependencies.",
+      "sources": [
+        {
+          "document": "knowledge/architecture/01-code-architecture.md",
+          "row": "`domain`"
+        }
+      ],
+      "level": "source",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-DEPENDENCY-DIRECTION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-IO",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Libraries outside config/archunit/forbidden-core-packages.txt and reflection or configuration strings."
+    },
+    {
+      "id": "ARCH-003",
+      "constraint": "Application models depend only on domain types and other application models, without framework payloads.",
+      "sources": [
+        {
+          "document": "knowledge/architecture/01-code-architecture.md",
+          "row": "`application.model`"
+        }
+      ],
+      "level": "source",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-DEPENDENCY-DIRECTION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ]
+    },
+    {
+      "id": "ARCH-004",
+      "constraint": "Ports are interfaces in the core that expose only domain and application models, never implementation or framework types.",
+      "sources": [
+        {
+          "document": "knowledge/architecture/01-code-architecture.md",
+          "row": "`application.port.in` and `application.port.out`"
+        }
+      ],
+      "level": "source",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-PORT-INTERFACES",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-DEPENDENCY-DIRECTION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "manualReview": "Whether a port marks a meaningful boundary rather than wrapping a trivial operation."
+    },
+    {
+      "id": "ARCH-005",
+      "constraint": "Application services implement inbound ports and reach external capabilities only through outbound ports.",
+      "sources": [
+        {
+          "document": "knowledge/architecture/01-code-architecture.md",
+          "row": "`application.service`"
+        }
+      ],
+      "level": "source",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-DEPENDENCY-DIRECTION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-INDEPENDENCE",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-CORE-IO",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "manualReview": "Transaction semantics at the use-case boundary are verified by the service's integration tests. Grouping services by resource, one service implementing the inbound ports of its resource with package-private helpers (DEC-013 K2), is reviewed in code review."
+    },
+    {
+      "id": "ARCH-006",
+      "constraint": "Inbound adapters call use cases through inbound ports, never service implementations or other adapters.",
+      "sources": [
+        {
+          "document": "knowledge/architecture/01-code-architecture.md",
+          "row": "`adapter.in`"
+        }
+      ],
+      "level": "source",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-DEPENDENCY-DIRECTION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-ADAPTER-SEPARATION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "manualReview": "Whether controllers and consumers delegate business behavior instead of implementing it."
+    },
+    {
+      "id": "ARCH-007",
+      "constraint": "Outbound adapters implement outbound ports and keep technical SDKs, storage models and wire formats to themselves.",
+      "sources": [
+        {
+          "document": "knowledge/architecture/01-code-architecture.md",
+          "row": "`adapter.out`"
+        }
+      ],
+      "level": "source",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-DEPENDENCY-DIRECTION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-ADAPTER-SEPARATION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "manualReview": "Persistence entities are not used as domain models; adapter mapping is covered by adapter integration tests."
+    },
+    {
+      "id": "ARCH-008",
+      "constraint": "Bootstrap assembles core and adapters, and no other package depends on it.",
+      "sources": [
+        {
+          "document": "knowledge/architecture/01-code-architecture.md",
+          "row": "`bootstrap`"
+        }
+      ],
+      "level": "source",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-BOOTSTRAP-ISOLATION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "manualReview": "Whether bootstrap configuration contains business rules; wiring is verified by startup tests."
+    },
+    {
+      "id": "ARCH-009",
+      "constraint": "Packages of one service have no dependency cycles; classes within one package may refer to each other.",
+      "sources": [
+        {
+          "document": "knowledge/architecture/01-code-architecture.md",
+          "section": "dependency-rules"
+        }
+      ],
+      "level": "source",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-NO-PACKAGE-CYCLES",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ]
+    },
+    {
+      "id": "ARCH-010",
+      "constraint": "Services align with business capabilities and use only each other's published contracts: no dependency on another service's implementation packages or build artifacts.",
+      "sources": [
+        {
+          "document": "knowledge/architecture/02-application-architecture.md",
+          "row": "Service boundaries"
+        },
+        {
+          "document": "knowledge/architecture/02-application-architecture.md",
+          "section": "architecture-declaration"
+        }
+      ],
+      "level": "source",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "archunit",
+          "rule": "ARCH-SERVICE-ISOLATION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "conftest",
+          "rule": "build.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ],
+      "manualReview": "Whether service boundaries match business capabilities and service granularity is appropriate."
+    },
+    {
+      "id": "ARCH-011",
+      "constraint": "Each service owns its data; other services reach it only through published APIs or events.",
+      "sources": [
+        {
+          "document": "knowledge/architecture/02-application-architecture.md",
+          "row": "Data ownership"
+        }
+      ],
+      "level": "integration",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "compose.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        },
+        {
+          "tool": "data-isolation",
+          "rule": "cross-service-access",
+          "gate": true,
+          "check": "scripts/test-deployed.py"
+        },
+        {
+          "tool": "archunit",
+          "rule": "ARCH-SERVICE-ISOLATION",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "unverified": "Each database is on an internal Compose network that only its service joins (compose.rego), and the deployed-service tests show that another service's network cannot reach it and another service's runtime and owner roles are refused by it (DEC-013 K9). A deployment outside Compose needs its own network and credential policy."
+    },
+    {
+      "id": "ARCH-012",
+      "constraint": "Services build reproducibly with the Maven wrapper and the shared Enforcer rules: release dependencies only, converging versions, JDK 21 or later.",
+      "sources": [
+        {
+          "document": "knowledge/architecture/02-application-architecture.md",
+          "row": "Deployment"
+        },
+        {
+          "document": "knowledge/architecture/01-code-architecture.md",
+          "section": "source-structure"
+        }
+      ],
+      "level": "build",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "build.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        },
+        {
+          "tool": "maven-enforcer",
+          "rule": "requireReleaseDeps",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "maven-enforcer",
+          "rule": "dependencyConvergence",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        },
+        {
+          "tool": "maven-enforcer",
+          "rule": "requireJavaVersion",
+          "gate": true,
+          "check": "scripts/check-architecture.sh"
+        }
+      ],
+      "manualReview": "Independent deployment behavior needs deployment tests and policies once deployments exist (Conftest over deployment manifests).",
+      "unverified": "Enforcer runs in the validate phase of each service's build command, executed by scripts/check-architecture.sh; the rules themselves are proven by scripts/test-maven-enforcer.py."
+    },
+    {
+      "id": "ARCH-013",
+      "constraint": "A service declares the communication styles and data architectures it uses, and the declaration agrees with its adapters and contracts.",
+      "sources": [
+        {
+          "document": "knowledge/architecture/02-application-architecture.md",
+          "row": "Communication"
+        },
+        {
+          "document": "knowledge/architecture/02-application-architecture.md",
+          "section": "architecture-declaration"
+        }
+      ],
+      "level": "specification",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "jsonschema",
+          "rule": "architecture.schema.json",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        },
+        {
+          "tool": "conftest",
+          "rule": "architecture.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        }
+      ]
+    },
+    {
+      "id": "ARCH-014",
+      "constraint": "Request-response contracts are valid OpenAPI documents with RFC 9457 errors, and changes stay backward compatible unless versioned or approved.",
+      "sources": [
+        {
+          "document": "knowledge/architecture/03-communication-architecture.md",
+          "row": "Request-Response Architecture"
+        }
+      ],
+      "level": "contract",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "spectral",
+          "rule": "spectral:oas",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        },
+        {
+          "tool": "spectral",
+          "rule": "kbi-problem-details",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        },
+        {
+          "tool": "openapi-diff",
+          "rule": "backward-compatibility",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        }
+      ],
+      "unverified": "Whether the implementation matches its contract (consumer-driven contract tests such as Pact) and request deadlines (integration tests)."
+    },
+    {
+      "id": "ARCH-015",
+      "constraint": "Event contracts are valid AsyncAPI documents, and changes stay backward compatible unless versioned or approved.",
+      "sources": [
+        {
+          "document": "knowledge/architecture/03-communication-architecture.md",
+          "row": "Event-Driven Architecture"
+        }
+      ],
+      "level": "contract",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "spectral",
+          "rule": "spectral:asyncapi",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        },
+        {
+          "tool": "asyncapi-diff",
+          "rule": "backward-compatibility",
+          "gate": true,
+          "check": "scripts/check-api.sh"
+        }
+      ],
+      "manualReview": "Payload schema changes, which @asyncapi/diff leaves unclassified, are reported for review (DEC-003).",
+      "unverified": "Producer and consumer compatibility at runtime, and the event envelope (CloudEvents) and payload encoding."
+    },
+    {
+      "id": "ARCH-016",
+      "constraint": "Event consumers handle duplicate delivery, delayed processing, ordering and failure recovery.",
+      "sources": [
+        {
+          "document": "knowledge/architecture/03-communication-architecture.md",
+          "row": "Event-Driven Architecture"
+        }
+      ],
+      "level": "integration",
+      "state": "not-yet-applicable",
+      "trigger": "events",
+      "verifiers": [],
+      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "ARCH-017",
+      "constraint": "Remote calls have timeouts, and partial failures across service boundaries are handled.",
+      "sources": [
+        {
+          "document": "knowledge/architecture/02-application-architecture.md",
+          "row": "Failure handling"
+        },
+        {
+          "document": "knowledge/architecture/03-communication-architecture.md",
+          "row": "Request-Response Architecture"
+        }
+      ],
+      "level": "integration",
+      "state": "not-yet-applicable",
+      "trigger": "remote-calls",
+      "verifiers": [],
+      "applicableWhen": "A service calls another service or an external system. That service's tests show this and are listed here as verifiers."
+    },
+    {
+      "id": "ARCH-018",
+      "constraint": "CRUD capabilities protect invariants through validation, transactions, database constraints and versioned migrations.",
+      "sources": [
+        {
+          "document": "knowledge/architecture/04-data-architecture.md",
+          "row": "CRUD"
+        }
+      ],
+      "level": "integration",
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "conftest",
+          "rule": "config.rego",
+          "gate": true,
+          "check": "scripts/check-policies.sh"
+        },
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "Migrations (MIG-001 to MIG-006), transactions (TX-001 to TX-003, TX-008), request validation (API-002) and migration-only schema changes (DEC-004). Constraint rules DB-005 to DB-007 are conditional. The evidence gate shows that tagged tests ran and passed, not that they assert the right outcome; conditional rules may be declared not applicable with a reviewed reason."
+    },
+    {
+      "id": "ARCH-019",
+      "constraint": "Event-sourced capabilities treat the ordered event history as the source of truth, with append-only storage, optimistic concurrency and deterministic replay.",
+      "sources": [
+        {
+          "document": "knowledge/architecture/04-data-architecture.md",
+          "row": "Event Sourcing"
+        }
+      ],
+      "level": "integration",
+      "state": "not-yet-applicable",
+      "trigger": "pattern-adoption",
+      "verifiers": [],
+      "applicableWhen": "A service declares the pattern in architecture.json.",
+      "manualReview": "Whether a capability is really event sourced rather than only publishing events."
+    }
+  ]
+}

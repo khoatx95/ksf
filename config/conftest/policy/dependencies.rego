@@ -1,0 +1,87 @@
+# Direct dependencies of Java services (knowledge/decisions/DEC-013 K23):
+# - Q1: a service that uses a relational database migrates its schema with Flyway, never Liquibase;
+# - Q2: every direct dependency belongs to an approved Maven group. Add a group here, reviewed like
+#   code, before a service uses it. Transitive dependencies are checked by Trivy (vulnerabilities
+#   and licenses), not by this list.
+# Facts come from scripts/services-inventory.py.
+package kbi.services
+
+import rego.v1
+
+allowed_groups := {
+	"org.springframework.boot",
+	"org.flywaydb",
+	"org.postgresql",
+	"org.jspecify",
+	"com.bucket4j",
+	"com.github.ben-manes.caffeine",
+	# MapStruct for the Data Mapper pattern, which DEC-005 Q4 already governs.
+	"org.mapstruct",
+	# Micrometer and OpenTelemetry for metrics and traces (DEC-013 K26 Q3).
+	"io.micrometer",
+	"io.opentelemetry",
+	# Test only. REST Assured runs the end-to-end tests (DEC-013 K25).
+	"io.rest-assured",
+	"org.testcontainers",
+	"org.awaitility",
+	"com.icegreen",
+	"com.atlassian.oai",
+	# Test only. WireMock stubs other services in integration tests.
+	"org.wiremock",
+	# Resilience4j's circuit breaker on calls to other services (DEC-013 K7).
+	"io.github.resilience4j",
+	# json-schema-validator checks event payloads against their AsyncAPI schema (DEC-011 Q1).
+	"com.networknt",
+	# spring-security-crypto's DelegatingPasswordEncoder and Argon2id, which needs Bouncy Castle:
+	# BCrypt cannot hash passwords longer than 72 bytes.
+	"org.springframework.security",
+	"org.bouncycastle",
+}
+
+relational_dependencies := {
+	"org.springframework.boot:spring-boot-starter-data-jpa",
+	"org.springframework.boot:spring-boot-starter-data-jdbc",
+	"org.springframework.boot:spring-boot-starter-jdbc",
+	"org.postgresql:postgresql",
+	"com.mysql:mysql-connector-j",
+	"org.mariadb.jdbc:mariadb-java-client",
+}
+
+flyway := "org.springframework.boot:spring-boot-starter-flyway"
+
+service_dependencies(service) := {dependency |
+	some _, pom in service.maven.poms
+	some dependency in object.get(pom, "dependencies", [])
+}
+
+group(dependency) := split(dependency, ":")[0]
+
+deny contains message if {
+	some service in input.services
+	service.javaSources
+	some path, pom in service.maven.poms
+	some dependency in object.get(pom, "dependencies", [])
+	not group(dependency) in allowed_groups
+	message := sprintf("services/%s: %s depends on %s, whose group %s is not approved; add the group to config/conftest/policy/dependencies.rego first (DEC-013 K23 Q2)", [service.name, path, dependency, group(dependency)])
+}
+
+deny contains message if {
+	some service in input.services
+	dependencies := service_dependencies(service)
+	some database in dependencies & relational_dependencies
+	not flyway in dependencies
+	message := sprintf("services/%s: uses a relational database (%s) and must migrate its schema with %s (DEC-013 K23 Q1)", [service.name, database, flyway])
+}
+
+deny contains message if {
+	some service in input.services
+	some dependency in service_dependencies(service)
+	group(dependency) == "org.liquibase"
+	message := sprintf("services/%s: %s: schema migrations use Flyway, not Liquibase (DEC-013 K23 Q1, STC-002)", [service.name, dependency])
+}
+
+deny contains message if {
+	some service in input.services
+	"org.springframework.boot:spring-boot-starter-liquibase" in service_dependencies(service)
+	message := sprintf("services/%s: org.springframework.boot:spring-boot-starter-liquibase: schema migrations use Flyway, not Liquibase (DEC-013 K23 Q1, STC-002)", [service.name])
+}

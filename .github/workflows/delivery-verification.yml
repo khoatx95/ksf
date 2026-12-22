@@ -1,0 +1,61 @@
+name: Delivery verification
+
+# Container images and local delivery (DEC-013 K24), and tests of the deployed services (DEC-013 K25). CI
+# builds, checks and tests each service image in a throwaway stack but publishes, signs and deploys
+# nothing: delivery runs only on a developer machine
+# (scripts/deliver-local.py). Dockerfile and Compose policies run in principle-verification.yml
+# (policies job).
+
+on:
+  # Local Git hooks verify daily work on other branches (DEC-009); CI gates main.
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  delivery:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify release versions and the delivery script
+        run: python3 scripts/verification_mode.py run --name "Verify release versions and the delivery script" -- python3 scripts/test-deliver-local.py
+      - name: Verify the restore drill
+        run: python3 scripts/verification_mode.py run --name "Verify the restore drill" -- python3 scripts/test-restore-drill.py
+
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: services/*/pom.xml
+      - name: Build each service image, test its structure and gate its vulnerabilities
+        run: python3 scripts/verification_mode.py run --name "Build each service image, test its structure and gate its vulnerabilities" -- python3 scripts/check-image.py
+      # DEC-013 K25: a throwaway Compose stack with generated secrets, without signing; end-to-end tests,
+      # contract fuzzing and the ZAP API scan against the image built above.
+      - name: Test each deployed service
+        run: |
+          for dockerfile in services/*/Dockerfile; do
+            [[ -f "$dockerfile" ]] || continue
+            name="$(basename "$(dirname "$dockerfile")")"
+            python3 scripts/verification_mode.py run --name "Test the deployed service $name" -- \
+              python3 scripts/test-deployed.py "$name" --image "kbi-check/$name:latest" --all
+          done
+      - name: Upload image and deployed-service reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-reports
+          path: |
+            build/reports/image/
+            build/reports/deployed/
+            services/*/target/e2e-reports/
+          if-no-files-found: ignore

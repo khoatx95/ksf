@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kbi.example/schemas/architecture-tests.schema.json",
+  "title": "config/architecture/tests.json",
+  "description": "Architecture test catalog rule -> verification (knowledge/architecture/06-architecture-tests.md, DEC-006). Semantic checks (coverage, rule texts, rules, CI wiring) are in scripts/check-architecture-registry.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["tests"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "description": {"type": "string"},
+    "tests": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/test"}}
+  },
+  "$defs": {
+    "test": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "rule", "category", "catalogTools", "state", "verifiers"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^ARCH-(LAYER|PKG|NAME|CYCLE|MOD|FW|DI|DB|TX|API|SEC|EVT|DEP|MS)-[0-9]{3}$"},
+        "rule": {"type": "string", "minLength": 1},
+        "category": {"type": "string", "minLength": 1},
+        "catalogTools": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+        "state": {"enum": ["enforced", "not-yet-applicable", "deferred", "manual"]},
+        "trigger": {
+          "description": "What must exist before a deferred or not-yet-applicable entry can be verified (config/follow-ups/triggers.json).",
+          "type": "string", "pattern": "^[a-z-]+$"
+        },
+        "verifiers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["tool", "rule", "gate", "check"],
+            "properties": {
+              "tool": {"type": "string", "minLength": 1},
+              "rule": {"type": "string", "minLength": 1},
+              "gate": {"type": "boolean"},
+              "check": {"type": "string", "minLength": 1}
+            }
+          }
+        },
+        "manualReview": {"type": "string", "minLength": 1},
+        "applicableWhen": {"type": "string", "minLength": 1},
+        "unverified": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}

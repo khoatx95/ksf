@@ -1,0 +1,82 @@
+# Lint rules for service API and event contracts (scripts/check-api.sh).
+# Spectral's own recommended OpenAPI and AsyncAPI (DEC-003) rules, plus the API standards' RFC 9457
+# requirement. Each built-in ruleset applies only to documents of its format.
+# Errors fail the check (Spectral's default severity gate); warnings are reported.
+extends:
+  - [spectral:oas, recommended]
+  - [spectral:asyncapi, recommended]
+functionsDir: functions
+functions: [kbi-pagination, kbi-idempotency]
+rules:
+  kbi-problem-details:
+    description: >-
+      Error responses (4xx/5xx) with a body use RFC 9457 problem details
+      (knowledge/standards/03-api-standards.md).
+    message: "Error response {{path}} must offer application/problem+json (RFC 9457)."
+    severity: error
+    formats: [oas2, oas3]
+    given: "$.paths[*][*].responses[?(@property.match(/^[45][0-9][0-9]$/))].content"
+    then:
+      field: application/problem+json
+      function: truthy
+  kbi-timestamp-format:
+    description: >-
+      Timestamps are RFC 3339 date-time strings (DEC-013 K11 Q10): properties named *At, *Time or
+      timestamp are `type: string` with `format: date-time`.
+    message: "{{property}} must be a string with format date-time (RFC 3339, UTC)."
+    severity: error
+    formats: [oas3]
+    given: "$..properties[?(@property.match(/(At|Time)$/) || @property === 'timestamp')]"
+    then:
+      - field: type
+        function: enumeration
+        functionOptions: {values: [string]}
+      - field: format
+        function: truthy
+      - field: format
+        function: enumeration
+        functionOptions: {values: [date-time]}
+  kbi-pagination:
+    description: >-
+      Collection GET operations use cursor pagination (limit with a maximum of at most 100, and
+      cursor), or offset with x-pagination and a reason (DEC-013 K11 Q11).
+    message: "{{error}}"
+    severity: error
+    formats: [oas3]
+    given: "$.paths[*]"
+    then:
+      function: kbi-pagination
+  kbi-idempotency:
+    description: >-
+      Every POST declares x-idempotency (natural-key, idempotency-key with an Idempotency-Key
+      header, or repeatable) with a reason (DEC-013 K11 Q13a).
+    message: "{{error}}"
+    severity: error
+    formats: [oas3]
+    given: "$.paths[*].post"
+    then:
+      function: kbi-idempotency
+  kbi-channel-naming:
+    description: >-
+      Channel addresses are <service>.<event-name>.v<major>, and a dead-letter topic adds .dlt
+      (STD-MSG-04, DEC-010 Q4).
+    message: "Channel address {{value}} must be <service>.<event-name>.v<major>, optionally .dlt."
+    severity: error
+    formats: [aas3]
+    given: "$.channels[*].address"
+    then:
+      function: pattern
+      functionOptions:
+        match: "^[a-z][a-z0-9]*\\.[a-z][a-z0-9-]*\\.v[1-9][0-9]*(\\.dlt)?$"
+  kbi-event-naming:
+    description: >-
+      Message names, which are the CloudEvents type, are com.kbi.<service>.<event-name>.v<major>
+      (STD-MSG-05, DEC-010 Q4).
+    message: "Message name {{value}} must be com.kbi.<service>.<event-name>.v<major>."
+    severity: error
+    formats: [aas3]
+    given: "$.components.messages[*].name"
+    then:
+      function: pattern
+      functionOptions:
+        match: "^com\\.kbi\\.[a-z][a-z0-9]*\\.[a-z][a-z0-9-]*\\.v[1-9][0-9]*$"

@@ -1,0 +1,340 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kbi.example/schemas/security-gates-registry.schema.json",
+  "title": "config/standards/security-gates.json",
+  "description": "Security gate catalog: gates, added capabilities, token rules and checklist rules (DEC-008). Cross-checks with knowledge/standards/16-security-gates.md and the integration test catalog are in scripts/check-standards-registry.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "description",
+    "capabilities",
+    "tokenRules",
+    "gates",
+    "rules"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "capabilities": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z]+(-[a-z]+)*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "description",
+          "detect"
+        ],
+        "properties": {
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "detect": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "communication": {
+                "type": "array",
+                "items": {
+                  "enum": [
+                    "request-response",
+                    "event-driven"
+                  ]
+                }
+              },
+              "adapters": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^(in|out)\\.[a-z]+$"
+                }
+              },
+              "dependencies": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[\\w.-]+:[\\w.-]+$"
+                }
+              },
+              "annotations": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Z]\\w*$"
+                }
+              },
+              "patterns": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z-]+/[a-z0-9]+(-[a-z0-9]+)*$"
+                }
+              },
+              "contracts": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
+    "tokenRules": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z]+(-[A-Z]+)*-[0-9]{2,3}$"
+      }
+    },
+    "gates": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "tools",
+          "blocking",
+          "state",
+          "verifiers"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^SEC-[0-9]{2}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tools": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "blocking": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "enforced",
+              "report-only",
+              "not-yet-applicable",
+              "deferred",
+              "manual"
+            ]
+          },
+          "verifiers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "tool",
+                "rule",
+                "gate",
+                "check"
+              ],
+              "properties": {
+                "tool": {
+                  "type": "string"
+                },
+                "rule": {
+                  "type": "string"
+                },
+                "gate": {
+                  "type": "boolean"
+                },
+                "check": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "trigger": {
+            "type": "string"
+          },
+          "applicableWhen": {
+            "type": "string"
+          },
+          "unverified": {
+            "type": "string"
+          },
+          "manualReview": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "gate",
+          "rule",
+          "expected",
+          "kind",
+          "conditional",
+          "state",
+          "verifiers"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[A-Z]+(-[A-Z]+)*-[0-9]{2,3}$"
+          },
+          "gate": {
+            "type": "string",
+            "pattern": "^SEC-[0-9]{2}$"
+          },
+          "rule": {
+            "type": "string",
+            "minLength": 1
+          },
+          "expected": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "test",
+              "static"
+            ]
+          },
+          "capabilities": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z]+(-[a-z]+)*$"
+            }
+          },
+          "requires": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z]+(-[a-z]+)*$"
+            }
+          },
+          "conditional": {
+            "type": "boolean"
+          },
+          "sameAs": {
+            "type": "string",
+            "pattern": "^[A-Z]+(-[A-Z]+)*-[0-9]{2,3}$"
+          },
+          "state": {
+            "enum": [
+              "enforced",
+              "report-only",
+              "not-yet-applicable",
+              "deferred",
+              "manual"
+            ]
+          },
+          "verifiers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "tool",
+                "rule",
+                "gate",
+                "check"
+              ],
+              "properties": {
+                "tool": {
+                  "type": "string"
+                },
+                "rule": {
+                  "type": "string"
+                },
+                "gate": {
+                  "type": "boolean"
+                },
+                "check": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "trigger": {
+            "type": "string"
+          },
+          "applicableWhen": {
+            "type": "string"
+          },
+          "unverified": {
+            "type": "string"
+          },
+          "manualReview": {
+            "type": "string"
+          }
+        },
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "test"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "capabilities"
+          ]
+        },
+        "else": {
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "capabilities"
+                ]
+              },
+              {
+                "required": [
+                  "requires"
+                ]
+              },
+              {
+                "required": [
+                  "sameAs"
+                ]
+              }
+            ]
+          },
+          "properties": {
+            "conditional": {
+              "const": false
+            }
+          }
+        }
+      }
+    }
+  }
+}

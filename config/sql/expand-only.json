@@ -1,0 +1,4 @@
+{
+  "description": "Per service, the first Flyway version that must be expand-only, so the previous release keeps working against the new schema (knowledge/decisions/DEC-013-kept-factory-rules.md, K32 Q1). Earlier migrations predate the first release. A service is added here with its first release.",
+  "services": {}
+}

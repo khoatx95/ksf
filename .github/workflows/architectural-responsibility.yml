@@ -1,0 +1,60 @@
+name: Architectural responsibility
+
+# Architecture fitness functions (knowledge/architecture/05-architecture-verification.md, DEC-003).
+# ArchUnit runs the source-level rules and every service's Maven build, which runs the shared
+# Enforcer rules. Declaration and build policies run in principle-verification.yml (policies job),
+# contract gates in its api job.
+
+on:
+  # Local Git hooks verify daily work on other branches (DEC-009); CI gates main.
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  archunit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: tools/archunit/pom.xml
+      - name: Verify runner behavior
+        run: python3 scripts/verification_mode.py run --name "Verify runner behavior" -- python3 scripts/test-architecture.py
+      - name: Verify application architecture and shared rules
+        run: python3 scripts/verification_mode.py run --name "Verify application architecture and shared rules" -- ./scripts/check-architecture.sh
+      - name: Upload architecture test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: archunit-reports
+          path: tools/archunit/target/surefire-reports/
+          if-no-files-found: ignore
+
+  registry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify the architecture registry validator
+        run: python3 scripts/verification_mode.py run --name "Verify the architecture registry validator" -- python3 scripts/test-architecture-registry.py
+      - name: Validate architecture registry coverage, references and CI wiring
+        run: python3 scripts/verification_mode.py run --name "Validate architecture registry coverage, references and CI wiring" -- python3 scripts/check-architecture-registry.py
+
+  maven-enforcer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify the shared Maven Enforcer rules
+        run: python3 scripts/verification_mode.py run --name "Verify the shared Maven Enforcer rules" -- python3 scripts/test-maven-enforcer.py

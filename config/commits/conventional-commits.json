@@ -1,0 +1,6 @@
+{
+  "description": "Conventional Commits 1.0.0 subject lines for new commits (knowledge/decisions/DEC-004-standards-enforcement.md Q4; scripts/check-commits.py). Commits reachable from `baseline` predate the decision and are not checked.",
+  "specification": "https://www.conventionalcommits.org/en/v1.0.0/",
+  "types": ["feat", "fix", "docs", "refactor", "test", "build", "ci", "chore", "perf", "style", "revert"],
+  "baseline": "1e9f9cd2b03d76b72a9195ffc91d3602d30bea62"
+}

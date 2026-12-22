@@ -1,0 +1,359 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kbi.local/schemas/prd.schema.json",
+  "title": "Markdown PRD frontmatter",
+  "description": "Metadata and structured behavioral constraints declared in the YAML frontmatter of a Markdown Product Requirements Document.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "title",
+    "service",
+    "status",
+    "owner",
+    "security_impact",
+    "data_classification"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^PRD-[0-9]{3,}$",
+      "description": "Stable PRD identifier, for example PRD-001."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 140,
+      "description": "Short human-readable title matching the H1 heading."
+    },
+    "service": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "description": "Lowercase kebab-case owning service name under services/ (governs <service>.features.* flags and kbi.<service>.* metrics)."
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "in-review",
+        "approved",
+        "deprecated"
+      ],
+      "description": "Lifecycle status of the PRD. Once committed as approved, the PRD file is immutable (create a new superseding PRD instead)."
+    },
+    "owner": {
+      "type": "string",
+      "minLength": 2,
+      "pattern": "^@?[a-zA-Z0-9][a-zA-Z0-9._/@ -]*$",
+      "description": "Single accountable owner or team."
+    },
+    "reviewers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 2
+      },
+      "uniqueItems": true,
+      "description": "Designated reviewers (required for in-review and approved PRDs)."
+    },
+    "approvers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 2
+      },
+      "uniqueItems": true,
+      "description": "Approvers who signed off (required for approved PRDs)."
+    },
+    "approved_at": {
+      "type": "string",
+      "format": "date",
+      "description": "ISO 8601 date (YYYY-MM-DD) when the PRD was approved."
+    },
+    "target_release": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+(\\.[0-9]+)?(-[a-zA-Z0-9.-]+)?$|^[0-9]{4}-Q[1-4]$",
+      "description": "Target semantic version (e.g. 1.2.0) or quarter (e.g. 2026-Q4)."
+    },
+    "security_impact": {
+      "type": "boolean",
+      "description": "Whether the change introduces or alters authentication, authorization, cryptography, secrets, or sensitive data flows."
+    },
+    "data_classification": {
+      "type": "string",
+      "enum": [
+        "public",
+        "internal",
+        "confidential",
+        "restricted"
+      ],
+      "description": "Highest classification of data handled by the feature."
+    },
+    "capabilities": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "password-policy",
+          "email-verification",
+          "rate-limiting",
+          "audit-logging",
+          "idempotency"
+        ]
+      },
+      "description": "Structured feature capabilities enforced by Conftest policies (prd.rego)."
+    },
+    "password_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "min_length",
+        "max_length",
+        "allow_truncation",
+        "encoders",
+        "blocklist"
+      ],
+      "properties": {
+        "min_length": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 128
+        },
+        "max_length": {
+          "type": "integer",
+          "minimum": 64,
+          "maximum": 512
+        },
+        "allow_truncation": {
+          "type": "boolean"
+        },
+        "encoders": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "argon2id",
+              "bcrypt"
+            ]
+          }
+        },
+        "blocklist": {
+          "type": "string",
+          "enum": [
+            "local-top-100k",
+            "external-k-anonymity",
+            "none"
+          ]
+        },
+        "forbidden_pattern": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "rate_limit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requests_per_minute",
+        "key",
+        "scope",
+        "proxy_trust"
+      ],
+      "properties": {
+        "requests_per_minute": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "key": {
+          "type": "string",
+          "enum": [
+            "client-ip",
+            "account-id",
+            "api-key"
+          ]
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "per-instance",
+            "shared-store"
+          ]
+        },
+        "proxy_trust": {
+          "type": "string",
+          "enum": [
+            "private-network",
+            "none"
+          ]
+        }
+      }
+    },
+    "audit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "storage",
+        "retention_days",
+        "store_rate_limited"
+      ],
+      "properties": {
+        "storage": {
+          "type": "string",
+          "enum": [
+            "database-and-ecs",
+            "log-platform",
+            "ecs-only"
+          ]
+        },
+        "retention_days": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "store_rate_limited": {
+          "type": "boolean"
+        }
+      }
+    },
+    "external_side_effects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "protocol",
+          "on_failure"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 2
+          },
+          "protocol": {
+            "type": "string",
+            "enum": [
+              "smtp",
+              "http",
+              "kafka",
+              "other"
+            ]
+          },
+          "on_failure": {
+            "type": "string",
+            "enum": [
+              "compensate-503",
+              "accept-202-with-resend",
+              "accept-202-with-followup",
+              "transactional-outbox"
+            ]
+          },
+          "followup": {
+            "type": "string",
+            "minLength": 3
+          }
+        }
+      }
+    },
+    "state_machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "states",
+        "transitions"
+      ],
+      "properties": {
+        "states": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "terminal"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]*$"
+              },
+              "terminal": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "from",
+              "event",
+              "to"
+            ],
+            "properties": {
+              "from": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]*$"
+              },
+              "event": {
+                "type": "string",
+                "minLength": 2
+              },
+              "to": {
+                "type": "string",
+                "pattern": "^[A-Z][A-Z0-9_]*$"
+              },
+              "recovery": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
+    "contracts": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true,
+      "description": "Repository-relative paths to OpenAPI or AsyncAPI contracts governed by this PRD."
+    },
+    "related_decisions": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^DEC-[0-9]{3}$"
+      },
+      "uniqueItems": true,
+      "description": "Decision record IDs (DEC-NNN) under knowledge/decisions/."
+    },
+    "supersedes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^PRD-[0-9]{3,}$"
+      },
+      "uniqueItems": true,
+      "description": "Prior approved PRD IDs superseded by this PRD without modifying the original files."
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9-]*$"
+      },
+      "uniqueItems": true,
+      "description": "Lowercase kebab-case topic tags."
+    }
+  }
+}

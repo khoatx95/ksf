@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kbi.example/schemas/test-quality.schema.json",
+  "title": "services/<name>/test-quality.json",
+  "description": "JaCoCo and PIT reports of one service (scripts/check-test-quality.py, DEC-001).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["jacocoReports", "pitReports"],
+  "properties": {
+    "buildCommand": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+    "jacocoReports": {"$ref": "#/$defs/reports"},
+    "pitReports": {"$ref": "#/$defs/reports"},
+    "thresholds": {
+      "type": "object", "additionalProperties": false, "minProperties": 1,
+      "properties": {
+        "lineCoverage": {"$ref": "#/$defs/fraction"},
+        "branchCoverage": {"$ref": "#/$defs/fraction"},
+        "mutationScore": {"$ref": "#/$defs/fraction"}
+      }
+    },
+    "thresholdsDecision": {"type": "string", "pattern": "^knowledge/decisions/DEC-[0-9]{3}-[a-z0-9-]+\\.md$"}
+  },
+  "dependentRequired": {"thresholds": ["thresholdsDecision"], "thresholdsDecision": ["thresholds"]},
+  "$defs": {
+    "reports": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1, "not": {"pattern": "(^/|(^|/)\\.\\.(/|$))"}}},
+    "fraction": {"type": "number", "minimum": 0, "maximum": 1}
+  }
+}

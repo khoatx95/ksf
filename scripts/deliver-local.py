@@ -1,0 +1,457 @@
+#!/usr/bin/env python3
+"""Deliver a service to the local deployment (DEC-013 K24 Q3, Q4): build once, check, sign, deploy by
+digest, and roll back when the new version is unhealthy.
+
+Usage: python3 scripts/deliver-local.py <service>
+
+1. Refuses to run with uncommitted changes: a release is built from a commit.
+2. Computes the next version from the service's commits (scripts/release_version.py); stops when
+   nothing since the last release is releasable.
+3. Starts the local registry (deploy/local/compose.yaml), then builds the image once, pushes it and
+   from then on uses only its digest.
+4. Checks that digest: structure test and vulnerability gate (scripts/check-image.py).
+5. Signs it with Cosign and attests its SBOM and its SLSA build provenance, then verifies all three
+   with the public key. Nothing goes to a public transparency log; the provenance reaches SLSA
+   Build Level 1, because this machine both builds and signs.
+6. Runs the end-to-end tests against the digest in a throwaway stack (scripts/test-deployed.py),
+   then the release deployed now against the schema the digest migrated (DEC-013 K32 Q2). Then creates
+   or updates the database's runtime role and backs the database up (pg_dump, the last 5 kept in a
+   volume) and restores that backup in a restore drill (scripts/restore-drill.py). Then deploys the
+   digest with Docker Compose, waits for the health check and runs smoke tests. On failure it redeploys the previous digest and keeps the data, which the previous
+   release was shown to handle (DEC-013 K32 Q3), and exits 1; the backup stays for a manual restore.
+7. Records the deployed and previous digest in deploy/local/.state/ and tags the commit
+   `<service>-v<version>` in the local Git repository with an annotated tag that carries the
+   release notes (scripts/changelog.py, DEC-013 K27); it pushes nothing.
+
+Warning mode (DEC-012): while config/verification/mode.json says "warn", a failed image check,
+failed end-to-end tests, a failed restore drill or a failed signature check is reported as a
+warning and delivery goes on. A deployment that is not healthy is still rolled back: that keeps
+the running service, it does not judge the change.
+
+Secrets (database password, keys, the first administrator) and the signing key are created on the
+first run and kept only in the macOS Keychain under `kbi-local/<NAME>`. They reach Docker Compose
+as environment variables of its process, never as files or command-line arguments.
+"""
+import base64
+import io
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import re
+import secrets as random
+import subprocess
+import sys
+import tarfile
+import tempfile
+import urllib.error
+import urllib.request
+import uuid
+
+import changelog
+import release_version
+import verification_mode as verification
+
+REPO = Path(__file__).resolve().parents[1]
+COMPOSE = REPO / "deploy/local/compose.yaml"
+STATE = REPO / "deploy/local/.state"
+REGISTRY = "localhost:5005"
+KEYCHAIN = "kbi-local/"
+COSIGN_FLAGS = ["--use-signing-config=false", "--tlog-upload=false", "--allow-http-registry", "--yes"]
+VERIFY_FLAGS = ["--insecure-ignore-tlog=true", "--allow-http-registry"]
+BUILDER = "https://kbi.local/builders/developer-machine"
+SAFE = re.compile(r"^[A-Za-z0-9+/=_.-]+$")
+
+# What each deployable service needs, by service name; no service exists yet. Each entry:
+#   "image":    the Compose variable that holds the deployed digest, for example "ORDERS_IMAGE";
+#   "secrets":  generated once and kept in the Keychain: "password", "rsa" (RSA 3072 private key,
+#               PKCS#8 Base64 body), "ec" (P-256 private key, PKCS#8 Base64 body) or "aes256" (32 random
+#               bytes in Base64);
+#   "optional": read from the Keychain when present, never generated;
+#   "settings": fixed values;
+#   "public":   variables that get the Base64 public key of one of the secrets ("rsa");
+#   "sbom":     the SBOM's path in the image, for example "/app/META-INF/sbom/application.cdx.json";
+#   "health" and "smoke": URLs that must answer 200 after the deployment;
+#   "database": "container", "name", "owner", "ownerSecret", "runtime", "runtimeSecret" (owner for
+#               Flyway, data-only runtime role for the service, DEC-013 K26 Q1), "backups" (the volume,
+#               DEC-013 K26 Q2) and "network" (the internal network that only the service and its
+#               database join, DEC-013 K9), all as declared in deploy/local/compose.yaml;
+#   "test":     settings of its throwaway test stack (scripts/test-deployed.py).
+SERVICES = {}
+PROJECT = "kbi-local"  # the Compose project name in deploy/local/compose.yaml
+# The PostgreSQL image of the databases, used to take and restore backups; the self-test keeps it in
+# step with deploy/local/compose.yaml.
+PROMETHEUS_IMAGE = "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06"
+DATABASE_IMAGE = "postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73"
+BACKUPS_KEPT = 5
+
+
+class DeliveryError(Exception):
+    pass
+
+
+class Shell:
+    """External effects, replaced in scripts/test-deliver-local.py."""
+
+    def run(self, command, env=None, input=None, check=True):
+        result = subprocess.run(command, cwd=REPO, text=True, capture_output=True, input=input,
+                                env={**os.environ, **(env or {})})
+        if check and result.returncode != 0:
+            raise DeliveryError(f"{' '.join(command[:3])} ... failed ({result.returncode}): "
+                                f"{(result.stderr or result.stdout).strip()[-600:]}")
+        return result
+
+    def get(self, url):
+        """HTTP status and body of a GET, or (0, error) when nothing answers."""
+        try:
+            with urllib.request.urlopen(url, timeout=10) as response:
+                return response.status, response.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as error:
+            return error.code, ""
+        except OSError as error:
+            return 0, str(error)
+
+    def tool(self, name):
+        return self.run([sys.executable, str(REPO / "scripts/tools.py"), "path", name]).stdout.strip()
+
+    def keychain_get(self, name):
+        result = self.run(["security", "find-generic-password", "-a", os.environ.get("USER", ""), "-s",
+                           KEYCHAIN + name, "-w"], check=False)
+        return result.stdout.strip() if result.returncode == 0 else None
+
+    def keychain_set(self, name, value):
+        if not SAFE.fullmatch(value):
+            raise DeliveryError(f"{name}: refusing to store a value with unexpected characters")
+        # Through stdin, so the value never appears in a process list.
+        self.run(["security", "-i"], input=f"add-generic-password -U -a {os.environ.get('USER', '')} "
+                                           f"-s {KEYCHAIN}{name} -w {value}\n")
+
+    def state(self, service):
+        file = STATE / f"{service}.json"
+        return json.loads(file.read_text(encoding="utf-8")) if file.is_file() else {}
+
+    def save_state(self, service, state):
+        STATE.mkdir(parents=True, exist_ok=True)
+        (STATE / f"{service}.json").write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+
+
+def generate(kind, sh):
+    if kind == "password":
+        return random.token_urlsafe(32)
+    if kind == "aes256":
+        return base64.b64encode(os.urandom(32)).decode()
+    if kind == "rsa":
+        pem = sh.run(["openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:3072"]).stdout
+        return "".join(line for line in pem.splitlines() if line and not line.startswith("-----"))
+    if kind == "ec":
+        pem = sh.run(["openssl", "genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-256"]).stdout
+        return "".join(line for line in pem.splitlines() if line and not line.startswith("-----"))
+    raise DeliveryError(f"unknown secret kind {kind}")
+
+
+def public_key(private_key, sh):
+    """The Base64 SubjectPublicKeyInfo of an RSA private key (PKCS#8 Base64 body); the key travels
+    to openssl on stdin, never on a command line."""
+    pem = "-----BEGIN PRIVATE KEY-----\n" + private_key + "\n-----END PRIVATE KEY-----\n"
+    out = sh.run(["openssl", "pkey", "-pubout"], input=pem).stdout
+    return "".join(line for line in out.splitlines() if line and not line.startswith("-----"))
+
+
+def derived(env, sh):
+    """What the environment derives from its secrets: the public keys services get of a private key."""
+    for config in SERVICES.values():
+        for name, private in config.get("public", {}).items():
+            env[name] = public_key(env[private], sh)
+    return env
+
+
+def prometheus_files():
+    """Prometheus's configuration and the SLO rules Sloth generated from each service's slo.yaml
+    (DEC-013 K38 Q2, Q3), by their path in the configuration volume."""
+    files = {"prometheus.yml": (REPO / "deploy/local/prometheus.yml").read_bytes()}
+    for name in SERVICES:
+        files[f"rules/{name}.yaml"] = (REPO / "services" / name / "slo-rules.yaml").read_bytes()
+    return files
+
+
+def provision_prometheus(sh, env, project=None):
+    """Copy Prometheus's files into its configuration volume, as a tar on stdin (no host mount), and
+    restart it so that it loads them."""
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w") as archive:
+        for path, data in sorted(prometheus_files().items()):
+            info = tarfile.TarInfo(path)
+            info.size, info.mode = len(data), 0o444
+            archive.addfile(info, io.BytesIO(data))
+    compose(sh, env, "create", "prometheus", project=project)
+    sh.run(["docker", "run", "--rm", "-i", "--network", "none", "--entrypoint", "sh",
+            "-v", f"{project or PROJECT}_prometheus-config:/etc/prometheus", PROMETHEUS_IMAGE, "-c",
+            "rm -rf /etc/prometheus/rules /etc/prometheus/prometheus.yml && base64 -d | tar -x -C /etc/prometheus"],
+           input=base64.b64encode(buffer.getvalue()).decode("ascii"))
+    compose(sh, env, "up", "-d", "--force-recreate", "--wait", "prometheus", project=project)
+
+
+def ensure_secrets(sh, say):
+    """The environment of every deployable service, creating missing secrets in the Keychain."""
+    env = {}
+    for service in SERVICES.values():
+        env.update(service["settings"])
+        for name in service.get("optional", []):
+            env[name] = sh.keychain_get(name) or ""
+        for name, kind in service["secrets"].items():
+            value = sh.keychain_get(name)
+            if value is None:
+                value = generate(kind, sh)
+                sh.keychain_set(name, value)
+                say(f"  created {name} in the Keychain ({KEYCHAIN}{name})")
+            env[name] = value
+    return derived(env, sh)
+
+
+def ensure_signing_key(sh, directory, say):
+    """Cosign's environment and public key file; the key pair is created once, in the Keychain."""
+    password = sh.keychain_get("COSIGN_PASSWORD")
+    private = sh.keychain_get("COSIGN_PRIVATE_KEY")
+    public = sh.keychain_get("COSIGN_PUBLIC_KEY")
+    if not (password and private and public):
+        password = random.token_urlsafe(32)
+        sh.run([sh.tool("cosign"), "generate-key-pair", "--output-key-prefix", str(directory / "cosign")],
+               env={"COSIGN_PASSWORD": password})
+        private = base64.b64encode((directory / "cosign.key").read_bytes()).decode()
+        public = base64.b64encode((directory / "cosign.pub").read_bytes()).decode()
+        (directory / "cosign.key").unlink()
+        for name, value in (("COSIGN_PASSWORD", password), ("COSIGN_PRIVATE_KEY", private),
+                            ("COSIGN_PUBLIC_KEY", public)):
+            sh.keychain_set(name, value)
+        say("  created the Cosign signing key in the Keychain (kbi-local/COSIGN_*)")
+    key = directory / "cosign.pub"
+    key.write_bytes(base64.b64decode(public))
+    return {"COSIGN_PASSWORD": password, "COSIGN_PRIVATE_KEY": base64.b64decode(private).decode()}, key
+
+
+def compose(sh, env, *args, input=None, project=None):
+    """docker compose on deploy/local/compose.yaml; another project name gives a separate stack."""
+    named = ["-p", project] if project else []
+    return sh.run(["docker", "compose", "-f", str(COMPOSE), *named, *args], env=env, input=input)
+
+
+def psql(sh, env, database, sql, project=None):
+    """Run SQL as the owner inside the database container; the SQL travels on stdin."""
+    return compose(sh, env, "exec", "-T", database["container"], "psql", "-v", "ON_ERROR_STOP=1", "-At", "-q",
+                   "-U", database["owner"], "-d", database["name"], input=sql, project=project).stdout.strip()
+
+
+def provision_runtime_role(sh, env, database, project=None):
+    """Create or update the runtime role; migrations grant it data access (DEC-013 K26 Q1)."""
+    role, password = database["runtime"], env[database["runtimeSecret"]]
+    psql(sh, env, database, project=project, sql=f"""
+do $$ begin
+  if not exists (select from pg_roles where rolname = '{role}') then create role {role} login; end if;
+end $$;
+alter role {role} with login nosuperuser nocreatedb nocreaterole noinherit password '{password}';
+""")
+
+
+def backup_command(database, sql_tool, arguments):
+    """A one-off container on the database's network with the backups volume; PGPASSWORD comes from
+    the environment of this process, never from a command line."""
+    return ["docker", "run", "--rm", "--network", f"{PROJECT}_{database['network']}", "-e", "PGPASSWORD",
+            "-v", f"{PROJECT}_{database['backups']}:/backups", DATABASE_IMAGE, "sh", "-c",
+            f"{sql_tool} -h {database['container']} -U {database['owner']} -d {database['name']} {arguments}"]
+
+
+def backup(sh, env, database, label):
+    """pg_dump in custom format before a deployment; only the last BACKUPS_KEPT are kept (DEC-013 K26 Q2)."""
+    name = f"{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}-{label}.dump"
+    prune = f"&& ls -1t /backups/*.dump | tail -n +{BACKUPS_KEPT + 1} | xargs -r rm --"
+    sh.run(backup_command(database, "pg_dump", f"-Fc -f /backups/{name} {prune}"),
+           env={"PGPASSWORD": env[database["ownerSecret"]]})
+    return name
+
+
+def provenance(service, version, commit, started):
+    """An SLSA v1 provenance predicate: what was built, from which commit, by which builder."""
+    return {
+        "buildDefinition": {
+            "buildType": "https://kbi.local/deliver-local/v1",
+            "externalParameters": {"service": service, "version": version,
+                                   "dockerfile": f"services/{service}/Dockerfile"},
+            "resolvedDependencies": [{"uri": "git+local", "digest": {"gitCommit": commit}}],
+        },
+        "runDetails": {
+            "builder": {"id": BUILDER},
+            "metadata": {"invocationId": str(uuid.uuid4()), "startedOn": started,
+                         "finishedOn": datetime.now(timezone.utc).isoformat(timespec="seconds")},
+        },
+    }
+
+
+def healthy(sh, config):
+    status, body = sh.get(config["health"])
+    if status != 200 or '"UP"' not in body:
+        return f"health {config['health']} answered {status}"
+    for url in config["smoke"]:
+        status, _ = sh.get(url)
+        if status != 200:
+            return f"smoke test {url} answered {status}"
+    return None
+
+
+def verification_mode():
+    """Whether delivery blocks on a failed check or reports a warning (DEC-012)."""
+    return verification.mode(REPO)
+
+
+def checked(name, status, output, refusal, say):
+    """Judge a delivery check; refuse in block mode, warn in warning mode (DEC-012)."""
+    result = verification.outcome(status, repo=REPO, current_mode=verification_mode())
+    if result == "failed":
+        raise DeliveryError(refusal)
+    if result == "warning":
+        say(f"  WARNING: {refusal.split(';')[0]} (DEC-012 warning mode)")
+
+
+def deliver(service, sh=None, say=print):
+    sh = sh or Shell()
+    if service not in SERVICES:
+        raise DeliveryError(f"unknown service {service}; deployable: {', '.join(SERVICES)}")
+    config = SERVICES[service]
+    if sh.run(["git", "status", "--porcelain"]).stdout.strip():
+        raise DeliveryError("uncommitted changes: commit them first, a release is built from a commit")
+    commit = sh.run(["git", "rev-parse", "HEAD"]).stdout.strip()
+    tag, previous_version = release_version.last_release(service)
+    version = release_version.next_version(previous_version, release_version.pom_version(service),
+                                           release_version.commits_since(service, tag))
+    if version is None:
+        say(f"{service}: nothing to release since {tag}.")
+        return 0
+    started = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    say(f"{service} {version} from {commit[:12]}")
+
+    env = ensure_secrets(sh, say)
+    state = sh.state(service)
+    for other, other_config in SERVICES.items():
+        env[other_config["image"]] = sh.state(other).get("current", "scratch")
+    compose(sh, env, "up", "-d", "--wait", "registry")
+
+    tagged = f"{REGISTRY}/kbi/{service}:{version}"
+    say("- build once and push")
+    sh.run(["docker", "build", "--quiet", "-f", f"services/{service}/Dockerfile", "-t", tagged,
+            "--label", f"org.opencontainers.image.version={version}",
+            "--label", f"org.opencontainers.image.revision={commit}", "."])
+    sh.run(["docker", "push", "--quiet", tagged])
+    digests = sh.run(["docker", "inspect", "--format", "{{json .RepoDigests}}", tagged]).stdout
+    image = next((d for d in json.loads(digests) if d.startswith(f"{REGISTRY}/kbi/{service}@sha256:")), None)
+    if image is None:
+        raise DeliveryError(f"{tagged} has no digest in {REGISTRY}")
+    say(f"  {image}")
+
+    say("- check the image")
+    result = sh.run([sys.executable, str(REPO / "scripts/check-image.py"), "--image", image, service], check=False)
+    checked(f"image {service}", result.returncode, result.stdout,
+            f"{image} failed its checks (scripts/check-image.py); nothing was deployed", say)
+
+    say("- sign, attest and verify")
+    cosign = sh.tool("cosign")
+    with tempfile.TemporaryDirectory(prefix="kbi-delivery-") as temporary:
+        directory = Path(temporary)
+        os.chmod(directory, 0o700)
+        signing, public_key = ensure_signing_key(sh, directory, say)
+        container = sh.run(["docker", "create", image]).stdout.strip()
+        try:
+            sh.run(["docker", "cp", f"{container}:{config['sbom']}", str(directory / "sbom.json")])
+        finally:
+            sh.run(["docker", "rm", container], check=False)
+        (directory / "provenance.json").write_text(json.dumps(provenance(service, version, commit, started)))
+        key = ["--key", "env://COSIGN_PRIVATE_KEY"]
+        sh.run([cosign, "sign", *key, *COSIGN_FLAGS, image], env=signing)
+        sh.run([cosign, "attest", *key, *COSIGN_FLAGS, "--type", "cyclonedx", "--predicate",
+                str(directory / "sbom.json"), image], env=signing)
+        sh.run([cosign, "attest", *key, *COSIGN_FLAGS, "--type", "slsaprovenance1", "--predicate",
+                str(directory / "provenance.json"), image], env=signing)
+        result = sh.run([cosign, "verify", "--key", str(public_key), *VERIFY_FLAGS, image], check=False)
+        checked(f"signature {service}", result.returncode, result.stdout,
+                f"{image}: the signature does not verify; nothing was deployed", say)
+        for kind in ("cyclonedx", "slsaprovenance1"):
+            result = sh.run([cosign, "verify-attestation", "--key", str(public_key), *VERIFY_FLAGS, "--type", kind,
+                             image], check=False)
+            checked(f"attestation {kind} {service}", result.returncode, result.stdout,
+                    f"{image}: the {kind} attestation does not verify; nothing was deployed", say)
+
+    say("- end-to-end tests against a throwaway stack")
+    # The digest runs with fresh data and its own ports; the deployment below happens only after
+    # its workflows pass (DEC-013 K25 Q3), so the persistent data is never used by tests. Then the
+    # release deployed now runs against the schema the new digest migrated (DEC-013 K32 Q2).
+    previous = state.get("current")
+    tests = [sys.executable, str(REPO / "scripts/test-deployed.py"), service, "--image", image]
+    if previous:
+        tests += ["--previous", previous]
+    result = sh.run(tests, check=False)
+    checked(f"deployed tests {service}", result.returncode, result.stdout,
+            f"{image} failed its end-to-end tests or the previous release failed against its "
+            "schema (scripts/test-deployed.py); nothing was deployed", say)
+
+    database = config["database"]
+    say("- database: runtime role and backup")
+    compose(sh, env, "up", "-d", "--wait", database["container"])
+    provision_runtime_role(sh, env, database)
+    saved = backup(sh, env, database, f"before-{version}")
+    say(f"  backup {saved} in volume {PROJECT}_{database['backups']}")
+
+    say("- restore drill of the backup")
+    # The backup must restore before the new release migrates the data (STD-DB-09, STD-REL-09); the
+    # passwords reach the drill as environment variables.
+    secrets = {name: env[name] for name in (database["ownerSecret"], database["runtimeSecret"])}
+    result = sh.run([sys.executable, str(REPO / "scripts/restore-drill.py"), service, "--backup", saved],
+                    env=secrets, check=False)
+    for line in result.stdout.splitlines()[:2]:
+        say(f"  {line.strip()}")
+    checked(f"restore drill {service}", result.returncode, result.stdout,
+            f"backup {saved} failed its restore drill (scripts/restore-drill.py); nothing was deployed", say)
+
+    say("- metrics: Prometheus configuration and SLO rules")
+    provision_prometheus(sh, env)
+
+    say("- deploy by digest")
+    env[config["image"]] = image
+    problem = None
+    try:
+        compose(sh, env, "up", "-d", "--wait", "--wait-timeout", "300", service)
+    except DeliveryError as error:
+        problem = f"not healthy: {error}"
+    problem = problem or healthy(sh, config)
+    if problem:
+        say(f"  {problem}")
+        if previous:
+            # The previous release passed against this schema before deploying (DEC-013 K32 Q2), so the
+            # rollback keeps what was written meanwhile; the backup stays for a manual restore (Q3).
+            say(f"- roll back to {previous}, keeping the data; backup {saved} stays available")
+            env[config["image"]] = previous
+            compose(sh, env, "up", "-d", "--wait", "--wait-timeout", "300", service)
+        else:
+            say("  no previous version to roll back to; stopping the service")
+            compose(sh, env, "stop", service)
+        raise DeliveryError(f"{service} {version} was not deployed: {problem}")
+
+    sh.save_state(service, {"current": image, "previous": previous, "version": version, "commit": commit,
+                            "deployedAt": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+    # An annotated tag carries the release notes from the commits (DEC-013 K27 Q1).
+    release_notes = changelog.notes(release_version.commits_since(service, tag)) or "No releasable changes."
+    sh.run(["git", "tag", "-a", "--cleanup=verbatim", f"{service}-v{version}", "-m", f"{service} {version}\n\n{release_notes}", commit])
+    say(f"{service} {version} is deployed: {image}; tagged {service}-v{version}.")
+    return 0
+
+
+def main(argv):
+    if len(argv) != 1 or argv[0].startswith("-"):
+        print(__doc__, file=sys.stderr)
+        return 2
+    try:
+        return deliver(argv[0])
+    except DeliveryError as error:
+        print(f"Delivery failed: {error}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

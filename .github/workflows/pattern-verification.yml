@@ -1,0 +1,27 @@
+name: Pattern verification
+
+# Deterministic checks for the engineering patterns (knowledge/patterns/13-pattern-verification.md,
+# DEC-005). The pattern rules for services also run elsewhere: the ArchUnit PATTERN-* rules in
+# architectural-responsibility.yml, the MapStruct and declared-pattern policies in
+# principle-verification.yml (policies job), and the MapStruct Semgrep rule in the semgrep job.
+
+on:
+  # Local Git hooks verify daily work on other branches (DEC-009); CI gates main.
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  registry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify the pattern registry validator
+        run: python3 scripts/verification_mode.py run --name "Verify the pattern registry validator" -- python3 scripts/test-pattern-registry.py
+      - name: Validate pattern registry coverage, relationships, references and CI wiring
+        run: python3 scripts/verification_mode.py run --name "Validate pattern registry coverage, relationships, references and CI wiring" -- python3 scripts/check-pattern-registry.py

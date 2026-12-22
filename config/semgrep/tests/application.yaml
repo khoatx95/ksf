@@ -1,0 +1,21 @@
+spring:
+  datasource:
+    url: ${DATABASE_URL}
+    # ruleid: kbi.config.hardcoded-secret
+    password: changeit
+  security:
+    oauth2:
+      client:
+        # ok: kbi.config.hardcoded-secret
+        client-secret: ${OAUTH_CLIENT_SECRET}
+app:
+  # ok: kbi.config.hardcoded-secret
+  token-ttl-description: ${TOKEN_TTL}
+  # ruleid: kbi.config.hardcoded-secret
+  api-key: local-dev
+  # A schema or settings group with one nested entry is not a literal value.
+  # ok: kbi.config.hardcoded-secret
+  access-token:
+    type: string
+  # ruleid: kbi.config.hardcoded-secret
+  refresh-token: literal-refresh-value

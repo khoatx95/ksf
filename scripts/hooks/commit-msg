@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Conventional Commits for the commit message (DEC-009). Installed by scripts/install-hooks.sh.
+set -euo pipefail
+exec python3 "$(git rev-parse --show-toplevel)/scripts/verify-local.py" commit-msg "$1"

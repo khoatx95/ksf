@@ -1,0 +1,8 @@
+{
+  "name": "kbi-spectral",
+  "private": true,
+  "description": "Pinned Spectral CLI for OpenAPI linting; install with `npm ci` (see config/spectral/README.md).",
+  "dependencies": {
+    "@stoplight/spectral-cli": "6.17.1"
+  }
+}

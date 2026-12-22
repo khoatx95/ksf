@@ -1,0 +1,95 @@
+name: Centralized quality
+
+on:
+  # Local Git hooks verify daily work on other branches (DEC-009); CI gates main.
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integration-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify SonarQube report preparation and failure handling
+        run: python3 scripts/verification_mode.py run --name "Verify SonarQube report preparation and failure handling" -- python3 scripts/test-sonarqube.py
+
+  sonarqube:
+    # One designated branch works with Community Build and avoids sending tokens
+    # to PR code. Configure the same main branch in the SonarQube project. CI runs for main only
+    # (DEC-009), so the default is main; a branch CI never pushes to would skip this job silently.
+    if: github.event_name != 'pull_request' && github.ref_name == (vars.SONAR_BRANCH || 'main')
+    needs: integration-tests
+    runs-on: ubuntu-latest
+    concurrency:
+      group: sonarqube-${{ github.repository }}
+      cancel-in-progress: false
+    env:
+      SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY || 'kbi-software-factory' }}
+      SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: tools/archunit/pom.xml
+      - name: Build, check responsibilities, and prepare analysis
+        id: prepare
+        run: python3 scripts/verification_mode.py run --name "Build, check responsibilities, and prepare analysis" -- python3 scripts/check-quality.py --prepare
+      - name: Require configured SonarQube connection
+        if: steps.prepare.outputs.ready == 'true'
+        env:
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          status=0
+          if [[ -z "$SONAR_HOST_URL" || -z "$SONAR_TOKEN" ]]; then
+            echo 'Set SONAR_HOST_URL and SONAR_TOKEN; see config/sonarqube/README.md.' >&2
+            status=1
+          elif [[ "$SONAR_HOST_URL" =~ ^https://(sonarcloud\.io|sonarqube\.us)/?$ && -z "$SONAR_ORGANIZATION" ]]; then
+            echo 'SonarQube Cloud needs the SONAR_ORGANIZATION variable; see config/sonarqube/README.md.' >&2
+            status=1
+          fi
+          python3 scripts/verification_mode.py record --name "SonarQube connection" --exit "$status"
+          # DEC-012: in warning mode a missing connection is a warning, not fatal.
+          if [[ "$status" != 0 && "$(python3 scripts/verification_mode.py mode)" != warn ]]; then exit "$status"; fi
+      - name: Read the verification mode (DEC-012)
+        id: mode
+        run: echo "mode=$(python3 scripts/verification_mode.py mode)" >> "$GITHUB_OUTPUT"
+      - name: Analyze and wait for Quality Gate
+        id: sonar
+        if: success() && steps.prepare.outputs.ready == 'true'
+        continue-on-error: ${{ steps.mode.outputs.mode == 'warn' }}
+        uses: SonarSource/sonarqube-scan-action@a31c9398be7ace6bbfaf30c0bd5d415f843d45e9 # v7.0.0
+        env:
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          scannerVersion: 8.0.1.6346
+          args: -Dproject.settings=build/reports/sonarqube/sonar-project.properties
+      - name: Report the Quality Gate result (DEC-012)
+        if: always() && steps.sonar.outcome != 'skipped' && steps.sonar.outcome != ''
+        run: >-
+          python3 scripts/verification_mode.py record --name "SonarQube Quality Gate"
+          --exit "${{ steps.sonar.outcome == 'success' && '0' || '1' }}"
+      - name: Enforce PMD and ArchUnit results even if the server gate passes
+        if: always() && steps.prepare.outcome == 'success'
+        run: python3 scripts/verification_mode.py run --name "Enforce PMD and ArchUnit results even if the server gate passes" -- python3 scripts/check-quality.py --verify
+      - name: Upload verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: centralized-quality
+          path: |
+            build/reports/sonarqube/
+            tools/archunit/target/surefire-reports/
+          if-no-files-found: warn

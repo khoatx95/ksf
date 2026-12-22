@@ -1,0 +1,149 @@
+# Local delivery
+
+Services are delivered to Docker Compose on the developer's machine only
+([DEC-013](../../knowledge/decisions/DEC-013-kept-factory-rules.md#rules-kept-from-deleted-records) K24). Nothing is pushed to a remote
+registry or deployed elsewhere.
+
+```sh
+python3 scripts/deliver-local.py <service>
+```
+
+No service exists yet. A service becomes
+deployable when it has a `Dockerfile`, its containers in [compose.yaml](compose.yaml) and an entry
+in `SERVICES` of [scripts/deliver-local.py](../../scripts/deliver-local.py), which documents the
+fields. A service that needs another is delivered after it.
+
+The script:
+
+1. refuses uncommitted changes, because a release is built from a commit;
+2. computes the next version from the service's commits
+   ([release versions](../../config/commits/README.md#release-versions)) and stops when nothing
+   since the last release is releasable;
+3. starts the local registry on `localhost:5005`, builds the image once, pushes it and uses only
+   its digest from then on;
+4. checks that digest: structure test and vulnerability gate (`scripts/check-image.py`), and runs
+   the end-to-end tests against it in a throwaway stack (`scripts/test-deployed.py`, below), then
+   the release deployed now against the schema the new digest migrated
+   ([DEC-013](../../knowledge/decisions/DEC-013-kept-factory-rules.md#rules-kept-from-deleted-records) K32 Q2);
+5. signs it with Cosign, attests its SBOM and SLSA build provenance, and verifies all three;
+6. creates or updates the database's runtime role, backs the database up, deploys the digest with
+   Compose, waits for the health check and runs smoke tests; on failure it redeploys the previous
+   digest and keeps the data, which the previous release was shown to handle (DEC-013 K32 Q3);
+7. records the deployed and previous digest in `deploy/local/.state/` and tags the commit
+   `<service>-v<version>` locally, with release notes generated from the commits
+   ([release notes](../../config/commits/README.md#release-notes)).
+
+How to operate a deployed service, including restore, manual rollback and key rotation, is in its
+runbook, `services/<name>/RUNBOOK.md`
+([DEC-013](../../knowledge/decisions/DEC-013-kept-factory-rules.md#rules-kept-from-deleted-records) K27 Q2).
+
+## Secrets
+
+The first run creates every secret and the signing key in the macOS Keychain, under
+`kbi-local/<NAME>`:
+
+| Keychain item | Meaning |
+|---|---|
+| `kbi-local/COSIGN_PRIVATE_KEY`, `COSIGN_PASSWORD`, `COSIGN_PUBLIC_KEY` | Image signing key pair |
+| `kbi-local/<SERVICE>_DB_PASSWORD` | Password of a service's database owner, which only Flyway uses |
+| `kbi-local/<SERVICE>_DB_RUNTIME_PASSWORD` | Password of a service's runtime role, which reads and writes rows only |
+| `kbi-local/<SERVICE>_<NAME>` | The other secrets a service declares in `SERVICES`: passwords, RSA 3072 keys or AES-256 keys |
+
+Read one with `security find-generic-password -a "$USER" -s kbi-local/<NAME> -w`.
+The script passes secrets to Compose as environment variables of its process; they are never
+written to a file or put on a command line.
+
+## Running services
+
+| Service | Address | Notes |
+|---|---|---|
+| Mailpit | `http://127.0.0.1:18025` | The SMTP server of the stack (`mailpit:1025`): keeps the newest 500 mails in memory, nothing leaves the machine. The throwaway test stack publishes it on `127.0.0.1:28025` |
+| Kafka | `127.0.0.1:19094` | Apache Kafka 4.4, one KRaft node, volume `kbi-local_kafka-data`; services reach it as `kafka:9092` on the `events` network; no authentication until a hosted environment exists ([DEC-010](../../knowledge/decisions/DEC-010-sfpm-done-by-events.md) Q5); the throwaway test stack publishes it on `127.0.0.1:29094` |
+| Registry | `http://localhost:5005` | Volume `kbi-local_registry-data`; port 5000 is taken by macOS AirPlay |
+| Jaeger | `http://127.0.0.1:16686` | Traces of every request, kept in memory until Jaeger restarts |
+| Prometheus | `http://127.0.0.1:19090` | The services' metrics over OTLP, kept 30 days in `kbi-local_prometheus-data`; SLIs, error budgets and SLO alerts ([DEC-013](../../knowledge/decisions/DEC-013-kept-factory-rules.md#rules-kept-from-deleted-records) K38) |
+
+Every container runs with a read-only root file system, no extra privileges, all capabilities
+dropped, memory and CPU limits, a health check and at least 30 seconds to stop, and publishes
+ports on `127.0.0.1` only ([compose.rego](../../config/conftest/policy/compose.rego)). Only named
+volumes are used: on Docker Desktop for macOS, host directory mounts slow the Docker backend down
+until it restarts.
+
+Environment variables are named after their Compose service, `<SERVICE>_<NAME>` in upper snake
+case (`ORDERS_TOKEN_ISSUER` for `orders`), unless a framework or image defines them: `SPRING_`,
+`MANAGEMENT_`, `OTEL_`, `POSTGRES_` and `JAVA_TOOL_OPTIONS`
+([DEC-013](../../knowledge/decisions/DEC-013-kept-factory-rules.md#rules-kept-from-deleted-records) K28 Q4).
+
+## Data
+
+- **Roles** ([DEC-013](../../knowledge/decisions/DEC-013-kept-factory-rules.md#rules-kept-from-deleted-records) K26 Q1): Flyway
+  migrates as the owner `<name>`; the service connects as `<name>_app`, which cannot create, alter,
+  drop or truncate anything. The script creates the role; migrations grant it data access.
+- **Backups** (Q2): before each deployment, `pg_dump` writes a custom-format dump to the volume
+  `kbi-local_<name>-db-backups`; the last 5 are kept. The recovery point is the last delivery.
+  Then a restore drill (`python3 scripts/restore-drill.py <name> [--backup <file>]`) restores
+  that backup into the scratch database `<name>_restore_drill`, checks its Flyway history and the
+  runtime role's grants and reads, dumps and restores the live database into
+  `<name>_restore_check` and compares both (Flyway history, constraints, indexes, grants, row
+  counts and content digests), measures the recovery point and time, and drops both scratch
+  databases. A backup that fails its drill stops the delivery before the deployment; the report
+  is in `build/reports/restore-drill/<name>.json`. A
+  rollback keeps the data (DEC-013 K32 Q3); restoring is a manual step for real corruption, by hand
+  with `pg_restore --clean --if-exists --single-transaction` from a container on the database's
+  network (`kbi-local_<name>-data`) that mounts that volume.
+- **Ownership** ([DEC-013](../../knowledge/decisions/DEC-013-kept-factory-rules.md#rules-kept-from-deleted-records) K9): each
+  database is on an internal network that only its own service joins (`<name>-data`); services
+  and Jaeger talk on `services`. `compose.rego` refuses another service on a database's
+  network or naming its database, and the deployed-service tests show, for every pair of services
+  in a stack, that one service's network cannot reach the other's database and that its roles are
+  refused there.
+- **Events** ([DEC-010](../../knowledge/decisions/DEC-010-sfpm-done-by-events.md)): the broker keeps
+  its log in `kbi-local_kafka-data` and its generated configuration in `kbi-local_kafka-config`.
+  Topics are created by the service that consumes them, never automatically. Backups do not cover
+  the broker: an event not yet consumed when its volume is lost is lost too.
+
+## Testing a deployed service
+
+```sh
+python3 scripts/test-deployed.py <service>          # end-to-end tests, as delivery runs them
+python3 scripts/test-deployed.py <service> --all    # plus contract fuzzing and the ZAP API scan
+```
+
+The script starts a throwaway stack, `kbi-test-<service>`, on its own ports (the service's `test`
+settings in `SERVICES`) with secrets generated in memory, runs the suites and removes the stack with
+its volumes ([DEC-013](../../knowledge/decisions/DEC-013-kept-factory-rules.md#rules-kept-from-deleted-records) K25).
+Your local deployment and its data are never touched. Any end-to-end failure, any 5xx or contract
+violation, and any High ZAP alert fails; ZAP exceptions go in `config/zap/exceptions.json` with a
+decided record. CI runs all three suites on `main` for every service with a `Dockerfile`.
+
+The end-to-end tests read the mails the services sent from the stack's Mailpit
+(`<NAME>_E2E_MAILPIT_URL`). No identity provider exists yet, so the suites call the services
+without a token. The first service that needs one adds to `scripts/test-deployed.py` how the stack
+obtains it.
+
+## Metrics and SLOs
+
+The services push their metrics over OTLP to Prometheus, which keeps them 30 days and evaluates the
+rules that Sloth generates from each service's `slo.yaml`
+([DEC-013](../../knowledge/decisions/DEC-013-kept-factory-rules.md#rules-kept-from-deleted-records) K38). The metrics endpoint of
+the services stays closed. Delivery copies `deploy/local/prometheus.yml` and every
+`services/<name>/slo-rules.yaml` into the volume `kbi-local_prometheus-config` on stdin, with no host
+mount, and restarts Prometheus. Alerts are shown on its page only: no Alertmanager runs and nobody is
+notified. Availability is measured only while the stack runs.
+
+## Operating
+
+- Status: `docker compose -f deploy/local/compose.yaml ps` (the variables must be set; use the
+  script to change anything).
+- Logs: `docker logs kbi-local-<service>-1`.
+- Stop everything: `docker compose -f deploy/local/compose.yaml stop`.
+- Verify a deployed image: `cosign verify --key <public key> --insecure-ignore-tlog=true
+  --allow-http-registry <digest>`; the public key is the Keychain item `kbi-local/COSIGN_PUBLIC_KEY`,
+  Base64-encoded.
+
+## Limits
+
+- Provenance reaches SLSA Build Level 1: this machine builds and signs.
+- The image scan covers the operating-system packages; the Java libraries are scanned by the
+  dependency check from the Maven build.
+- Kubernetes manifests, GitOps and progressive delivery wait for a cluster.

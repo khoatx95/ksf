@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kbi.example/schemas/standards-registry.schema.json",
+  "title": "config/standards/registry.json",
+  "description": "Engineering standard -> verification traceability (knowledge/standards/14-standards-verification.md). Semantic checks (coverage, sources, rules, CI wiring) are in scripts/check-standards-registry.py.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["standards"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "description": {"type": "string"},
+    "standards": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/standard"}}
+  },
+  "$defs": {
+    "standard": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "standard", "source", "coverage", "gates", "catalogRule", "candidateTools", "state", "verifiers"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^STD-(CODE|ARCH|API|SEC|DB|MSG|OBS|TEST|REL|CFG|DEP|DOC)-[0-9]{2}$"},
+        "standard": {"type": "string", "minLength": 1},
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["document", "row"],
+          "properties": {
+            "document": {"type": "string", "pattern": "^knowledge/standards/[0-9]{2}-[a-z-]+\\.md$"},
+            "row": {"type": "string", "minLength": 1}
+          }
+        },
+        "coverage": {
+          "description": "The catalog's coverage class: direct (the rule is decided by the check), partial (other evidence or review is needed), measurement (environment-dependent).",
+          "enum": ["direct", "partial", "measurement"]
+        },
+        "gates": {
+          "type": "array", "minItems": 1, "uniqueItems": true,
+          "items": {"enum": ["pull-request", "integration", "release", "runtime"]}
+        },
+        "catalogRule": {"type": "string", "minLength": 1},
+        "candidateTools": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+        "state": {"enum": ["enforced", "report-only", "not-yet-applicable", "deferred", "manual"]},
+        "trigger": {
+          "description": "What must exist before a deferred or not-yet-applicable entry can be verified (config/follow-ups/triggers.json).",
+          "type": "string", "pattern": "^[a-z-]+$"
+        },
+        "verifiers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["tool", "rule", "gate", "check"],
+            "properties": {
+              "tool": {"type": "string", "minLength": 1},
+              "rule": {"type": "string", "minLength": 1},
+              "gate": {"type": "boolean"},
+              "check": {"type": "string", "minLength": 1}
+            }
+          }
+        },
+        "manualReview": {"type": "string", "minLength": 1},
+        "applicableWhen": {"type": "string", "minLength": 1},
+        "unverified": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}

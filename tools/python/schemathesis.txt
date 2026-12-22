@@ -1,0 +1,3 @@
+# Installed by `python3 scripts/tools.py path schemathesis` into its own venv (DEC-013 K25).
+# The top-level version is pinned; transitive dependencies are resolved by pip.
+schemathesis==4.35.0

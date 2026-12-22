@@ -1,0 +1,9 @@
+# Explicit Semgrep scope (replaces Semgrep's built-in defaults, which skip any directory
+# named test/ or tests/). See config/semgrep/README.md.
+.git/
+target/
+build/
+node_modules/
+.cache/
+# Test sources may hold fake credentials on purpose; the rules target production code and config.
+src/test/

@@ -1,0 +1,17 @@
+extends: existence
+message: "Avoid weak requirement phrasing '%s'; use RFC 2119 keywords (MUST, MUST NOT, SHOULD, SHOULD NOT, MAY) or state concrete behavior."
+level: error
+ignorecase: true
+tokens:
+  - might
+  - may want to
+  - tries to
+  - attempts to
+  - ideally
+  - hopefully
+  - probably
+  - possibly
+  - generally
+  - usually
+  - mostly
+  - roughly

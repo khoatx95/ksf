@@ -1,0 +1,111 @@
+name: Standards verification
+
+# Deterministic checks for the engineering standards (knowledge/standards/14-standards-verification.md,
+# DEC-004). Service-level standards also run elsewhere: PMD exception handling in
+# structural-responsibility.yml, the NullAway, @NullMarked, test naming and Hibernate schema policies in
+# principle-verification.yml (policies job), and NullAway itself in every service build.
+
+on:
+  # Local Git hooks verify daily work on other branches (DEC-009); CI gates main.
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  registry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify the standards registry validator
+        run: python3 scripts/verification_mode.py run --name "Verify the standards registry validator" -- python3 scripts/test-standards-registry.py
+      - name: Validate standards registry coverage, references and CI wiring
+        run: python3 scripts/verification_mode.py run --name "Validate standards registry coverage, references and CI wiring" -- python3 scripts/check-standards-registry.py
+
+  sql:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .cache/tools
+          key: tools-sql-${{ runner.os }}-${{ hashFiles('tools/python/sqlfluff.txt') }}
+      - name: Verify the SQL check
+        run: python3 scripts/verification_mode.py run --name "Verify the SQL check" -- python3 scripts/test-sql.py
+      - name: SQLFluff and schema conventions of service migrations (DEC-013 K11 Q8, Q9)
+        run: python3 scripts/verification_mode.py run --name "SQLFluff and schema conventions of service migrations (DEC-013 K11 Q8, Q9)" -- ./scripts/check-sql.sh
+
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/cache@v4
+        with:
+          path: .cache/tools
+          key: tools-docs-${{ runner.os }}-${{ hashFiles('config/tools/tools.json', 'tools/python/check-jsonschema.txt') }}
+      - name: Verify the documentation check
+        run: python3 scripts/verification_mode.py run --name "Verify the documentation check" -- python3 scripts/test-docs.py
+      - name: Check links, knowledge structure and decision records
+        run: python3 scripts/verification_mode.py run --name "Check links, knowledge structure and decision records" -- python3 scripts/check-docs.py
+      - name: Verify the Markdown PRD check
+        run: python3 scripts/verification_mode.py run --name "Verify the Markdown PRD check" -- python3 scripts/test-prd.py
+      - name: Check Markdown PRDs (schema, policies, immutability, markdownlint, Vale, cspell, Lychee, Gherkin, Mermaid, Spectral)
+        env:
+          PRD_BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref || 'main') || 'HEAD~1' }}
+        run: python3 scripts/verification_mode.py run --name "Check Markdown PRDs" -- python3 scripts/check-prd.py
+      - name: C4 model self-test
+        run: python3 scripts/verification_mode.py run --name "C4 model self-test" -- python3 scripts/test-c4.py
+      - name: C4 model (Structurizr, DEC-013 K8)
+        run: python3 scripts/verification_mode.py run --name "C4 model (Structurizr, DEC-013 K8)" -- python3 scripts/check-c4.py
+      - name: SLO check self-test
+        run: python3 scripts/verification_mode.py run --name "SLO check self-test" -- python3 scripts/test-slo.py
+      - name: SLOs (Sloth rules, promtool tests; DEC-013 K38 Q3)
+        run: python3 scripts/verification_mode.py run --name "SLOs (Sloth rules, promtool tests; DEC-013 K38 Q3)" -- python3 scripts/check-slo.py
+
+  commits:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify the commit message check
+        run: python3 scripts/verification_mode.py run --name "Verify the commit message check" -- python3 scripts/test-commits.py
+      - name: Verify the verification mode (DEC-012)
+        run: python3 scripts/verification_mode.py run --name "Verify the verification mode (DEC-012)" -- python3 scripts/test-verification-mode.py
+      - name: Verify the local hook runner (DEC-009)
+        run: python3 scripts/verification_mode.py run --name "Verify the local hook runner (DEC-009)" -- python3 scripts/test-hooks.py
+      - name: Check commit messages (Conventional Commits)
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          if [[ "$EVENT" == pull_request ]]; then
+            python3 scripts/verification_mode.py run --name "Check commit messages" -- \
+              python3 scripts/check-commits.py "$BASE_SHA..$HEAD_SHA"
+          else
+            python3 scripts/verification_mode.py run --name "Check commit messages" -- \
+              python3 scripts/check-commits.py --push "$BEFORE" "$AFTER" --base origin/main
+          fi
+
+  null-safety:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify the Error Prone and NullAway build configuration
+        run: python3 scripts/verification_mode.py run --name "Verify the Error Prone and NullAway build configuration" -- python3 scripts/test-null-safety.py

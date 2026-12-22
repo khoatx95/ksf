@@ -1,0 +1,12 @@
+extends: substitution
+message: "Use the canonical repository term '%s' instead of '%s'."
+level: error
+ignorecase: true
+swap:
+  end-user|end user: user
+  micro-service|micro service: service
+  sign-in|log in|login flow: authentication
+  e-mail: email
+  back-end|back end: backend
+  front-end|front end: frontend
+  data base: database

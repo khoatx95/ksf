@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SRP-specific profile for a new project. For existing profiles, add these
+     rules to a copy/child without removing their current rules. See README.md. -->
+<profile>
+    <name>KBI Java SRP</name>
+    <language>java</language>
+    <rules>
+        <rule>
+            <repositoryKey>java</repositoryKey>
+            <key>S3776</key>
+            <parameters>
+                <parameter><key>Threshold</key><value>15</value></parameter>
+            </parameters>
+        </rule>
+        <rule><repositoryKey>java</repositoryKey><key>S1309</key></rule>
+        <rule><repositoryKey>java</repositoryKey><key>NoSonar</key></rule>
+    </rules>
+</profile>

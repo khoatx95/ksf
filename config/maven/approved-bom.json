@@ -1,0 +1,6 @@
+{
+  "description": "The approved BOM: every Java service's root pom.xml uses this parent (DEC-013 K11 Q4). Change it only with a decision; config/maven/README.md names the version.",
+  "groupId": "org.springframework.boot",
+  "artifactId": "spring-boot-starter-parent",
+  "version": "4.2.0"
+}

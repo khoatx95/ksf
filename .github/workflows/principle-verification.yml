@@ -1,0 +1,168 @@
+name: Principle verification
+
+# Deterministic verifiers for knowledge/principles (DEC-001). Each job runs the verifier's
+# self-test (passing and failing fixtures) and then the real check on services/.
+# Registry: config/principles/registry.json; overview: knowledge/principles/13-principle-verification.md.
+
+on:
+  # Local Git hooks verify daily work on other branches (DEC-009); CI gates main.
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  registry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify the registry validator
+        run: python3 scripts/verification_mode.py run --name "Verify the registry validator" -- python3 scripts/test-principles.py
+      - name: Validate principle registry coverage, references and CI wiring
+        run: python3 scripts/verification_mode.py run --name "Validate principle registry coverage, references and CI wiring" -- python3 scripts/check-principles.py
+      - name: Verification follow-up record matches both registries
+        run: python3 scripts/verification_mode.py run --name "Verification follow-up record matches both registries" -- python3 scripts/follow-ups.py --check
+
+  style:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache@v4
+        with:
+          path: .cache/tools
+          key: tools-${{ runner.os }}-${{ hashFiles('config/tools/tools.json') }}
+      - name: Verify runner behavior
+        run: python3 scripts/verification_mode.py run --name "Verify runner behavior" -- python3 scripts/test-style.py
+      - name: Checkstyle (Google checks) and google-java-format
+        run: python3 scripts/verification_mode.py run --name "Checkstyle (Google checks) and google-java-format" -- ./scripts/check-style.sh
+
+  duplication:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: CPD duplication (report-only)
+        run: python3 scripts/verification_mode.py run --name "CPD duplication (report-only)" -- ./scripts/check-duplication.sh
+
+  semgrep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify rules (annotated fixtures) and runner
+        run: python3 scripts/verification_mode.py run --name "Verify rules (annotated fixtures) and runner" -- python3 scripts/test-semgrep.py
+      - name: Semgrep rules on services
+        run: python3 scripts/verification_mode.py run --name "Semgrep rules on services" -- ./scripts/check-semgrep.sh
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # scan the whole history, not only the last commit
+      - name: Verify runner behavior
+        run: python3 scripts/verification_mode.py run --name "Verify runner behavior" -- python3 scripts/test-secrets.py
+      - name: Gitleaks on the repository history
+        run: python3 scripts/verification_mode.py run --name "Gitleaks on the repository history" -- ./scripts/check-secrets.sh
+
+  policies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .cache/tools
+          key: tools-${{ runner.os }}-${{ hashFiles('config/tools/tools.json', 'tools/python/*.txt') }}
+      - name: Verify policies (Rego unit tests) and runner
+        run: python3 scripts/verification_mode.py run --name "Verify policies (Rego unit tests) and runner" -- python3 scripts/test-policies.py
+      - name: Conftest policies and JSON Schemas
+        run: python3 scripts/verification_mode.py run --name "Conftest policies and JSON Schemas" -- ./scripts/check-policies.sh
+
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # openapi-diff compares with the base branch
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: tools/spectral/package-lock.json
+      - name: Verify runner behavior
+        run: python3 scripts/verification_mode.py run --name "Verify runner behavior" -- python3 scripts/test-api.py
+      - name: Spectral lint and openapi-diff compatibility gate (DEC-002)
+        run: python3 scripts/verification_mode.py run --name "Spectral lint and openapi-diff compatibility gate (DEC-002)" -- ./scripts/check-api.sh
+        env:
+          API_BASE_REF: origin/${{ github.base_ref || 'main' }}
+
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: .cache/trivy
+          key: trivy-db-${{ github.run_id }}
+          restore-keys: trivy-db-
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: services/*/pom.xml
+      # Trivy reads POMs from ~/.m2 first; resolving them here keeps it from fetching each one from
+      # Maven Central, which answers a burst of requests with 429 and fails the scan.
+      - name: Resolve service dependencies into the local Maven repository
+        run: |
+          for pom in services/*/pom.xml; do
+            [[ -f "$pom" ]] || continue
+            (cd "$(dirname "$pom")" && ./mvnw --batch-mode --quiet dependency:resolve)
+          done
+      - name: Verify runner behavior
+        run: python3 scripts/verification_mode.py run --name "Verify runner behavior" -- python3 scripts/test-dependencies.py
+      - name: Trivy known vulnerabilities, CRITICAL with a fix fails (DEC-002)
+        run: python3 scripts/verification_mode.py run --name "Trivy known vulnerabilities, CRITICAL with a fix fails (DEC-002)" -- ./scripts/check-dependencies.sh
+      - name: Upload dependency report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-report
+          path: build/reports/dependencies/
+          if-no-files-found: ignore
+
+  test-quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Verify runner behavior
+        run: python3 scripts/verification_mode.py run --name "Verify runner behavior" -- python3 scripts/test-test-quality.py
+      - name: JaCoCo and PIT (report-only unless a service decides thresholds)
+        run: python3 scripts/verification_mode.py run --name "JaCoCo and PIT (report-only unless a service decides thresholds)" -- python3 scripts/check-test-quality.py
+
+  performance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Only the harness is verified here: service k6 scripts need a running service, so they
+      # run in that service's deployment pipeline (config/k6/README.md).
+      - name: Verify the k6 harness
+        run: python3 scripts/verification_mode.py run --name "Verify the k6 harness" -- python3 scripts/test-performance.py
