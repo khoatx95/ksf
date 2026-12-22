@@ -4,6 +4,8 @@ Store repository-level Markdown PRDs here as `PRD-NNN-short-slug.md` (for exampl
 `PRD-001-order-cancellation.md`). Service-specific PRDs may also live at `services/<name>/PRD.md`
 or `services/<name>/prd/PRD-NNN-short-slug.md`.
 
+The [AI Software Factory roadmap](ROADMAP.md) lists the milestone PRDs and their order.
+
 ## Authoring workflow
 
 1. Copy [TEMPLATE.md](TEMPLATE.md) to `docs/prd/PRD-NNN-short-slug.md`.
