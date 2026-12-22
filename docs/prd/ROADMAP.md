@@ -78,7 +78,8 @@ first complete run for a new product.
 These block the milestone shown. Each PRD lists its other open questions. PRD-001's questions are
 settled by [DEC-016](../../knowledge/decisions/DEC-016-factory-identity.md): the service is
 `factory`, with Keycloak as its identity provider. PRD-002's are settled by
-[DEC-017](../../knowledge/decisions/DEC-017-factory-object-storage-and-retention.md).
+[DEC-017](../../knowledge/decisions/DEC-017-factory-object-storage-and-retention.md). PRD-003's are
+settled by [DEC-019](../../knowledge/decisions/DEC-019-factory-run-limits-and-transitions.md).
 
 | Before | Question |
 |---|---|
