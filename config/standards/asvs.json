@@ -459,56 +459,65 @@
     {
       "id": "V5.1.1",
       "level": 2,
-      "status": "not-applicable",
-      "note": "No file handling."
+      "status": "manual",
+      "note": "factory accepts UTF-8 Markdown inputs of at most 1 MiB, returned as attachments to project members; its README and API contract say so. Artifacts of at most 64 MiB have no endpoint yet. What happens to malicious content is open (V5.4.3)."
     },
     {
       "id": "V5.2.1",
       "level": 1,
-      "status": "not-applicable",
-      "note": "No service accepts file uploads yet; the first one that does decides and tests these controls."
+      "status": "checked",
+      "rules": [
+        "INPUT-02"
+      ],
+      "note": "Inputs above 1 MiB and artifacts above 64 MiB are refused, over the network too."
     },
     {
       "id": "V5.2.2",
       "level": 1,
-      "status": "not-applicable",
-      "note": "No service accepts file uploads yet; the first one that does decides and tests these controls."
+      "status": "checked",
+      "evidence": [
+        "services/factory/src/test/java/com/kbi/factory/adapter/in/web/InputApiIT.java"
+      ],
+      "note": "An input must be sent as text/markdown and be valid UTF-8; no other upload is accepted."
     },
     {
       "id": "V5.2.3",
       "level": 2,
       "status": "not-applicable",
-      "note": "No service accepts file uploads yet; the first one that does decides and tests these controls."
+      "note": "No service decompresses anything."
     },
     {
       "id": "V5.3.1",
       "level": 1,
-      "status": "not-applicable",
-      "note": "No service accepts file uploads yet; the first one that does decides and tests these controls."
+      "status": "manual",
+      "note": "Submitted content is stored in the database or object storage and is never executed or served as a static file."
     },
     {
       "id": "V5.3.2",
       "level": 1,
-      "status": "not-applicable",
-      "note": "Uploaded files are stored in the database; no file system path or file name is built from input (INPUT-09)."
+      "status": "manual",
+      "note": "No file path or name is built from input: object keys and backup file names come from server-generated IDs and digests (INPUT-09)."
     },
     {
       "id": "V5.4.1",
       "level": 2,
-      "status": "not-applicable",
-      "note": "No service accepts file uploads yet; the first one that does decides and tests these controls."
+      "status": "checked",
+      "evidence": [
+        "services/factory/src/test/java/com/kbi/factory/adapter/in/web/InputApiIT.java"
+      ],
+      "note": "No file name is accepted; a download is an attachment with a name the service chooses."
     },
     {
       "id": "V5.4.2",
       "level": 2,
-      "status": "not-applicable",
-      "note": "No service accepts file uploads yet; the first one that does decides and tests these controls."
+      "status": "manual",
+      "note": "The only served file name is built from an integer version number."
     },
     {
       "id": "V5.4.3",
       "level": 2,
-      "status": "not-applicable",
-      "note": "No service accepts file uploads yet; the first one that does decides and tests these controls."
+      "status": "gap",
+      "note": "factory does not scan submitted content for malware; whether it must is pending in DEC-018."
     },
     {
       "id": "V6.1.1",

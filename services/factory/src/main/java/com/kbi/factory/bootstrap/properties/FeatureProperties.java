@@ -5,4 +5,5 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /** Feature flags, off unless set (DEC-013 K11 Q13d). */
 @ConfigurationProperties("factory.features")
-public record FeatureProperties(@DefaultValue("false") boolean projects) {}
+public record FeatureProperties(
+    @DefaultValue("false") boolean projects, @DefaultValue("false") boolean specs) {}

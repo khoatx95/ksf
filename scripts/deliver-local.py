@@ -19,6 +19,8 @@ Usage: python3 scripts/deliver-local.py <service>
    volume) and restores that backup in a restore drill (scripts/restore-drill.py). Then deploys the
    digest with Docker Compose, waits for the health check and runs smoke tests. On failure it redeploys the previous digest and keeps the data, which the previous
    release was shown to handle (DEC-013 K32 Q3), and exits 1; the backup stays for a manual restore.
+   A service with object storage (DEC-017) gets its bucket, its objects are backed up with the
+   database (scripts/object_storage.py) and the restore drill restores both.
 7. Records the deployed and previous digest in deploy/local/.state/ and tags the commit
    `<service>-v<version>` in the local Git repository with an annotated tag that carries the
    release notes (scripts/changelog.py, DEC-013 K27); it pushes nothing.
@@ -49,6 +51,7 @@ import urllib.request
 import uuid
 
 import changelog
+import object_storage
 import release_version
 import verification_mode as verification
 
@@ -76,14 +79,19 @@ SAFE = re.compile(r"^[A-Za-z0-9+/=_.-]+$")
 #               Flyway, data-only runtime role for the service, DEC-013 K26 Q1), "backups" (the volume,
 #               DEC-013 K26 Q2) and "network" (the internal network that only the service and its
 #               database join, DEC-013 K9), all as declared in deploy/local/compose.yaml;
+#   "objects":  optional object storage (DEC-017): "container" and "port" of the store, "bucket",
+#               "image" (the one Compose runs), "network" (only the service and its store join),
+#               "backups" (the volume), "accessKey" and "secretKey" (names of secrets), "table" and
+#               "listing" (SQL giving "<key> <SHA-256>" of every object that must be restorable);
 #   "test":     settings of its throwaway test stack (scripts/test-deployed.py).
 SERVICES = {
     "factory": {
         "image": "FACTORY_IMAGE",
         # Keycloak, the single sign-on provider of the stack (DEC-016), has its secrets here too.
         "secrets": {"FACTORY_DB_PASSWORD": "password", "FACTORY_DB_RUNTIME_PASSWORD": "password",
-                    "KEYCLOAK_DB_PASSWORD": "password", "KEYCLOAK_ADMIN_PASSWORD": "password"},
-        "settings": {"FACTORY_FEATURES_PROJECTS": "true"},
+                    "KEYCLOAK_DB_PASSWORD": "password", "KEYCLOAK_ADMIN_PASSWORD": "password",
+                    "FACTORY_STORE_ACCESS_KEY": "password", "FACTORY_STORE_SECRET_KEY": "password"},
+        "settings": {"FACTORY_FEATURES_PROJECTS": "true", "FACTORY_FEATURES_SPECS": "true"},
         "sbom": "/app/META-INF/sbom/application.cdx.json",
         "health": "http://127.0.0.1:18100/actuator/health",
         "smoke": ["http://127.0.0.1:18100/actuator/health/readiness"],
@@ -91,6 +99,16 @@ SERVICES = {
                      "ownerSecret": "FACTORY_DB_PASSWORD", "runtime": "factory_app",
                      "runtimeSecret": "FACTORY_DB_RUNTIME_PASSWORD", "backups": "factory-db-backups",
                      "network": "factory-data"},
+        "objects": {"container": "factory-store", "port": "8333", "bucket": "factory-artifacts",
+                    "image": "chrislusf/seaweedfs:4.59@sha256:"
+                             "99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef",
+                    "network": "factory-objects", "backups": "factory-store-backups",
+                    "accessKey": "FACTORY_STORE_ACCESS_KEY", "secretKey": "FACTORY_STORE_SECRET_KEY",
+                    "table": "artifact",
+                    # Content that expired or is being deleted is not part of a backup (PRD-002 FR-006).
+                    "listing": "select 'projects/' || project_id || '/artifacts/' || id || ' ' || sha256 "
+                               "from artifact where content_deleted_at is null and expired_at is null "
+                               "and (expires_at is null or expires_at > now()) order by 1"},
         "test": {
             "port": "28100",
             # Callers the end-to-end tests sign in as, each with its realm roles.
@@ -290,6 +308,41 @@ def backup(sh, env, database, label):
     return name
 
 
+def provision_bucket(sh, env, objects, project=None):
+    """Start the object store and create its bucket if it is missing."""
+    compose(sh, env, "up", "-d", "--wait", objects["container"], project=project)
+    compose(sh, env, "exec", "-T", objects["container"], "sh", "-c", object_storage.bucket_script(objects),
+            project=project)
+
+
+def object_listing(sh, env, database, objects):
+    """The "<key> <SHA-256>" lines of the objects the database names; empty before the schema has them."""
+    command = ["docker", "run", "--rm", "-i", "--network", f"{PROJECT}_{database['network']}",
+               "-e", "PGPASSWORD", DATABASE_IMAGE, "psql", "-X", "-v", "ON_ERROR_STOP=1", "-At", "-q",
+               "-h", database["container"], "-U", database["owner"], "-d", database["name"]]
+
+    def query(sql):
+        return sh.run(command, env={"PGPASSWORD": env[database["ownerSecret"]]}, input=sql).stdout.strip()
+
+    if query(f"select to_regclass('public.{objects['table']}') is not null") != "t":
+        return ""
+    return query(objects["listing"])
+
+
+def backup_all(sh, env, config, label):
+    """Back up the database and, after it, the objects it names; returns the dump's name."""
+    database, objects = config["database"], config.get("objects")
+    saved = backup(sh, env, database, label)
+    if objects:
+        try:
+            object_storage.backup(sh, env, objects, f"{PROJECT}_{objects['network']}",
+                                  f"{PROJECT}_{objects['backups']}",
+                                  object_listing(sh, env, database, objects), saved)
+        except object_storage.ObjectStorageError as error:
+            raise DeliveryError(str(error)) from None
+    return saved
+
+
 def provenance(service, version, commit, started):
     """An SLSA v1 provenance predicate: what was built, from which commit, by which builder."""
     return {
@@ -416,7 +469,9 @@ def deliver(service, sh=None, say=print):
     say("- database: runtime role and backup")
     compose(sh, env, "up", "-d", "--wait", database["container"])
     provision_runtime_role(sh, env, database)
-    saved = backup(sh, env, database, f"before-{version}")
+    if config.get("objects"):
+        provision_bucket(sh, env, config["objects"])
+    saved = backup_all(sh, env, config, f"before-{version}")
     say(f"  backup {saved} in volume {PROJECT}_{database['backups']}")
 
     say("- restore drill of the backup")

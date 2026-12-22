@@ -1,8 +1,10 @@
 # factory
 
 The control plane of the AI Software Factory: who may use it, which projects they belong to and who
-changed what ([PRD-001](../../docs/prd/PRD-001-access-and-projects.md)). Later milestones add to
-this service ([roadmap](../../docs/prd/ROADMAP.md)).
+changed what ([PRD-001](../../docs/prd/PRD-001-access-and-projects.md)). It keeps each version of a
+project's input, and the artifacts later milestones produce, with their retention
+([PRD-002](../../docs/prd/PRD-002-versioned-specs-and-storage.md)). Later milestones add to this
+service ([roadmap](../../docs/prd/ROADMAP.md)).
 
 People sign in at a single sign-on provider over OpenID Connect; factory validates the access token
 and stores no password. The local deployment runs Keycloak
@@ -15,16 +17,20 @@ Base package `com.kbi.factory`, one Maven module,
 
 | Package | Content |
 |---|---|
-| `domain.model`, `domain.exception` | Projects, members, roles, audit events and their rules |
+| `domain.model`, `domain.exception` | Projects, members, roles, input versions, artifacts and their retention, audit events |
 | `application.port.in`, `application.service` | The use cases; `ProjectAccess` is the one place that decides who may do what |
 | `application.port.out`, `application.model` | What the use cases need and exchange |
-| `adapter.in.web` | REST controller, request and response types, error answers |
-| `adapter.out.persistence` | JPA entities, repositories and the transactional store |
-| `adapter.out.logging`, `.metrics`, `.tracing` | Audit log lines, business counters, the trace ID |
+| `adapter.in.web` | REST controllers, request and response types, error answers |
+| `adapter.in.scheduling` | The hourly purge of expired artifact content |
+| `adapter.out.persistence` | JPA entities, repositories, the transactional stores and object storage over the S3 API |
+| `adapter.out.crypto`, `.logging`, `.metrics`, `.tracing` | SHA-256 digests, audit log lines, business counters, the trace ID |
 | `bootstrap` | Entry point, configuration, security and wiring |
 
-Data: PostgreSQL tables `project`, `project_member` and the append-only `audit_event`, changed only
-by the Flyway migrations in `src/main/resources/db/migration`.
+Data: PostgreSQL tables `project`, `project_member`, `input_sequence`, `input_version`, `artifact`
+and the append-only `audit_event`, changed only by the Flyway migrations in
+`src/main/resources/db/migration`; artifact content in object storage
+([DEC-017](../../knowledge/decisions/DEC-017-factory-object-storage-and-retention.md)), under
+`projects/<project id>/artifacts/<artifact id>`.
 
 ## API
 
@@ -35,15 +41,38 @@ Contract: [api/openapi.yaml](api/openapi.yaml).
 | `POST /v1/projects` | Any signed-in person; becomes its first administrator |
 | `GET /v1/projects`, `GET /v1/projects/{id}` | Members |
 | `PATCH /v1/projects/{id}`, `PUT /v1/projects/{id}/members` | Project administrators |
+| `POST /v1/projects/{id}/inputs` (`text/markdown`) | Members with the role `DEVELOPER` |
+| `GET /v1/projects/{id}/inputs`, `GET /v1/projects/{id}/inputs/{version}` | Members |
 
 - A project the caller does not belong to answers exactly like a missing one (404).
 - A change names the `version` it was based on; a stale one answers 409 and changes nothing.
 - A project has 1 to 100 members and at least one administrator.
 - A member is identified by the `sub` claim of their token.
+- An input is UTF-8 text of 1 byte to 1 MiB; a larger one answers 413. Each submission is a new
+  version, numbered from 1 within the project, and no stored version ever changes: the database role
+  of the service cannot update or delete one. A read returns the bytes as submitted, with their
+  SHA-256 digest as `ETag`.
+
+## Artifacts and retention
+
+Artifacts (build logs and code, up to 64 MiB) have no endpoint yet: later milestones store them
+through the use cases. Content is stored before its metadata, and every read checks the digest, so
+altered or missing content is an error and never returned.
+
+| Content | Deleted |
+|---|---|
+| Build log | 90 days after it was stored |
+| Code replaced by later code | 90 days after it was replaced; 365 days if an approval names it |
+| Inputs and current code | never |
+
+Every hour a job deletes what expired, keeps the metadata and digest, and writes one audit event per
+artifact; what fails is taken again by the next run. A later read reports the content as expired. The
+job runs whether or not the features are on.
 
 Every change to a project writes one audit event (who, what, project, target, trace ID) in the same
 transaction, and logs it. The service's database role can add and read events but not change or
-delete them; nothing purges them, so they outlive the required 365 days.
+delete them; nothing purges them, so they outlive the required 365 days. Submitting an input and
+storing, replacing, naming or deleting an artifact write one too.
 
 ## Configuration
 
@@ -55,12 +84,19 @@ delete them; nothing purges them, so they outlive the required 365 days.
 | `FACTORY_SECURITY_JWK_SET_URI` | Where the issuer's signing keys are fetched | none |
 | `FACTORY_SECURITY_AUDIENCE` | Audience every token must name | none |
 | `FACTORY_FEATURES_PROJECTS` | Whether the project endpoints exist | `false` (`true` in the local deployment) |
+| `FACTORY_FEATURES_SPECS` | Whether the input endpoints exist | `false` (`true` in the local deployment) |
+| `FACTORY_STORAGE_ENDPOINT` | S3-compatible object storage | none |
+| `FACTORY_STORAGE_ACCESS_KEY`, `_SECRET_KEY` | Its credentials | none |
+| `FACTORY_STORAGE_BUCKET`, `_REGION` | The bucket, which the deployment creates, and its region | `factory-artifacts`, `us-east-1` |
+| `FACTORY_STORAGE_MAX_INPUT_BYTES` | Largest input, at most 16 MiB | 1048576 |
+| `FACTORY_STORAGE_MAX_ARTIFACT_BYTES` | Largest artifact, at most 128 MiB | 67108864 |
+| `FACTORY_STORAGE_PURGE_CRON` | When expired content is deleted, in UTC (`-` for never) | `0 17 * * * *` |
 
 The service does not start without the required settings. It accepts RS256 tokens only.
 
 ## Build and test
 
-Java 21 and Docker (the integration tests use a PostgreSQL container).
+Java 21 and Docker (the integration tests use PostgreSQL and SeaweedFS containers).
 
 ```sh
 cd services/factory

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.kbi.factory.bootstrap.properties.FeatureProperties;
 import com.kbi.factory.bootstrap.properties.SecurityProperties;
+import com.kbi.factory.bootstrap.properties.StorageProperties;
 import java.util.Map;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -18,7 +19,11 @@ import org.springframework.core.env.SystemEnvironmentPropertySource;
 class ConfigurationIT {
 
   @Configuration(proxyBeanMethods = false)
-  @EnableConfigurationProperties({SecurityProperties.class, FeatureProperties.class})
+  @EnableConfigurationProperties({
+    SecurityProperties.class,
+    FeatureProperties.class,
+    StorageProperties.class
+  })
   static class BoundProperties {}
 
   private final ApplicationContextRunner runner =
@@ -29,7 +34,15 @@ class ConfigurationIT {
   private static final String[] REQUIRED = {
     "factory.security.issuer=https://sso.test/realms/factory",
     "factory.security.jwk-set-uri=https://sso.test/keys",
-    "factory.security.audience=factory-api"
+    "factory.security.audience=factory-api",
+    "factory.storage.endpoint=http://store.test:8333",
+    "factory.storage.region=us-east-1",
+    "factory.storage.bucket=factory-artifacts",
+    "factory.storage.access-key=access",
+    "factory.storage.secret-key=very-secret",
+    "factory.storage.max-input-bytes=1048576",
+    "factory.storage.max-artifact-bytes=67108864",
+    "factory.storage.purge-cron=0 17 * * * *"
   };
 
   @Test
@@ -41,6 +54,11 @@ class ConfigurationIT {
           SecurityProperties security = context.getBean(SecurityProperties.class);
           assertThat(security.issuer()).isEqualTo("https://sso.test/realms/factory");
           assertThat(context.getBean(FeatureProperties.class).projects()).isFalse();
+          assertThat(context.getBean(FeatureProperties.class).specs()).isFalse();
+          StorageProperties storage = context.getBean(StorageProperties.class);
+          assertThat(storage.maxInputBytes()).isEqualTo(1 << 20);
+          assertThat(storage.maxArtifactBytes()).isEqualTo(64 << 20);
+          assertThat(storage.toString()).doesNotContain("very-secret", "access");
         });
   }
 
@@ -61,6 +79,14 @@ class ConfigurationIT {
     runner
         .withPropertyValues(REQUIRED)
         .withPropertyValues("factory.features.projects=perhaps")
+        .run(context -> assertThat(context).hasFailed());
+    runner
+        .withPropertyValues(REQUIRED)
+        .withPropertyValues("factory.storage.secret-key=")
+        .run(context -> assertThat(context).hasFailed());
+    runner
+        .withPropertyValues(REQUIRED)
+        .withPropertyValues("factory.storage.max-input-bytes=0")
         .run(context -> assertThat(context).hasFailed());
   }
 

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.kbi.factory.support.Database;
+import com.kbi.factory.support.ObjectStorage;
 import com.kbi.factory.support.TokenIssuer;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -40,6 +41,7 @@ class GracefulShutdownIT {
         (name, value) -> arguments.add("--" + name + "=" + value.get());
     Database.shared().register(registry);
     TokenIssuer.shared().register(registry);
+    ObjectStorage.shared().register(registry);
     ConfigurableApplicationContext context =
         new SpringApplicationBuilder(FactoryApplication.class)
             .run(arguments.toArray(String[]::new));

@@ -25,7 +25,14 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** The whole application on MockMvc, with the real database and token validation. */
-@SpringBootTest(classes = FactoryApplication.class, properties = "factory.features.projects=true")
+@SpringBootTest(
+    classes = FactoryApplication.class,
+    properties = {
+      "factory.features.projects=true",
+      "factory.features.specs=true",
+      // No scheduled run interferes with a test; the purge tests start it themselves.
+      "factory.storage.purge-cron=-"
+    })
 @AutoConfigureMockMvc
 @AutoConfigureMetrics
 @AutoConfigureTracing(export = false)
@@ -41,6 +48,7 @@ public abstract class ApiTest {
   static void infrastructure(DynamicPropertyRegistry registry) {
     Database.shared().register(registry);
     TokenIssuer.shared().register(registry);
+    ObjectStorage.shared().register(registry);
   }
 
   /** A subject or name no other test uses, so tests do not depend on each other. */
@@ -92,6 +100,15 @@ public abstract class ApiTest {
             .andExpect(status().isCreated())
             .andReturn();
     return body(result).get("id").asString();
+  }
+
+  /** A member list in which one person administers and develops. */
+  protected static String administratorAndDeveloper(long version, String subject) {
+    return "{\"version\":"
+        + version
+        + ",\"members\":[{\"subject\":\""
+        + subject
+        + "\",\"roles\":[\"ADMINISTRATOR\",\"DEVELOPER\"]}]}";
   }
 
   /** A members request that keeps {@code administrator} and adds the others as developers. */

@@ -38,6 +38,14 @@ final class ProjectAccess {
     return project;
   }
 
+  Project requireDeveloper(Caller caller, ProjectId id) {
+    Project project = requireMember(caller, id);
+    if (project.member(caller.subject()).filter(Member::isDeveloper).isEmpty()) {
+      throw denied();
+    }
+    return project;
+  }
+
   private OperationNotPermittedException denied() {
     metrics.accessDenied();
     return new OperationNotPermittedException();

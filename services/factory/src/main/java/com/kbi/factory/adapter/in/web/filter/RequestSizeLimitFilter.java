@@ -14,18 +14,19 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.function.ToIntFunction;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /** Refuses request bodies above the limit with 413, whatever their declared length (INPUT-02). */
 public final class RequestSizeLimitFilter extends OncePerRequestFilter {
 
-  private final int maxBytes;
+  private final ToIntFunction<HttpServletRequest> limit;
   private final ProblemWriter writer;
 
-  /** Refuses bodies above the limit. */
-  public RequestSizeLimitFilter(int maxBytes, ProblemWriter writer) {
-    this.maxBytes = maxBytes;
+  /** Refuses bodies above the limit of their request. */
+  public RequestSizeLimitFilter(ToIntFunction<HttpServletRequest> limit, ProblemWriter writer) {
+    this.limit = limit;
     this.writer = writer;
   }
 
@@ -33,6 +34,7 @@ public final class RequestSizeLimitFilter extends OncePerRequestFilter {
   protected void doFilterInternal(
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
+    int maxBytes = limit.applyAsInt(request);
     if (request.getContentLengthLong() > maxBytes) {
       refuse(response);
       return;

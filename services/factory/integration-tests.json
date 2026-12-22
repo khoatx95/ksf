@@ -11,6 +11,7 @@
     "rbac",
     "relational-database",
     "rest-api",
+    "scheduled-job",
     "security"
   ],
   "notApplicable": {

@@ -24,4 +24,9 @@ public record Member(String subject, Set<ProjectRole> roles) {
   public boolean isAdministrator() {
     return roles.contains(ProjectRole.ADMINISTRATOR);
   }
+
+  /** Whether this member develops the project, and so may submit its inputs. */
+  public boolean isDeveloper() {
+    return roles.contains(ProjectRole.DEVELOPER);
+  }
 }

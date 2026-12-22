@@ -15,7 +15,7 @@
   <artifactId>factory</artifactId>
   <version>0.1.0</version>
   <name>factory</name>
-  <description>AI Software Factory: identity, projects and audit (PRD-001).</description>
+  <description>AI Software Factory: identity, projects, audit, versioned inputs and artifacts.</description>
 
   <properties>
     <java.version>21</java.version>
@@ -24,7 +24,20 @@
     <tomcat.version>11.0.29</tomcat.version>
     <rest-assured.version>7.0.1</rest-assured.version>
     <openapi-request-validator.version>3.0.0</openapi-request-validator.version>
+    <aws-sdk.version>2.61.5</aws-sdk.version>
   </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>software.amazon.awssdk</groupId>
+        <artifactId>bom</artifactId>
+        <version>${aws-sdk.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
 
   <dependencies>
     <dependency>
@@ -67,6 +80,29 @@
     <dependency>
       <groupId>org.jspecify</groupId>
       <artifactId>jspecify</artifactId>
+    </dependency>
+    <!-- The S3 API of object storage (DEC-017), over the JDK's HTTP client only. -->
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>s3</artifactId>
+      <exclusions>
+        <exclusion>
+          <groupId>software.amazon.awssdk</groupId>
+          <artifactId>apache-client</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>software.amazon.awssdk</groupId>
+          <artifactId>apache5-client</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>software.amazon.awssdk</groupId>
+          <artifactId>netty-nio-client</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>url-connection-client</artifactId>
     </dependency>
 
     <dependency>

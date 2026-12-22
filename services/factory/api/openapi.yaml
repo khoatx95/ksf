@@ -1,11 +1,12 @@
 openapi: 3.0.3
 info:
   title: factory API
-  version: 1.0.0
+  version: 1.1.0
   description: >-
-    Projects of the AI Software Factory (PRD-001). Every request needs an access token from the single
-    sign-on provider. A project the caller does not belong to answers exactly like a missing one. The
-    endpoints exist only while factory.features.projects is on.
+    Projects of the AI Software Factory (PRD-001) and the versioned inputs of a project (PRD-002).
+    Every request needs an access token from the single sign-on provider. A project the caller does
+    not belong to answers exactly like a missing one. The project endpoints exist only while
+    factory.features.projects is on, the input endpoints only while factory.features.specs is on.
   contact:
     name: factory maintainers
     url: https://github.com/khoatx95/ksf
@@ -17,6 +18,8 @@ security:
 tags:
   - name: projects
     description: Projects, their settings and members.
+  - name: inputs
+    description: The versioned text inputs of a project.
 paths:
   /v1/projects:
     post:
@@ -187,6 +190,131 @@ paths:
           $ref: '#/components/responses/UnsupportedMediaType'
         '500':
           $ref: '#/components/responses/InternalError'
+  /v1/projects/{projectId}/inputs:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+    post:
+      tags: [inputs]
+      operationId: submitInput
+      summary: Submit a project input
+      description: >-
+        Developers of the project only. The body is UTF-8 text of at most 1 MiB and is stored, byte
+        for byte, as a new version. A stored version never changes.
+      x-idempotency: repeatable
+      x-idempotency-reason: >-
+        Every submission is a version of its own; a repeated request stores the same text again and
+        changes no earlier version.
+      requestBody:
+        required: true
+        content:
+          text/markdown:
+            schema:
+              type: string
+              minLength: 1
+              maxLength: 1048576
+      responses:
+        '201':
+          description: The version was stored.
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Path of the new version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InputVersion'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    get:
+      tags: [inputs]
+      operationId: listInputs
+      summary: List the input versions of a project
+      description: Members of the project only. Versions in number order, without their text.
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Page size.
+        - name: cursor
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 600
+            pattern: '^[A-Za-z0-9_-]+$'
+          description: The nextCursor of the previous page.
+      responses:
+        '200':
+          description: One page of versions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InputPage'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/projects/{projectId}/inputs/{version}:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+        description: Number of the input version.
+    get:
+      tags: [inputs]
+      operationId: readInput
+      summary: Read one input version
+      description: Members of the project only.
+      responses:
+        '200':
+          description: The text exactly as it was submitted.
+          headers:
+            ETag:
+              schema:
+                type: string
+              description: The SHA-256 digest of the text, in quotes.
+            Content-Disposition:
+              schema:
+                type: string
+              description: An attachment named by the service, input-<version>.md.
+          content:
+            text/markdown:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
 components:
   securitySchemes:
     singleSignOn:
@@ -222,7 +350,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     NotFound:
-      description: No such project for this caller.
+      description: No such project for this caller, or no such version in it.
       content:
         application/problem+json:
           schema:
@@ -234,13 +362,13 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     TooLarge:
-      description: The request body is above 64 KiB.
+      description: The request body is above 1 MiB for an input, above 64 KiB for every other request.
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
     UnsupportedMediaType:
-      description: The body is not application/json.
+      description: The body does not have the media type the operation accepts.
       content:
         application/problem+json:
           schema:
@@ -354,6 +482,43 @@ components:
         nextCursor:
           type: string
           description: Present when more projects follow.
+    InputVersion:
+      type: object
+      required: [version, author, submittedAt, sha256, sizeBytes]
+      properties:
+        version:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Counts from 1 within the project.
+        author:
+          type: string
+          maxLength: 255
+          description: The sub claim of the person who submitted it.
+        submittedAt:
+          type: string
+          format: date-time
+        sha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: SHA-256 digest of the text.
+        sizeBytes:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 1048576
+    InputPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/InputVersion'
+        nextCursor:
+          type: string
+          description: Present when more versions follow.
     Problem:
       type: object
       description: RFC 9457 problem details.

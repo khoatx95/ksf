@@ -36,6 +36,8 @@ allowed_groups := {
 	# BCrypt cannot hash passwords longer than 72 bytes.
 	"org.springframework.security",
 	"org.bouncycastle",
+	# The AWS SDK's S3 client, for object storage through the S3 API (DEC-017).
+	"software.amazon.awssdk",
 }
 
 relational_dependencies := {

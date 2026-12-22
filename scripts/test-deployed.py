@@ -282,6 +282,8 @@ def test_service(service, image, everything, keep, previous=None):
             database = deliver.SERVICES[name]["database"]
             deliver.compose(sh, env, "up", "-d", "--wait", database["container"], project=project)
             deliver.provision_runtime_role(sh, env, database, project=project)
+            if objects := deliver.SERVICES[name].get("objects"):
+                deliver.provision_bucket(sh, env, objects, project=project)
         deliver.provision_prometheus(sh, env, project=project)
         for name in images:
             deliver.compose(sh, env, "up", "-d", "--wait", "--wait-timeout", "300", name, project=project)

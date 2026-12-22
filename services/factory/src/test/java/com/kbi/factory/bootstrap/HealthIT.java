@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.kbi.factory.support.Database;
+import com.kbi.factory.support.ObjectStorage;
 import com.kbi.factory.support.TokenIssuer;
 import java.time.Duration;
 import org.junit.jupiter.api.AfterAll;
@@ -32,6 +33,7 @@ class HealthIT {
   static void infrastructure(DynamicPropertyRegistry registry) {
     OWN.register(registry);
     TokenIssuer.shared().register(registry);
+    ObjectStorage.shared().register(registry);
     registry.add("spring.datasource.hikari.connection-timeout", () -> "1000");
   }
 

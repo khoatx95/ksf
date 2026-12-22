@@ -19,9 +19,12 @@ volume mounted read-only:
    Flyway history, constraint and index definitions, grants to the runtime role, and the row count
    and content digest of every table. Writes between the two fingerprints of the live database
    repeat the drill, at most 3 times.
-4. Measures the recovery point (the backup's age: what a restore now would lose) and the recovery
+4. For a service with object storage (DEC-017): restores the backup's object manifest into an empty
+   store of its own and checks that every object the restored database names is there with its
+   digest (PRD-002 AC-004).
+5. Measures the recovery point (the backup's age: what a restore now would lose) and the recovery
    time (the restore's duration; starting the service is not included).
-5. Drops both scratch databases, also when a step fails.
+6. Drops both scratch databases, also when a step fails.
 
 The report goes to build/reports/restore-drill/<service>.json. Passwords come from the environment
 (as scripts/deliver-local.py passes them) or the Keychain (`kbi-local/<NAME>`) and reach the
@@ -38,6 +41,9 @@ import re
 import sys
 
 REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "scripts"))
+import object_storage  # noqa: E402
+
 REPORTS = REPO / "build/reports/restore-drill"
 ATTEMPTS = 3
 IDENTIFIER = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -83,7 +89,20 @@ select 'digest', table_name::text,
 """
 
 
-def script(database, backup):
+def object_rows(objects):
+    """Shell lines that print `artifact|<key>|<digest>` for each object the restored copy names."""
+    if not objects:
+        return ""
+    if not IDENTIFIER.match(objects["table"]) or set('"$`\\') & set(objects["listing"]):
+        raise DrillError("unexpected characters in the object listing")
+    exists = f"select to_regclass('public.{objects['table']}') is not null"
+    return (f'if [ "$(psql -X $H -d "$drill" -qtAc "{exists}")" = t ]; then\n'
+            f'  psql -X $H -d "$drill" -v ON_ERROR_STOP=1 -qtAc "{objects["listing"]}" '
+            "| sed 's/^\\([^ ]*\\) /artifact|\\1|/'\n"
+            "fi\n")
+
+
+def script(database, backup, objects=None):
     """The drill inside the container. Names are checked identifiers; passwords stay in the environment."""
     for key in ("container", "name", "owner", "runtime"):
         if not IDENTIFIER.match(database[key].replace("-", "_")):
@@ -118,7 +137,7 @@ start=$(now)
 pg_restore $H --clean --if-exists --single-transaction --exit-on-error -d "$drill" "$backup"
 echo "time|restore|$(since "$start")"
 fingerprint "$drill" restored
-for table in $(psql -X $H -d "$drill" -qtAc "select table_name from information_schema.role_table_grants \\
+{object_rows(objects)}for table in $(psql -X $H -d "$drill" -qtAc "select table_name from information_schema.role_table_grants \\
     where table_schema = 'public' and grantee = '{runtime}' and privilege_type = 'SELECT' order by 1"); do
   echo "runtime|$table|$(PGPASSWORD="$RUNTIME_PASSWORD" psql -X -h {database['container']} -U {runtime} -d "$drill" \\
     -qtAc "select count(*) from $table")"
@@ -182,6 +201,23 @@ def problems(sections):
     return found
 
 
+def object_drill(sh, objects, sections):
+    """Restores the objects of the drilled backup into an empty store; returns (restored, problems)."""
+    named = sections.get("artifact", {})
+    if not objects or not named:
+        return 0, []
+    try:
+        manifest = object_storage.manifest_name(sections.get("backup", {}).get("file", ""))
+        restored = object_storage.drill(sh, objects, f"{deliver.PROJECT}_{objects['backups']}", manifest)
+    except object_storage.ObjectStorageError as error:
+        return 0, [str(error)]
+    missing = sorted(key for key, digest in named.items() if restored.get(key) != digest)
+    if missing:
+        return len(restored), [f"{len(missing)} object(s) the database names were not restored: "
+                               + ", ".join(missing[:5])]
+    return len(restored), []
+
+
 def number(value):
     try:
         return float(value)
@@ -189,7 +225,7 @@ def number(value):
         return None
 
 
-def report(service, sections, attempts, found, now):
+def report(service, sections, attempts, found, now, objects=0):
     backup, times = sections.get("backup", {}), sections.get("time", {})
     restored = sections.get("restored", {})
     modified = number(backup.get("modified"))
@@ -210,6 +246,7 @@ def report(service, sections, attempts, found, now):
         "recoveryTimeSeconds": number(times.get("restore")),
         "roundTrip": {"dumpSeconds": number(times.get("dump")), "restoreSeconds": number(times.get("round-trip-restore"))},
         "flyway": [of_kind(restored, "flyway")[rank] for rank in sorted(of_kind(restored, "flyway"), key=int)],
+        "objectsRestored": objects,
         "rows": {table: int(count) for table, count in sorted(of_kind(restored, "rows").items()) if count.isdigit()},
     }
 
@@ -226,11 +263,12 @@ def drill(service, backup=None, sh=None, say=print, now=lambda: datetime.now(tim
     if service not in deliver.SERVICES:
         raise DrillError(f"unknown service {service}; deployed: {', '.join(deliver.SERVICES)}")
     database = deliver.SERVICES[service]["database"]
+    objects = deliver.SERVICES[service].get("objects")
     env = {"PGPASSWORD": secret(sh, database["ownerSecret"]), "RUNTIME_PASSWORD": secret(sh, database["runtimeSecret"])}
     command = ["docker", "run", "--rm", "--network", f"{deliver.PROJECT}_{database['network']}",
                "-e", "PGPASSWORD", "-e", "RUNTIME_PASSWORD",
                "-v", f"{deliver.PROJECT}_{database['backups']}:/backups:ro", deliver.DATABASE_IMAGE,
-               "sh", "-c", script(database, backup)]
+               "sh", "-c", script(database, backup, objects)]
     for attempt in range(1, ATTEMPTS + 1):
         result = sh.run(command, env=env, check=False)
         sections = parse(result.stdout)
@@ -245,7 +283,10 @@ def drill(service, backup=None, sh=None, say=print, now=lambda: datetime.now(tim
                 found.append(f"the live database changed during each of {ATTEMPTS} attempts; the round trip is unproven")
             break
         say(f"  the live database changed during attempt {attempt}; repeating the drill")
-    outcome = report(service, sections, attempt, found, now())
+    restored = 0
+    if not found:
+        restored, found = object_drill(sh, objects, sections)
+    outcome = report(service, sections, attempt, found, now(), restored)
     REPORTS.mkdir(parents=True, exist_ok=True)
     (REPORTS / f"{service}.json").write_text(json.dumps(outcome, indent=2) + "\n", encoding="utf-8")
     return outcome
@@ -275,7 +316,7 @@ def main(argv):
     print(f"  recovery point {outcome['recoveryPointSeconds']} s, recovery time {outcome['recoveryTimeSeconds']} s "
           f"(restore only); round trip: dump {outcome['roundTrip']['dumpSeconds']} s, "
           f"restore {outcome['roundTrip']['restoreSeconds']} s")
-    print(f"  rows: {outcome['rows']}")
+    print(f"  rows: {outcome['rows']}; objects restored: {outcome['objectsRestored']}")
     for problem in outcome["problems"]:
         print(f"ERROR: {problem}")
     print(f"Report: {(REPORTS / (args[0] + '.json')).relative_to(REPO)}")

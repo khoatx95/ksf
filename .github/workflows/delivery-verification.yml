@@ -26,6 +26,8 @@ jobs:
         run: python3 scripts/verification_mode.py run --name "Verify release versions and the delivery script" -- python3 scripts/test-deliver-local.py
       - name: Verify the restore drill
         run: python3 scripts/verification_mode.py run --name "Verify the restore drill" -- python3 scripts/test-restore-drill.py
+      - name: Verify backup and restore with object storage
+        run: python3 scripts/verification_mode.py run --name "Verify backup and restore with object storage" -- python3 scripts/test-backup.py
 
   image:
     runs-on: ubuntu-latest

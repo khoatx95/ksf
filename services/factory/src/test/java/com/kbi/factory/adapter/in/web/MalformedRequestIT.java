@@ -1,10 +1,13 @@
 package com.kbi.factory.adapter.in.web;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.kbi.factory.bootstrap.FactoryApplication;
 import com.kbi.factory.support.Database;
+import com.kbi.factory.support.ObjectStorage;
 import com.kbi.factory.support.TokenIssuer;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -35,6 +38,7 @@ class MalformedRequestIT {
   static void infrastructure(DynamicPropertyRegistry registry) {
     Database.shared().register(registry);
     TokenIssuer.shared().register(registry);
+    ObjectStorage.shared().register(registry);
   }
 
   private HttpResponse<String> send(String method, String path, String contentType)
@@ -94,5 +98,30 @@ class MalformedRequestIT {
 
     assertThat(response.statusCode()).isEqualTo(400);
     assertThat(response.headers().firstValue("Content-Type")).contains("application/problem+json");
+  }
+
+  @Test
+  @Tag("INPUT-02")
+  void answersTooLargeInputWithStatusOverTheNetwork() throws Exception {
+    URI inputs =
+        URI.create("http://127.0.0.1:" + port + "/v1/projects/" + UUID.randomUUID() + "/inputs");
+    byte[] tooLarge = "x".repeat(8 << 20).getBytes(UTF_8);
+
+    // With its length declared and, as a stream, without it.
+    for (HttpRequest.BodyPublisher body :
+        List.of(
+            HttpRequest.BodyPublishers.ofByteArray(tooLarge),
+            HttpRequest.BodyPublishers.ofInputStream(() -> new ByteArrayInputStream(tooLarge)))) {
+      HttpRequest request =
+          HttpRequest.newBuilder(inputs)
+              .header("Authorization", "Bearer " + TokenIssuer.shared().token("large"))
+              .header("Content-Type", "text/markdown")
+              .POST(body)
+              .build();
+      try (HttpClient client = HttpClient.newHttpClient()) {
+        assertThat(client.send(request, HttpResponse.BodyHandlers.ofString()).statusCode())
+            .isEqualTo(413);
+      }
+    }
   }
 }

@@ -8,18 +8,19 @@ For the local deployment on Docker Compose ([deploy/local](../../deploy/local/RE
 |---|---|---|
 | `factory` | `http://127.0.0.1:18100` | none of its own |
 | `factory-db` (PostgreSQL) | only `factory` reaches it | volume `kbi-local_factory-db-data` |
+| `factory-store` (SeaweedFS, S3 API) | only `factory` reaches it | volume `kbi-local_factory-store-data` |
 | `keycloak` (single sign-on) | `http://127.0.0.1:18180`, realm `factory` | none of its own |
 | `keycloak-db` (PostgreSQL) | only `keycloak` reaches it | volume `kbi-local_keycloak-db-data` |
 
-`factory` needs `factory-db` to be ready, and Keycloak to check tokens: it fetches the signing keys
-on the first request and caches them.
+`factory` needs `factory-db` and `factory-store` to be ready, and Keycloak to check tokens: it
+fetches the signing keys on the first request and caches them.
 
 ## Start and stop
 
 ```sh
 python3 scripts/deliver-local.py factory                         # deploy the committed version
 docker compose -f deploy/local/compose.yaml stop factory keycloak   # stop, keeping the data
-docker start kbi-local-keycloak-db-1 kbi-local-factory-db-1 \
+docker start kbi-local-keycloak-db-1 kbi-local-factory-db-1 kbi-local-factory-store-1 \
   kbi-local-keycloak-1 kbi-local-factory-1                       # start again
 ```
 
@@ -53,12 +54,15 @@ The realm is imported only when it does not exist: a change to
   message `audit event`, refused requests `security event`.
 - Traces: Jaeger at `http://127.0.0.1:16686`, service `factory`. An error answer carries the trace ID.
 - Metrics and SLO alerts: Prometheus at `http://127.0.0.1:19090`, job `kbi/factory`; business
-  counters `kbi.factory.projects.created` and `kbi.factory.access.denied`.
+  counters `kbi.factory.projects.created`, `kbi.factory.access.denied`,
+  `kbi.factory.specs.versions` and `kbi.factory.artifacts.bytes`.
+- Retention: the log message `deleted expired artifact content` counts what a run deleted;
+  `expired artifact content not deleted; the next run retries` names what it could not.
 - Who changed a project (there is no API for it yet):
 
   ```sh
   docker exec kbi-local-factory-db-1 psql -U factory -d factory -c \
-    "select occurred_at, actor_subject, action_name, target from audit_event
+    "select occurred_at, actor_subject, action_name, target_resource from audit_event
      where project_id = '<id>' order by occurred_at"
   ```
 
@@ -70,17 +74,57 @@ The realm is imported only when it does not exist: a change to
 | 401 only after Keycloak was reinstalled | New signing keys: restart `factory`. |
 | 404 for a project that exists | The caller is not a member of it. |
 | 404 on every `/v1/projects` request | `FACTORY_FEATURES_PROJECTS` is not `true`. |
+| 404 on every `/inputs` request of a project you can read | `FACTORY_FEATURES_SPECS` is not `true`. |
+| 403 when submitting an input | The caller is a member without the role `DEVELOPER`. |
+| 413 `REQUEST_TOO_LARGE` | An input above 1 MiB, or another request above 64 KiB. |
+| `Object storage failed` in the log | `factory-store` is down or refuses the credentials: `docker logs kbi-local-factory-store-1`. After a stall it may refuse writes for a few seconds. |
 | 409 `CONCURRENT_CHANGE` | Someone changed the project: read it again and retry with its `version`. |
 | `factory` restarts with `password authentication failed` | The Keychain item and the database volume disagree; set the role's password to the Keychain value with `psql` in `factory-db`. |
 | `keycloak` is unhealthy | `docker logs kbi-local-keycloak-1`; the first start creates the schema and takes a few minutes. |
 
 ## Backup and restore
 
-- `factory-db`: delivery writes a `pg_dump` to the volume `kbi-local_factory-db-backups` before every
-  deployment, keeps 5 and restores it in a drill
-  ([Data](../../deploy/local/README.md#data)). Restore with `pg_restore --clean --if-exists
-  --single-transaction` from a container on the network `kbi-local_factory-data` that mounts that
-  volume, with `factory` stopped.
+A backup of `factory` is a `pg_dump` in the volume `kbi-local_factory-db-backups` and, beside it, a
+copy of every artifact the database names in `kbi-local_factory-store-backups`, listed in a manifest
+of the dump's name. Delivery writes one before every deployment; the last 5 are kept
+([Data](../../deploy/local/README.md#data)). Both volumes are on this machine: they protect against
+a damaged volume or a bad change, not against losing the machine.
+
+```sh
+python3 scripts/backup.py factory                 # back up now (the deployment must be running)
+python3 scripts/backup.py factory --schedule      # back up at least every 24 hours (once per machine)
+python3 scripts/restore-drill.py factory          # prove that the newest backup restores
+```
+
+**Schedule the backups once** after the first delivery: nothing else takes one between deliveries.
+`--schedule` installs a macOS LaunchAgent that looks every hour and backs up when the newest dump is
+older than 23 hours; it needs the machine on, you signed in and Docker running. Its log is
+`~/Library/Logs/kbi-backup-factory.log`; `--unschedule` removes it.
+
+Restore, into the running deployment or an empty one (deliver `factory` first on a new machine):
+
+1. Stop the service: `docker stop kbi-local-factory-1`.
+2. Choose the backup: `docker run --rm -v kbi-local_factory-db-backups:/backups:ro alpine ls /backups`.
+3. Restore the database from a container on its network (`<file>.dump` is the chosen backup):
+
+   ```sh
+   export PGPASSWORD="$(security find-generic-password -a "$USER" -s kbi-local/FACTORY_DB_PASSWORD -w)"
+   docker run --rm --network kbi-local_factory-data -e PGPASSWORD \
+     -v kbi-local_factory-db-backups:/backups:ro \
+     postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73 \
+     pg_restore -h factory-db -U factory -d factory --clean --if-exists --single-transaction \
+     --exit-on-error /backups/<file>.dump
+   unset PGPASSWORD
+   ```
+
+4. Restore the artifacts of the same backup; each is read back against its digest:
+   `python3 scripts/backup.py factory --restore-objects <file>.manifest`
+5. Start the service: `docker start kbi-local-factory-1`.
+
+Content that expired after the backup is restored with it and deleted again by the next purge. Content
+that expired before stays out: it is deleted from the backups as old manifests are dropped, at most 5
+backups later.
+
 - `keycloak-db` is **not backed up by delivery**. Project membership refers to Keycloak user IDs, so
   losing it orphans every membership. Back it up before changing Keycloak:
 
@@ -106,6 +150,7 @@ the new schema before every deployment, so the data stays.
 |---|---|---|
 | `FACTORY_DB_PASSWORD` | Flyway, backups | `alter role factory password` in `factory-db`, update the item, deploy again |
 | `FACTORY_DB_RUNTIME_PASSWORD` | `factory` | update the item and deploy again: delivery sets the role's password |
+| `FACTORY_STORE_ACCESS_KEY`, `FACTORY_STORE_SECRET_KEY` | `factory`, `factory-store`, backups | update the items and deploy again: both containers are recreated with them |
 | `KEYCLOAK_DB_PASSWORD` | `keycloak` | `alter role keycloak password` in `keycloak-db`, update the item, deploy again |
 | `KEYCLOAK_ADMIN_PASSWORD` | first start only | change the password in the Keycloak console, then update the item |
 

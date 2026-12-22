@@ -5,9 +5,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.kbi.factory.adapter.in.scheduling.ArtifactPurgeScheduler;
+import com.kbi.factory.adapter.in.web.controller.InputController;
 import com.kbi.factory.adapter.in.web.controller.ProjectController;
 import com.kbi.factory.support.Database;
+import com.kbi.factory.support.ObjectStorage;
 import com.kbi.factory.support.TokenIssuer;
+import java.util.UUID;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,6 +34,7 @@ class FeatureFlagIT {
   static void infrastructure(DynamicPropertyRegistry registry) {
     Database.shared().register(registry);
     TokenIssuer.shared().register(registry);
+    ObjectStorage.shared().register(registry);
   }
 
   @Test
@@ -48,5 +53,18 @@ class FeatureFlagIT {
         .andExpect(status().isNotFound());
     mvc.perform(get("/v1/projects")).andExpect(status().isUnauthorized());
     mvc.perform(get("/actuator/health")).andExpect(status().isOk());
+  }
+
+  @Test
+  @Tag("CFG-007")
+  void hasNoInputApiButStillPurgesExpiredContent() throws Exception {
+    assertThat(context.getBeanNamesForType(InputController.class)).isEmpty();
+    String token = TokenIssuer.shared().token("admin");
+    mvc.perform(
+            get("/v1/projects/{id}/inputs", UUID.randomUUID())
+                .header("Authorization", "Bearer " + token))
+        .andExpect(status().isNotFound());
+    // Retention applies to what is stored, whether or not the feature is on.
+    assertThat(context.getBeanNamesForType(ArtifactPurgeScheduler.class)).hasSize(1);
   }
 }

@@ -9,6 +9,8 @@ import com.kbi.factory.application.model.command.UpdateProjectSettingsCommand;
 import com.kbi.factory.application.model.identity.Caller;
 import com.kbi.factory.application.model.query.ListProjectsQuery;
 import com.kbi.factory.application.model.result.ProjectPage;
+import com.kbi.factory.application.service.ports.AccessPorts;
+import com.kbi.factory.application.service.ports.AuditPorts;
 import com.kbi.factory.domain.exception.ConcurrentProjectChangeException;
 import com.kbi.factory.domain.exception.OperationNotPermittedException;
 import com.kbi.factory.domain.exception.ProjectNotFoundException;
@@ -32,7 +34,9 @@ class ProjectServiceTest {
 
   private final InMemoryPorts ports = new InMemoryPorts();
   private final ProjectService service =
-      new ProjectService(ports, ports, () -> "trace", ports, Clock.fixed(NOW, ZoneOffset.UTC));
+      new ProjectService(
+          new AccessPorts(ports, ports),
+          new AuditPorts(ports, () -> "trace", Clock.fixed(NOW, ZoneOffset.UTC)));
   private final Caller admin = new Caller("ann");
 
   private Project create(String name) {

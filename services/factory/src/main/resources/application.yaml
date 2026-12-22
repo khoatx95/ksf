@@ -1,5 +1,6 @@
 # Settings shared by every environment; environments differ only through environment variables
-# (SPRING_DATASOURCE_*, SPRING_FLYWAY_*, FACTORY_SECURITY_*, FACTORY_FEATURES_*) (DEC-013 K11 Q13c).
+# (SPRING_DATASOURCE_*, SPRING_FLYWAY_*, FACTORY_SECURITY_*, FACTORY_FEATURES_*, FACTORY_STORAGE_*)
+# (DEC-013 K11 Q13c).
 spring:
   application:
     name: factory
@@ -67,3 +68,12 @@ logging:
 factory:
   features:
     projects: false
+    specs: false
+  storage:
+    # Endpoint and keys come from FACTORY_STORAGE_* (DEC-017).
+    region: us-east-1
+    bucket: factory-artifacts
+    max-input-bytes: 1048576
+    max-artifact-bytes: 67108864
+    # Hourly, so expired content is gone well within 24 hours (PRD-002 NFR-003).
+    purge-cron: "0 17 * * * *"

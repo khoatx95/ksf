@@ -198,6 +198,10 @@ services:
       FACTORY_SECURITY_JWK_SET_URI: http://keycloak:8080/realms/factory/protocol/openid-connect/certs
       FACTORY_SECURITY_AUDIENCE: factory-api
       FACTORY_FEATURES_PROJECTS: ${FACTORY_FEATURES_PROJECTS:-false}
+      FACTORY_FEATURES_SPECS: ${FACTORY_FEATURES_SPECS:-false}
+      FACTORY_STORAGE_ENDPOINT: http://factory-store:8333
+      FACTORY_STORAGE_ACCESS_KEY: ${FACTORY_STORE_ACCESS_KEY}
+      FACTORY_STORAGE_SECRET_KEY: ${FACTORY_STORE_SECRET_KEY}
       MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
       MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "true"
       MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://prometheus:9090/api/v1/otlp/v1/metrics
@@ -205,6 +209,8 @@ services:
       - "127.0.0.1:${FACTORY_PORT:-18100}:8080"
     depends_on:
       factory-db:
+        condition: service_healthy
+      factory-store:
         condition: service_healthy
       keycloak:
         condition: service_healthy
@@ -234,6 +240,50 @@ services:
     networks:
       - services
       - factory-data
+      - factory-objects
+
+  # Object storage of the factory's artifacts (DEC-017): SeaweedFS behind its S3 API, on a network
+  # that only the factory joins. Its master, volume and filer servers listen on loopback, so only the
+  # authenticated S3 port is reachable. The bucket is created by scripts/deliver-local.py.
+  factory-store:
+    image: chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
+    user: "1000:1000"
+    environment:
+      FACTORY_STORE_ACCESS_KEY: ${FACTORY_STORE_ACCESS_KEY}
+      FACTORY_STORE_SECRET_KEY: ${FACTORY_STORE_SECRET_KEY}
+    # The image's own entry point starts as root to drop privileges; this container never is root.
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        set -eu
+        umask 077
+        printf '{"identities":[{"name":"factory","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Read:factory-artifacts","Write:factory-artifacts","List:factory-artifacts"]}]}' \
+          "$$FACTORY_STORE_ACCESS_KEY" "$$FACTORY_STORE_SECRET_KEY" > /tmp/s3.json
+        exec weed server -dir=/data -ip=127.0.0.1 -ip.bind=127.0.0.1 -master.telemetry=false \
+          -s3 -s3.ip.bind=0.0.0.0 -s3.port.iceberg=0 -s3.config=/tmp/s3.json
+    volumes:
+      - factory-store-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8333/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "0.5"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - factory-objects
 
   factory-db:
     image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
@@ -354,12 +404,15 @@ networks:
   events:
   factory-data:
     internal: true
+  factory-objects:
+    internal: true
   keycloak-data:
     internal: true
 
 volumes:
   factory-db-data:
   factory-db-backups:
+  factory-store-data:
   keycloak-db-data:
   registry-data:
   # 30 days of metrics (DEC-013 K38 Q2).

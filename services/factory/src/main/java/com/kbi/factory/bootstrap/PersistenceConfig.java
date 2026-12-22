@@ -1,7 +1,11 @@
 package com.kbi.factory.bootstrap;
 
+import com.kbi.factory.adapter.out.persistence.adapter.ArtifactStoreAdapter;
+import com.kbi.factory.adapter.out.persistence.adapter.InputStoreAdapter;
 import com.kbi.factory.adapter.out.persistence.adapter.ProjectStoreAdapter;
+import com.kbi.factory.adapter.out.persistence.repository.ArtifactRepository;
 import com.kbi.factory.adapter.out.persistence.repository.AuditEventRepository;
+import com.kbi.factory.adapter.out.persistence.repository.InputVersionRepository;
 import com.kbi.factory.adapter.out.persistence.repository.ProjectMemberRepository;
 import com.kbi.factory.adapter.out.persistence.repository.ProjectRepository;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
@@ -24,5 +28,21 @@ class PersistenceConfig {
       PlatformTransactionManager transactionManager) {
     return new ProjectStoreAdapter(
         projects, members, events, new TransactionTemplate(transactionManager));
+  }
+
+  @Bean
+  InputStoreAdapter inputStore(
+      InputVersionRepository versions,
+      AuditEventRepository events,
+      PlatformTransactionManager transactionManager) {
+    return new InputStoreAdapter(versions, events, new TransactionTemplate(transactionManager));
+  }
+
+  @Bean
+  ArtifactStoreAdapter artifactStore(
+      ArtifactRepository artifacts,
+      AuditEventRepository events,
+      PlatformTransactionManager transactionManager) {
+    return new ArtifactStoreAdapter(artifacts, events, new TransactionTemplate(transactionManager));
   }
 }

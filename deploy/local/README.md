@@ -26,7 +26,8 @@ The script:
    the release deployed now against the schema the new digest migrated
    ([DEC-013](../../knowledge/decisions/DEC-013-kept-factory-rules.md#rules-kept-from-deleted-records) K32 Q2);
 5. signs it with Cosign, attests its SBOM and SLSA build provenance, and verifies all three;
-6. creates or updates the database's runtime role, backs the database up, deploys the digest with
+6. creates or updates the database's runtime role and, for a service with object storage, its
+   bucket, backs the database and its objects up, deploys the digest with
    Compose, waits for the health check and runs smoke tests; on failure it redeploys the previous
    digest and keeps the data, which the previous release was shown to handle (DEC-013 K32 Q3);
 7. records the deployed and previous digest in `deploy/local/.state/` and tags the commit
@@ -58,7 +59,7 @@ written to a file or put on a command line.
 
 | Service | Address | Notes |
 |---|---|---|
-| factory | `http://127.0.0.1:18100` | The control plane ([runbook](../../services/factory/RUNBOOK.md)); database `factory-db`, volumes `kbi-local_factory-db-data` and `-backups`; the throwaway test stack publishes it on `127.0.0.1:28100` |
+| factory | `http://127.0.0.1:18100` | The control plane ([runbook](../../services/factory/RUNBOOK.md)); database `factory-db`, volumes `kbi-local_factory-db-data` and `-backups`; object storage `factory-store` (SeaweedFS, [DEC-017](../../knowledge/decisions/DEC-017-factory-object-storage-and-retention.md)), volumes `kbi-local_factory-store-data` and `-backups`; the throwaway test stack publishes it on `127.0.0.1:28100` |
 | Keycloak | `http://127.0.0.1:18180` | Single sign-on of factory ([DEC-016](../../knowledge/decisions/DEC-016-factory-identity.md)), image built from `keycloak/`; database `keycloak-db`, volume `kbi-local_keycloak-db-data`, not backed up by delivery; the throwaway test stack publishes it on `127.0.0.1:28180` |
 | Mailpit | `http://127.0.0.1:18025` | The SMTP server of the stack (`mailpit:1025`): keeps the newest 500 mails in memory, nothing leaves the machine. The throwaway test stack publishes it on `127.0.0.1:28025` |
 | Kafka | `127.0.0.1:19094` | Apache Kafka 4.4, one KRaft node, volume `kbi-local_kafka-data`; services reach it as `kafka:9092` on the `events` network; no authentication until a hosted environment exists ([DEC-010](../../knowledge/decisions/DEC-010-sfpm-done-by-events.md) Q5); the throwaway test stack publishes it on `127.0.0.1:29094` |
@@ -83,7 +84,10 @@ case (`ORDERS_TOKEN_ISSUER` for `orders`), unless a framework or image defines t
   migrates as the owner `<name>`; the service connects as `<name>_app`, which cannot create, alter,
   drop or truncate anything. The script creates the role; migrations grant it data access.
 - **Backups** (Q2): before each deployment, `pg_dump` writes a custom-format dump to the volume
-  `kbi-local_<name>-db-backups`; the last 5 are kept. The recovery point is the last delivery.
+  `kbi-local_<name>-db-backups`; the last 5 are kept. The recovery point is the last backup: the
+  last delivery, or at most 24 hours ago with scheduled backups
+  (`python3 scripts/backup.py <name> --schedule`,
+  [PRD-002](../../docs/prd/PRD-002-versioned-specs-and-storage.md) NFR-002).
   Then a restore drill (`python3 scripts/restore-drill.py <name> [--backup <file>]`) restores
   that backup into the scratch database `<name>_restore_drill`, checks its Flyway history and the
   runtime role's grants and reads, dumps and restores the live database into
@@ -94,6 +98,14 @@ case (`ORDERS_TOKEN_ISSUER` for `orders`), unless a framework or image defines t
   rollback keeps the data (DEC-013 K32 Q3); restoring is a manual step for real corruption, by hand
   with `pg_restore --clean --if-exists --single-transaction` from a container on the database's
   network (`kbi-local_<name>-data`) that mounts that volume.
+- **Objects** ([DEC-017](../../knowledge/decisions/DEC-017-factory-object-storage-and-retention.md)):
+  an object is written once and only ever deleted. After the dump, each object the database names is
+  copied once, as a file named by its SHA-256 digest, into `kbi-local_<name>-store-backups`, with a
+  manifest of the dump's name; 5 manifests are kept and unnamed files removed. The restore drill
+  restores the manifest into an empty store inside a container without a network and checks every
+  object the restored database names. `python3 scripts/backup.py <name> --restore-objects <file>`
+  restores them into the running store. The store is on an internal network that only its service
+  joins (`<name>-objects`).
 - **Ownership** ([DEC-013](../../knowledge/decisions/DEC-013-kept-factory-rules.md#rules-kept-from-deleted-records) K9): each
   database is on an internal network that only its own service joins (`<name>-data`); services
   and Jaeger talk on `services`. `compose.rego` refuses another service on a database's

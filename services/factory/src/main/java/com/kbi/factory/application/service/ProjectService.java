@@ -12,19 +12,16 @@ import com.kbi.factory.application.port.in.GetProjectUseCase;
 import com.kbi.factory.application.port.in.ListProjectsUseCase;
 import com.kbi.factory.application.port.in.SetProjectMembersUseCase;
 import com.kbi.factory.application.port.in.UpdateProjectSettingsUseCase;
-import com.kbi.factory.application.port.out.AuditJournal;
 import com.kbi.factory.application.port.out.ProjectMetrics;
 import com.kbi.factory.application.port.out.ProjectStore;
-import com.kbi.factory.application.port.out.TraceContext;
+import com.kbi.factory.application.service.ports.AccessPorts;
+import com.kbi.factory.application.service.ports.AuditPorts;
 import com.kbi.factory.domain.exception.ConcurrentProjectChangeException;
 import com.kbi.factory.domain.model.AuditAction;
 import com.kbi.factory.domain.model.AuditEvent;
 import com.kbi.factory.domain.model.Project;
 import com.kbi.factory.domain.model.ProjectId;
-import java.time.Clock;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.UUID;
 
 /** The project use cases: each checks access, applies the rules and records an audit event. */
 public final class ProjectService
@@ -35,24 +32,15 @@ public final class ProjectService
         SetProjectMembersUseCase {
 
   private final ProjectStore store;
-  private final AuditJournal journal;
-  private final TraceContext traces;
+  private final AuditTrail audit;
   private final ProjectMetrics metrics;
-  private final Clock clock;
   private final ProjectAccess access;
 
   /** Wires the use cases to their ports. */
-  public ProjectService(
-      ProjectStore store,
-      AuditJournal journal,
-      TraceContext traces,
-      ProjectMetrics metrics,
-      Clock clock) {
-    this.store = store;
-    this.journal = journal;
-    this.traces = traces;
-    this.metrics = metrics;
-    this.clock = clock;
+  public ProjectService(AccessPorts accessPorts, AuditPorts auditPorts) {
+    this.store = accessPorts.projects();
+    this.metrics = accessPorts.metrics();
+    this.audit = new AuditTrail(auditPorts);
     this.access = new ProjectAccess(store, metrics);
   }
 
@@ -63,7 +51,7 @@ public final class ProjectService
             ProjectId.random(), command.name(), command.requiresSecondApprover(), caller.subject());
     AuditEvent event = event(caller, project.id(), AuditAction.PROJECT_CREATED);
     store.create(project, event);
-    journal.published(event);
+    audit.published(event);
     metrics.projectCreated();
     return project;
   }
@@ -115,18 +103,12 @@ public final class ProjectService
     }
     AuditEvent event = event(caller, current.id(), action);
     store.update(changed, event);
-    journal.published(event);
+    audit.published(event);
     return changed.withVersion(current.version() + 1);
   }
 
   private AuditEvent event(Caller caller, ProjectId projectId, AuditAction action) {
-    return new AuditEvent(
-        UUID.randomUUID(),
-        caller.subject(),
-        projectId,
-        action,
-        "project/" + projectId.value(),
-        clock.instant().truncatedTo(ChronoUnit.MICROS),
-        traces.currentTraceId());
+    return audit.event(
+        caller.subject(), projectId, action, "project/" + projectId.value(), audit.now());
   }
 }

@@ -89,6 +89,12 @@ Conditions:
 
 ## Verification
 
-PRD-002 records the choices and adds FR-006, NFR-003 and AC-005 for retention. Nothing is
-implemented yet: the Compose containers, the dependency group, the purge job and its tests belong to
-the implementation of PRD-002.
+PRD-002 records the choices and adds FR-006, NFR-003 and AC-005 for retention. Its implementation
+in `services/factory` follows them:
+
+- SeaweedFS 4.59, pinned by digest, as `factory-store` in `deploy/local/compose.yaml`, on the
+  internal network `factory-objects`, which only `factory` also joins; the client is the AWS SDK for
+  Java, and `software.amazon.awssdk` is in `config/conftest/policy/dependencies.rego`.
+- The credentials are Keychain items that `scripts/deliver-local.py` creates.
+- `ArtifactPurgeIT` moves a fixed clock past each expiry: build logs, superseded code and approved
+  code are deleted, inputs and current code are kept.

@@ -49,6 +49,7 @@ schemas, contracts, or profiles within the same service.
 | [DEC-015](DEC-015-base-image-updates.md) Keeping digest-pinned base images up to date | PC-062 | Repository GitHub configuration and service Dockerfiles: deferred: no update tool; digests updated by hand | decided |
 | [DEC-016](DEC-016-factory-identity.md) Identity provider, service name and project creation of the factory | STC-047 | `factory` service, its local deployment and tests: local Keycloak, any authenticated person creates projects; changes DEC-013 K11 Q13e | decided |
 | [DEC-017](DEC-017-factory-object-storage-and-retention.md) Object storage and artifact retention of the factory | none | `factory` service: SeaweedFS locally through the S3 API and AWS SDK for Java; build logs and superseded code expire after 90 days, approved code after 365 | decided |
+| [DEC-018](DEC-018-factory-malware-scanning.md) Malware scanning of content submitted to the factory | none | `factory` service: input endpoints and artifact use cases; OWASP ASVS V5.4.3 | pending |
 
 Statuses: `pending` awaits a user decision; `decided` records an explicit answer;
 `superseded` links to a replacement; `withdrawn` explains why the choice is no
