@@ -2,8 +2,14 @@
 id: PRD-001
 title: Identity, projects and audit foundation
 service: factory
-status: draft
+status: approved
 owner: "@khoatx95"
+reviewers:
+  - "@khoatx95 (security)"
+approvers:
+  - "@khoatx95"
+approved_at: "2026-12-22"
+target_release: "0.1.0"
 security_impact: true
 data_classification: confidential
 capabilities:
@@ -70,5 +76,4 @@ Ship behind the `factory.features.projects` feature flag, default off. Roll back
 
 ## Open Questions
 
-None. DEC-016 settles the identity provider (Keycloak, over OpenID Connect), the service name
-(`factory`) and who may create a project.
+None. DEC-016 resolved the identity provider (Keycloak, over OpenID Connect), the service name (`factory`) and who may create a project.
