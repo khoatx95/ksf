@@ -48,6 +48,7 @@ schemas, contracts, or profiles within the same service.
 | [DEC-014](DEC-014-prd-immutability-and-decision-renumbering.md) PRD capability policies, approved PRD immutability, and sequential decision numbering | none | Repository PRD verification (`STD-DOC-09`), approved PRD immutability, one-time `PRD-001` migration amendment, and sequential `DEC-001..DEC-014` numbering | decided |
 | [DEC-015](DEC-015-base-image-updates.md) Keeping digest-pinned base images up to date | PC-062 | Repository GitHub configuration and service Dockerfiles: deferred: no update tool; digests updated by hand | decided |
 | [DEC-016](DEC-016-factory-identity.md) Identity provider, service name and project creation of the factory | STC-047 | `factory` service, its local deployment and tests: local Keycloak, any authenticated person creates projects; changes DEC-013 K11 Q13e | decided |
+| [DEC-017](DEC-017-factory-object-storage-and-retention.md) Object storage and artifact retention of the factory | none | `factory` service: SeaweedFS locally through the S3 API and AWS SDK for Java; build logs and superseded code expire after 90 days, approved code after 365 | decided |
 
 Statuses: `pending` awaits a user decision; `decided` records an explicit answer;
 `superseded` links to a replacement; `withdrawn` explains why the choice is no

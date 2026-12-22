@@ -4,7 +4,7 @@ The user's AI agent does the thinking; the factory guides, builds and checks. Th
 [architecture diagram](ai-software-factory.png) into 14 milestones, each with its own PRD. Every
 milestone ends in something that can be demonstrated using only it and the milestones it depends on.
 
-All PRDs are drafts. Numeric limits are proposals unless a requirement cites a decision.
+Each PRD's frontmatter gives its status. Numeric limits are proposals unless a requirement cites a decision.
 
 ## Milestones
 
@@ -77,11 +77,11 @@ first complete run for a new product.
 
 These block the milestone shown. Each PRD lists its other open questions. PRD-001's questions are
 settled by [DEC-016](../../knowledge/decisions/DEC-016-factory-identity.md): the service is
-`factory`, with Keycloak as its identity provider.
+`factory`, with Keycloak as its identity provider. PRD-002's are settled by
+[DEC-017](../../knowledge/decisions/DEC-017-factory-object-storage-and-retention.md).
 
 | Before | Question |
 |---|---|
-| 002 | Which object storage product is used? |
 | 004 | Is Spring AI approved as a dependency, and does it support the current Spring Boot parent? |
 | 006 | How does the console authenticate people, given that production code keeps no HTTP session (DEC-013 K30 Q2)? |
 | 007 | Which standards do generated products follow? |
