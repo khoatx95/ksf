@@ -1,7 +1,7 @@
 ---
 id: PRD-012
 title: Publish a pull request
-service: control-plane
+service: factory
 status: draft
 owner: "@khoatx95"
 security_impact: true
@@ -62,7 +62,7 @@ The approved content has to reach the repository unchanged, without overwriting 
 
 ## Rollout and Metrics
 
-Ship behind the `control-plane.features.publish` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.control-plane.publishes.completed` and `kbi.control-plane.publishes.conflicted`.
+Ship behind the `factory.features.publish` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.factory.publishes.completed` and `kbi.factory.publishes.conflicted`.
 
 ## Open Questions
 

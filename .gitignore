@@ -1,6 +1,7 @@
 /.cache/
 /build/
 /tools/archunit/target/
+/services/*/target/
 __pycache__/
 /.scannerwork/
 /.sonar/

@@ -13,7 +13,10 @@ Usage: test-deployed.py [service] [--image REF] [--all] [--keep]
    credentials are refused by it.
 4. Runs the end-to-end tests (*E2E, REST Assured) against the stack, with <NAME>_E2E_BASE_URL of
    every service in it, <NAME>_E2E_KAFKA and <NAME>_E2E_MAILPIT_URL (the stack's Mailpit, which
-   keeps the mails the services send): any failure fails.
+   keeps the mails the services send): any failure fails. A service with "identity" settings also
+   gets <NAME>_E2E_TOKEN_URL and, for each test caller, <NAME>_E2E_<CALLER>_CLIENT_ID and
+   _CLIENT_SECRET: confidential clients with service accounts, created in the stack's Keycloak
+   with secrets generated in memory (DEC-016). Tokens come from the client credentials grant.
 5. With --all, then (they send arbitrary requests):
    - contract fuzzing with Schemathesis from the OpenAPI contract: a 5xx response or a response
      that breaks the contract fails;
@@ -22,13 +25,11 @@ Usage: test-deployed.py [service] [--image REF] [--all] [--keep]
      in a fenced `zap-exception` block. Other alerts are reported only.
 6. Removes the stack and its volumes, unless --keep.
 
-No service authenticates requests yet: the suites call the services without a token. The first
-service that needs one adds how the stack obtains it here.
-
 Each service's "test" settings in SERVICES of scripts/deliver-local.py, all optional except the port:
 "port" (published on 127.0.0.1, through the <NAME>_PORT variable of the Compose file),
 "dependencies" (services its stack also runs), "excluded" (Schemathesis options for operations the
-fuzzer must not call) and "previousRelease" (a path the previous release must answer with 200 on
+fuzzer must not call), "identity" (the Keycloak container, realm, audience and test callers with
+their realm roles; fuzzing and the scan sign in as the first caller) and "previousRelease" (a path the previous release must answer with 200 on
 the new schema; the readiness probe by default).
 
 Reports go to build/reports/deployed/. Exit codes: 0 every suite passed, 1 a suite failed,
@@ -39,9 +40,11 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import secrets
 import subprocess
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 
 REPO = Path(__file__).resolve().parents[1]
@@ -54,7 +57,8 @@ deliver = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(deliver)
 
 # Ports of the shared infrastructure in a throwaway stack, beside the persistent deployment.
-PORTS = {"JAEGER_PORT": "26686", "PROMETHEUS_PORT": "29090", "KAFKA_PORT": "29094", "MAILPIT_PORT": "28025"}
+PORTS = {"JAEGER_PORT": "26686", "PROMETHEUS_PORT": "29090", "KAFKA_PORT": "29094", "MAILPIT_PORT": "28025",
+         "KEYCLOAK_PORT": "28180"}
 
 
 def settings(service):
@@ -110,13 +114,52 @@ def run(command, env=None, cwd=REPO, input=None):
     return subprocess.run(command, cwd=cwd, env={**os.environ, **(env or {})}, text=True, input=input)
 
 
+def token_url(realm):
+    return f"http://127.0.0.1:{PORTS['KEYCLOAK_PORT']}/realms/{realm}/protocol/openid-connect/token"
+
+
+def identity_clients(sh, env, project, identity):
+    """Creates the test callers in the throwaway stack's own Keycloak and returns their client
+    secrets by name. The administrator password stays in the container's environment, and the
+    client secrets travel on stdin: neither appears on a command line."""
+    def kcadm(arguments, input=None):
+        script = ('KC_CLI_PASSWORD="$KEYCLOAK_ADMIN_PASSWORD" /opt/keycloak/bin/kcadm.sh '
+                  f"{arguments} --config /tmp/kcadm.config")
+        return deliver.compose(sh, env, "exec", "-T", identity["container"], "bash", "-c", script,
+                               input=input, project=project)
+
+    kcadm("config credentials --server http://127.0.0.1:8080 --realm master --user admin")
+    created = {}
+    for name, roles in identity["clients"].items():
+        created[name] = secrets.token_urlsafe(32)
+        audience = {"name": "audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
+                    "config": {"included.custom.audience": identity["audience"], "access.token.claim": "true"}}
+        kcadm(f"create clients -r {identity['realm']} -f -", input=json.dumps({
+            "clientId": name, "secret": created[name], "enabled": True, "publicClient": False,
+            "serviceAccountsEnabled": True, "standardFlowEnabled": False, "directAccessGrantsEnabled": False,
+            # Longer than the suites take.
+            "attributes": {"access.token.lifespan": "3600"}, "protocolMappers": [audience]}))
+        for role in roles:
+            kcadm(f"add-roles -r {identity['realm']} --uusername service-account-{name} --rolename {role}")
+    return created
+
+
+def access_token(identity, clients):
+    """A token of the first test caller, for the suites that send one header with every request."""
+    name = next(iter(identity["clients"]))
+    form = urllib.parse.urlencode({"grant_type": "client_credentials", "client_id": name,
+                                   "client_secret": clients[name]}).encode()
+    with urllib.request.urlopen(token_url(identity["realm"]), data=form, timeout=15) as response:
+        return json.load(response)["access_token"]
+
+
 def end_to_end(service, env):
     result = run(["./mvnw", "--batch-mode", "--no-transfer-progress", "-Pe2e", "test-compile",
                   "failsafe:integration-test@e2e", "failsafe:verify@e2e"], env=env, cwd=REPO / "services" / service)
     return [] if result.returncode == 0 else ["end-to-end tests"]
 
 
-def fuzz(service):
+def fuzz(service, token=None):
     schemathesis = subprocess.run([sys.executable, str(REPO / "scripts/tools.py"), "path", "schemathesis"],
                                   text=True, capture_output=True, check=True).stdout.strip()
     REPORTS.mkdir(parents=True, exist_ok=True)
@@ -124,11 +167,13 @@ def fuzz(service):
                   "--checks", "not_a_server_error,status_code_conformance,content_type_conformance,"
                               "response_headers_conformance,response_schema_conformance",
                   "--max-examples", "25", "--report", "junit", "--report-dir", str(REPORTS / "schemathesis" / service),
+                  # A token of the throwaway stack, worthless once the stack is removed.
+                  *(["--header", f"Authorization: Bearer {token}"] if token else []),
                   *settings(service).get("excluded", [])])
     return [] if result.returncode == 0 else ["contract fuzzing"]
 
 
-def dast(service, project):
+def dast(service, project, token=None):
     image = json.loads((REPO / "config/tools/tools.json").read_text())["zap"]["image"]
     name = f"kbi-zap-{os.getpid()}"
     # The contract arrives on stdin and the report is copied out: nothing from the host is mounted.
@@ -136,8 +181,11 @@ def dast(service, project):
               f"-f openapi -O http://{service}:8080 -J zap.json -I")
     document = contract(service).read_text()
     try:
-        run(["docker", "run", "-i", "--name", name, "--network", f"{project}_services", "--entrypoint", "sh", image,
-             "-c", script], input=document)
+        # ZAP adds this header to its requests; the value comes from this process's environment.
+        authorization = ["-e", "ZAP_AUTH_HEADER_VALUE"] if token else []
+        run(["docker", "run", "-i", "--name", name, "--network", f"{project}_services", *authorization,
+             "--entrypoint", "sh", image, "-c", script], input=document,
+            env={"ZAP_AUTH_HEADER_VALUE": f"Bearer {token}"} if token else None)
         REPORTS.mkdir(parents=True, exist_ok=True)
         copied = run(["docker", "cp", f"{name}:/zap/wrk/zap.json", str(REPORTS / f"zap-{service}.json")])
         if copied.returncode != 0:
@@ -245,14 +293,24 @@ def test_service(service, image, everything, keep, previous=None):
             e2e[f"{name.upper()}_E2E_BASE_URL"] = service_url(name)
             e2e[f"{name.upper()}_E2E_KAFKA"] = "127.0.0.1:" + PORTS["KAFKA_PORT"]
             e2e[f"{name.upper()}_E2E_MAILPIT_URL"] = "http://127.0.0.1:" + PORTS["MAILPIT_PORT"]
+        identity = settings(service).get("identity")
+        clients = identity_clients(sh, env, project, identity) if identity else {}
+        if identity:
+            prefix = f"{service.upper()}_E2E"
+            e2e[f"{prefix}_TOKEN_URL"] = token_url(identity["realm"])
+            for name, secret in clients.items():
+                caller = name.removeprefix("e2e-").upper().replace("-", "_")
+                e2e[f"{prefix}_{caller}_CLIENT_ID"] = name
+                e2e[f"{prefix}_{caller}_CLIENT_SECRET"] = secret
         failed += end_to_end(service, e2e)
         # Fuzzing and the scan send arbitrary requests, so they run after the workflows.
         if everything:
-            failed += fuzz(service)
-            failed += dast(service, project)
+            token = access_token(identity, clients) if identity else None
+            failed += fuzz(service, token)
+            failed += dast(service, project, token)
         if previous and not failed:
             failed += previous_release(service, project, env, sh, previous)
-    except (deliver.DeliveryError, SuiteError, subprocess.CalledProcessError) as error:
+    except (deliver.DeliveryError, SuiteError, subprocess.CalledProcessError, urllib.error.URLError) as error:
         print(f"{service}: deployed tests could not run: {error}")
         return 2
     finally:

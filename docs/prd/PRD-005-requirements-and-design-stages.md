@@ -1,7 +1,7 @@
 ---
 id: PRD-005
 title: Requirements analysis and design submissions
-service: control-plane
+service: factory
 status: draft
 owner: "@khoatx95"
 security_impact: true
@@ -58,7 +58,7 @@ Code generated from free text drifts from intent. A structured spec with numbere
 
 ## Rollout and Metrics
 
-Ship behind the `control-plane.features.design-stages` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.control-plane.submissions.accepted` and `kbi.control-plane.submissions.rejected`.
+Ship behind the `factory.features.design-stages` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.factory.submissions.accepted` and `kbi.factory.submissions.rejected`.
 
 ## Open Questions
 

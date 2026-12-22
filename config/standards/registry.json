@@ -1124,7 +1124,7 @@
       "state": "not-yet-applicable",
       "trigger": "identity-federation",
       "verifiers": [],
-      "applicableWhen": "OpenID Connect waits for a browser client or an external identity provider (DEC-013 K11 Q13e)."
+      "applicableWhen": "factory is a resource server that validates the access tokens of an OpenID provider (DEC-016). Discovery, ID token and nonce or state checks apply to an OpenID Connect client, which the web console adds (PRD-006)."
     },
     {
       "id": "STD-SEC-05",

@@ -13,7 +13,7 @@
     "multi-tenancy": "A service serves several tenants",
     "cache": "A service adds a cache",
     "feature-flags": "A service introduces a feature flag",
-    "identity-federation": "A browser client or an external identity provider needs OpenID Connect",
+    "identity-federation": "A service is an OpenID Connect client, such as a browser login",
     "deployment": "Deployment manifests, container images and delivery pipelines exist",
     "hosted-environment": "An environment beyond this machine exists: a cluster, a GitOps controller, several environments or a log platform",
     "second-service": "A second service exists, with its own database and credentials",

@@ -1,7 +1,7 @@
 ---
 id: PRD-010
 title: Automated review
-service: control-plane
+service: factory
 status: draft
 owner: "@khoatx95"
 security_impact: true
@@ -56,7 +56,7 @@ Passing tests do not show that code is safe or that the tests are meaningful, an
 
 ## Rollout and Metrics
 
-Ship behind the `control-plane.features.review` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.control-plane.reviews.findings`.
+Ship behind the `factory.features.review` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.factory.reviews.findings`.
 
 ## Open Questions
 

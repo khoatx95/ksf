@@ -714,25 +714,28 @@
       "id": "V6.8.1",
       "level": 2,
       "status": "not-applicable",
-      "note": "No external identity provider."
+      "note": "One identity provider; a token of another issuer is rejected (DEC-016)."
     },
     {
       "id": "V6.8.2",
       "level": 2,
-      "status": "not-applicable",
-      "note": "No external identity provider."
+      "status": "checked",
+      "rules": [
+        "AUTHN-02"
+      ],
+      "note": "Signatures are verified before claims are read."
     },
     {
       "id": "V6.8.3",
       "level": 2,
       "status": "not-applicable",
-      "note": "No external identity provider."
+      "note": "No SAML."
     },
     {
       "id": "V6.8.4",
       "level": 2,
       "status": "not-applicable",
-      "note": "No external identity provider."
+      "note": "No function expects a specific authentication strength, method or recency."
     },
     {
       "id": "V7.1.1",
@@ -985,175 +988,184 @@
       "id": "V10.1.1",
       "level": 2,
       "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "note": "factory is an OAuth 2.0 resource server, not an OAuth or OpenID Connect client; the web console adds one (PRD-006)."
     },
     {
       "id": "V10.1.2",
       "level": 2,
       "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "note": "factory is an OAuth 2.0 resource server, not an OAuth or OpenID Connect client; the web console adds one (PRD-006)."
     },
     {
       "id": "V10.2.1",
       "level": 2,
       "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "note": "factory is an OAuth 2.0 resource server, not an OAuth or OpenID Connect client; the web console adds one (PRD-006)."
     },
     {
       "id": "V10.2.2",
       "level": 2,
       "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "note": "factory is an OAuth 2.0 resource server, not an OAuth or OpenID Connect client; the web console adds one (PRD-006)."
     },
     {
       "id": "V10.3.1",
       "level": 2,
-      "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "status": "checked",
+      "rules": [
+        "AUTHN-05"
+      ],
+      "note": "Only tokens for the configured audience are accepted."
     },
     {
       "id": "V10.3.2",
       "level": 2,
-      "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "status": "checked",
+      "rules": [
+        "AUTHZ-06"
+      ],
+      "note": "Decisions use the sub claim of the token and the project's own roles."
     },
     {
       "id": "V10.3.3",
       "level": 2,
-      "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "status": "checked",
+      "rules": [
+        "AUTHN-04"
+      ],
+      "note": "One issuer is accepted and its sub claim, never reassigned, identifies the person."
     },
     {
       "id": "V10.3.4",
       "level": 2,
       "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "note": "No function requires a specific authentication strength, method or recency."
     },
     {
       "id": "V10.4.1",
       "level": 1,
-      "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "status": "manual",
+      "note": "The authorization server is Keycloak (DEC-016): review its realm, deploy/local/keycloak/factory-realm.json."
     },
     {
       "id": "V10.4.2",
       "level": 1,
-      "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "status": "manual",
+      "note": "The authorization server is Keycloak (DEC-016): review its realm, deploy/local/keycloak/factory-realm.json."
     },
     {
       "id": "V10.4.3",
       "level": 1,
-      "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "status": "manual",
+      "note": "The authorization server is Keycloak (DEC-016): review its realm, deploy/local/keycloak/factory-realm.json."
     },
     {
       "id": "V10.4.4",
       "level": 1,
-      "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "status": "manual",
+      "note": "The authorization server is Keycloak (DEC-016): review its realm, deploy/local/keycloak/factory-realm.json."
     },
     {
       "id": "V10.4.5",
       "level": 1,
-      "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "status": "manual",
+      "note": "The authorization server is Keycloak (DEC-016): review its realm, deploy/local/keycloak/factory-realm.json."
     },
     {
       "id": "V10.4.6",
       "level": 2,
-      "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "status": "manual",
+      "note": "The authorization server is Keycloak (DEC-016): review its realm, deploy/local/keycloak/factory-realm.json."
     },
     {
       "id": "V10.4.7",
       "level": 2,
-      "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "status": "manual",
+      "note": "The authorization server is Keycloak (DEC-016): review its realm, deploy/local/keycloak/factory-realm.json."
     },
     {
       "id": "V10.4.8",
       "level": 2,
-      "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "status": "manual",
+      "note": "The authorization server is Keycloak (DEC-016): review its realm, deploy/local/keycloak/factory-realm.json."
     },
     {
       "id": "V10.4.9",
       "level": 2,
-      "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "status": "manual",
+      "note": "The authorization server is Keycloak (DEC-016): review its realm, deploy/local/keycloak/factory-realm.json."
     },
     {
       "id": "V10.4.10",
       "level": 2,
-      "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "status": "manual",
+      "note": "The authorization server is Keycloak (DEC-016): review its realm, deploy/local/keycloak/factory-realm.json."
     },
     {
       "id": "V10.4.11",
       "level": 2,
-      "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "status": "manual",
+      "note": "The authorization server is Keycloak (DEC-016): review its realm, deploy/local/keycloak/factory-realm.json."
     },
     {
       "id": "V10.5.1",
       "level": 2,
       "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "note": "factory is an OAuth 2.0 resource server, not an OAuth or OpenID Connect client; the web console adds one (PRD-006)."
     },
     {
       "id": "V10.5.2",
       "level": 2,
       "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "note": "factory is an OAuth 2.0 resource server, not an OAuth or OpenID Connect client; the web console adds one (PRD-006)."
     },
     {
       "id": "V10.5.3",
       "level": 2,
       "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "note": "factory is an OAuth 2.0 resource server, not an OAuth or OpenID Connect client; the web console adds one (PRD-006)."
     },
     {
       "id": "V10.5.4",
       "level": 2,
       "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "note": "factory is an OAuth 2.0 resource server, not an OAuth or OpenID Connect client; the web console adds one (PRD-006)."
     },
     {
       "id": "V10.5.5",
       "level": 2,
       "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "note": "factory is an OAuth 2.0 resource server, not an OAuth or OpenID Connect client; the web console adds one (PRD-006)."
     },
     {
       "id": "V10.6.1",
       "level": 2,
-      "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "status": "manual",
+      "note": "The authorization server is Keycloak (DEC-016): review its realm, deploy/local/keycloak/factory-realm.json."
     },
     {
       "id": "V10.6.2",
       "level": 2,
-      "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "status": "manual",
+      "note": "The authorization server is Keycloak (DEC-016): review its realm, deploy/local/keycloak/factory-realm.json."
     },
     {
       "id": "V10.7.1",
       "level": 2,
-      "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "status": "manual",
+      "note": "The authorization server is Keycloak (DEC-016): review its realm, deploy/local/keycloak/factory-realm.json."
     },
     {
       "id": "V10.7.2",
       "level": 2,
-      "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "status": "manual",
+      "note": "The authorization server is Keycloak (DEC-016): review its realm, deploy/local/keycloak/factory-realm.json."
     },
     {
       "id": "V10.7.3",
       "level": 2,
-      "status": "not-applicable",
-      "note": "No OAuth 2.0 or OpenID Connect flows (DEC-013 K11 Q13e)."
+      "status": "manual",
+      "note": "The authorization server is Keycloak (DEC-016): review its realm, deploy/local/keycloak/factory-realm.json."
     },
     {
       "id": "V11.1.1",

@@ -1,7 +1,7 @@
 ---
 id: PRD-008
 title: Code submission
-service: control-plane
+service: factory
 status: draft
 owner: "@khoatx95"
 security_impact: true
@@ -60,7 +60,7 @@ Code arrives from an untrusted client over an unreliable connection, sometimes l
 
 ## Rollout and Metrics
 
-Ship behind the `control-plane.features.code-submission` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.control-plane.code.submissions` and `kbi.control-plane.code.refused`.
+Ship behind the `factory.features.code-submission` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.factory.code.submissions` and `kbi.factory.code.refused`.
 
 ## Open Questions
 

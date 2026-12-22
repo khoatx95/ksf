@@ -1,0 +1,8 @@
+{
+  "javaSource": "21",
+  "libraries": ["target/dependency/*.jar"],
+  "coverage": {
+    "buildCommand": ["./mvnw", "--batch-mode", "--no-transfer-progress", "verify"],
+    "jacocoReports": ["target/site/jacoco/jacoco.xml"]
+  }
+}

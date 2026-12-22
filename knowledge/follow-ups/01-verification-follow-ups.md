@@ -119,7 +119,7 @@ of the service that will bring those tests back.
 | [A service serves several tenants](#multi-tenancy) | 0 | 0 | 0 | 0 | 0 | 1 |
 | [A service adds a cache](#cache) | 1 | 0 | 0 | 0 | 0 | 11 |
 | [A service introduces a feature flag](#feature-flags) | 0 | 0 | 0 | 1 | 0 | 0 |
-| [A browser client or an external identity provider needs OpenID Connect](#identity-federation) | 0 | 0 | 0 | 1 | 0 | 0 |
+| [A service is an OpenID Connect client, such as a browser login](#identity-federation) | 0 | 0 | 0 | 1 | 0 | 0 |
 | [An environment beyond this machine exists: a cluster, a GitOps controller, several environments or a log platform](#hosted-environment) | 4 | 0 | 0 | 3 | 0 | 0 |
 | [A service runs in an environment where load, benchmarks, metrics and fault injection can run](#load-environment) | 13 | 0 | 0 | 2 | 0 | 2 |
 | [The factory provisions services from templates or collects delivery metrics](#factory-templates) | 4 | 0 | 0 | 0 | 0 | 0 |
@@ -345,11 +345,11 @@ of the service that will bring those tests back.
 
 <a id="identity-federation"></a>
 
-#### A browser client or an external identity provider needs OpenID Connect
+#### A service is an OpenID Connect client, such as a browser login
 
 | ID | State | Principle, constraint, test, standard, gate or pattern | Verify | Candidate tools and next step |
 |---|---|---|---|---|
-| `STD-SEC-04` | not-yet-applicable | OpenID Connect ([04-security-standards.md](../../knowledge/standards/04-security-standards.md)) | Verify discovery, ID token validation, nonce/state for applicable flows | OpenID Foundation conformance suite; integration tests. OpenID Connect waits for a browser client or an external identity provider (DEC-013 K11 Q13e). |
+| `STD-SEC-04` | not-yet-applicable | OpenID Connect ([04-security-standards.md](../../knowledge/standards/04-security-standards.md)) | Verify discovery, ID token validation, nonce/state for applicable flows | OpenID Foundation conformance suite; integration tests. factory is a resource server that validates the access tokens of an OpenID provider (DEC-016). Discovery, ID token and nonce or state checks apply to an OpenID Connect client, which the web console adds (PRD-006). |
 
 <a id="hosted-environment"></a>
 

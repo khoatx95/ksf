@@ -1,0 +1,377 @@
+openapi: 3.0.3
+info:
+  title: factory API
+  version: 1.0.0
+  description: >-
+    Projects of the AI Software Factory (PRD-001). Every request needs an access token from the single
+    sign-on provider. A project the caller does not belong to answers exactly like a missing one. The
+    endpoints exist only while factory.features.projects is on.
+  contact:
+    name: factory maintainers
+    url: https://github.com/khoatx95/ksf
+servers:
+  - url: http://127.0.0.1:18100
+    description: Local deployment
+security:
+  - singleSignOn: []
+tags:
+  - name: projects
+    description: Projects, their settings and members.
+paths:
+  /v1/projects:
+    post:
+      tags: [projects]
+      operationId: createProject
+      summary: Create a project
+      description: Any signed-in person. The caller becomes the first project administrator.
+      x-idempotency: natural-key
+      x-idempotency-reason: The project name is unique, so a repeated request answers 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProject'
+      responses:
+        '201':
+          description: The project was created.
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Path of the new project.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    get:
+      tags: [projects]
+      operationId: listProjects
+      summary: List the caller's projects
+      description: Projects the caller belongs to, in name order.
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Page size.
+        - name: cursor
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 600
+            pattern: '^[A-Za-z0-9_-]+$'
+          description: The nextCursor of the previous page.
+      responses:
+        '200':
+          description: One page of projects.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectPage'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/projects/{projectId}:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+    get:
+      tags: [projects]
+      operationId: getProject
+      summary: Read a project
+      description: Members of the project only.
+      responses:
+        '200':
+          description: The project and its members.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    patch:
+      tags: [projects]
+      operationId: updateProjectSettings
+      summary: Change project settings
+      description: Project administrators only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProject'
+      responses:
+        '200':
+          description: The project after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/projects/{projectId}/members:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+    put:
+      tags: [projects]
+      operationId: replaceProjectMembers
+      summary: Replace the project members
+      description: >-
+        Project administrators only. The list replaces all members; it keeps at least one
+        administrator and names each subject once.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetMembers'
+      responses:
+        '200':
+          description: The project after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+components:
+  securitySchemes:
+    singleSignOn:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    ProjectId:
+      name: projectId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Identifier of the project.
+  responses:
+    InvalidRequest:
+      description: The request is not valid.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthenticated:
+      description: No valid access token.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: The caller's roles do not allow the operation.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: No such project for this caller.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: The name is taken, or the project changed concurrently.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    TooLarge:
+      description: The request body is above 64 KiB.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    UnsupportedMediaType:
+      description: The body is not application/json.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    InternalError:
+      description: The request could not be completed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Version:
+      type: integer
+      format: int64
+      minimum: 0
+      description: >-
+        Changes with every change of the project. An update sends the version it was based on; a stale
+        one answers 409.
+    CreateProject:
+      type: object
+      additionalProperties: false
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: >-
+            Unique name of letters, digits, spaces, dots, underscores or hyphens; starts with a letter
+            or digit and does not end with a space.
+        requiresSecondApprover:
+          type: boolean
+          default: false
+    UpdateProject:
+      type: object
+      additionalProperties: false
+      required: [version, requiresSecondApprover]
+      properties:
+        version:
+          $ref: '#/components/schemas/Version'
+        requiresSecondApprover:
+          type: boolean
+    SetMembers:
+      type: object
+      additionalProperties: false
+      required: [version, members]
+      properties:
+        version:
+          $ref: '#/components/schemas/Version'
+        members:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Member'
+    Member:
+      type: object
+      additionalProperties: false
+      required: [subject, roles]
+      properties:
+        subject:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: The sub claim of the person's access token.
+        roles:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            enum: [ADMINISTRATOR, APPROVER, DEVELOPER]
+    Project:
+      type: object
+      required: [id, name, requiresSecondApprover, version, members]
+      properties:
+        version:
+          $ref: '#/components/schemas/Version'
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        requiresSecondApprover:
+          type: boolean
+        members:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Member'
+    ProjectSummary:
+      type: object
+      required: [id, name, requiresSecondApprover]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        requiresSecondApprover:
+          type: boolean
+    ProjectPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/ProjectSummary'
+        nextCursor:
+          type: string
+          description: Present when more projects follow.
+    Problem:
+      type: object
+      description: RFC 9457 problem details.
+      required: [status, code]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        code:
+          type: string
+          description: Stable error code.
+        traceId:
+          type: string
+          description: Correlation ID of the request.

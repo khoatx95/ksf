@@ -1,7 +1,7 @@
 ---
 id: PRD-006
 title: Web console and design approval
-service: control-plane
+service: factory
 status: draft
 owner: "@khoatx95"
 security_impact: true
@@ -62,7 +62,7 @@ An agent's design cannot be allowed to reach code generation without an accounta
 
 ## Rollout and Metrics
 
-Ship behind the `control-plane.features.console` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.control-plane.approvals.granted` and `kbi.control-plane.approvals.rejected`.
+Ship behind the `factory.features.console` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.factory.approvals.granted` and `kbi.factory.approvals.rejected`.
 
 ## Open Questions
 

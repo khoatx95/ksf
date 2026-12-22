@@ -1,9 +1,10 @@
 # Applications
 
-No application exists yet. List each one here with its responsibility:
+Each application, with its responsibility:
 
 | Application | Responsibility |
 |---|---|
+| [factory](factory/README.md) | Projects, members, roles and the audit trail of the AI Software Factory |
 
 Place each application in `services/<application-name>/`. An application may
 contain multiple modules. Java production code belongs in `src/main/java/`

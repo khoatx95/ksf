@@ -1,0 +1,69 @@
+# Settings shared by every environment; environments differ only through environment variables
+# (SPRING_DATASOURCE_*, SPRING_FLYWAY_*, FACTORY_SECURITY_*, FACTORY_FEATURES_*) (DEC-013 K11 Q13c).
+spring:
+  application:
+    name: factory
+  datasource:
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 5000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+  mvc:
+    problemdetails:
+      enabled: true
+  servlet:
+    multipart:
+      # The API takes JSON only: no multipart body is parsed, so one answers 415.
+      enabled: false
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+server:
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+  metrics:
+    distribution:
+      slo:
+        # The latency objective of slo.yaml needs this bucket (DEC-013 K38 Q1).
+        http.server.requests: 500ms
+  opentelemetry:
+    resource-attributes:
+      # With the application name, the "job" label of the metrics: kbi/factory (slo.yaml).
+      "[service.namespace]": kbi
+  tracing:
+    sampling:
+      probability: 1.0
+  otlp:
+    metrics:
+      export:
+        # On where a collector runs (the local deployment sets MANAGEMENT_OTLP_METRICS_EXPORT_*).
+        enabled: false
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+factory:
+  features:
+    projects: false

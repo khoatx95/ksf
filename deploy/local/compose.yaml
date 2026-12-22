@@ -184,6 +184,163 @@ services:
     networks:
       - services
 
+  # The factory (services/factory, PRD-001). Deployed by digest by scripts/deliver-local.py.
+  factory:
+    image: ${FACTORY_IMAGE}
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://factory-db:5432/factory
+      SPRING_DATASOURCE_USERNAME: factory_app
+      SPRING_DATASOURCE_PASSWORD: ${FACTORY_DB_RUNTIME_PASSWORD}
+      SPRING_FLYWAY_USER: factory
+      SPRING_FLYWAY_PASSWORD: ${FACTORY_DB_PASSWORD}
+      # The issuer as the browser and the tokens see it; the keys over the Compose network.
+      FACTORY_SECURITY_ISSUER: http://127.0.0.1:${KEYCLOAK_PORT:-18180}/realms/factory
+      FACTORY_SECURITY_JWK_SET_URI: http://keycloak:8080/realms/factory/protocol/openid-connect/certs
+      FACTORY_SECURITY_AUDIENCE: factory-api
+      FACTORY_FEATURES_PROJECTS: ${FACTORY_FEATURES_PROJECTS:-false}
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+      MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "true"
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://prometheus:9090/api/v1/otlp/v1/metrics
+    ports:
+      - "127.0.0.1:${FACTORY_PORT:-18100}:8080"
+    depends_on:
+      factory-db:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      jaeger:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "/opt/java/bin/java", "-XX:TieredStopAtLevel=1", "-cp", "/probe", "HealthProbe",
+             "http://127.0.0.1:8080/actuator/health/readiness"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "1"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - services
+      - factory-data
+
+  factory-db:
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    user: postgres
+    environment:
+      POSTGRES_DB: factory
+      POSTGRES_USER: factory
+      POSTGRES_PASSWORD: ${FACTORY_DB_PASSWORD}
+    volumes:
+      - factory-db-data:/var/lib/postgresql/data
+      - factory-db-backups:/backups
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "factory", "-d", "factory"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.5"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - factory-data
+
+  # Single sign-on (DEC-016). Administration at http://127.0.0.1:18180 as "admin"; the password is
+  # the Keychain item kbi-local/KEYCLOAK_ADMIN_PASSWORD.
+  keycloak:
+    image: ${KEYCLOAK_IMAGE:-kbi-local/keycloak:local}
+    build: ./keycloak
+    pull_policy: build
+    environment:
+      KEYCLOAK_URL: http://127.0.0.1:${KEYCLOAK_PORT:-18180}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-18180}:8080"
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /opt/keycloak/data/tmp:uid=1000,gid=0,mode=0755
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      # The image has no curl; bash asks the management port, and only HTTP 200 means ready.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q ' 200 '"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+    deploy:
+      resources:
+        limits:
+          memory: 768m
+          cpus: "1"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - services
+      - keycloak-data
+
+  keycloak-db:
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    user: postgres
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+    volumes:
+      - keycloak-db-data:/var/lib/postgresql/data
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "keycloak", "-d", "keycloak"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.5"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - keycloak-data
+
 # Services and Jaeger talk on "services"; each database is on an internal network that only its own
 # service joins, so no other service can reach it (DEC-013 K9, config/conftest/policy/compose.rego).
 # The broker is on "events", which the services that publish or consume events join (DEC-010). The
@@ -195,8 +352,15 @@ services:
 networks:
   services:
   events:
+  factory-data:
+    internal: true
+  keycloak-data:
+    internal: true
 
 volumes:
+  factory-db-data:
+  factory-db-backups:
+  keycloak-db-data:
   registry-data:
   # 30 days of metrics (DEC-013 K38 Q2).
   prometheus-data:

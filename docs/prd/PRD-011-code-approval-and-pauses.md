@@ -1,7 +1,7 @@
 ---
 id: PRD-011
 title: Code approval, pauses and reminders
-service: control-plane
+service: factory
 status: draft
 owner: "@khoatx95"
 security_impact: true
@@ -56,7 +56,7 @@ Automated checks cannot accept risk. Paused and waiting runs stall silently unle
 
 ## Rollout and Metrics
 
-Ship behind the `control-plane.features.code-approval` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.control-plane.runs.paused` and `kbi.control-plane.alarms.cleared`.
+Ship behind the `factory.features.code-approval` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.factory.runs.paused` and `kbi.factory.alarms.cleared`.
 
 ## Open Questions
 

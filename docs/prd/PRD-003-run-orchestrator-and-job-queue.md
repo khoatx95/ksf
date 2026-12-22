@@ -1,7 +1,7 @@
 ---
 id: PRD-003
 title: Run orchestrator and job queue
-service: control-plane
+service: factory
 status: draft
 owner: "@khoatx95"
 security_impact: false
@@ -115,7 +115,7 @@ A run spans hours and involves an agent, the factory and people. Without durable
 
 ## Rollout and Metrics
 
-Ship behind the `control-plane.features.runs` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.control-plane.runs.started` and `kbi.control-plane.jobs.retried`.
+Ship behind the `factory.features.runs` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.factory.runs.started` and `kbi.factory.jobs.retried`.
 
 ## Open Questions
 

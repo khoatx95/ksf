@@ -1,0 +1,28 @@
+package com.kbi.factory.bootstrap;
+
+import com.kbi.factory.adapter.out.logging.AuditLogJournal;
+import com.kbi.factory.adapter.out.metrics.MicrometerProjectMetrics;
+import com.kbi.factory.adapter.out.tracing.MicrometerTraceContext;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.tracing.Tracer;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+@Configuration(proxyBeanMethods = false)
+class ObservabilityConfig {
+
+  @Bean
+  AuditLogJournal auditJournal() {
+    return new AuditLogJournal();
+  }
+
+  @Bean
+  MicrometerTraceContext traceContext(Tracer tracer) {
+    return new MicrometerTraceContext(tracer);
+  }
+
+  @Bean
+  MicrometerProjectMetrics projectMetrics(MeterRegistry registry) {
+    return new MicrometerProjectMetrics(registry);
+  }
+}

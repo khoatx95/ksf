@@ -1,7 +1,7 @@
 ---
 id: PRD-002
 title: Versioned specs and artifact storage
-service: control-plane
+service: factory
 status: draft
 owner: "@khoatx95"
 security_impact: true
@@ -55,7 +55,7 @@ Runs, approvals and builds need an exact input. A mutable document makes it impo
 
 ## Rollout and Metrics
 
-Ship behind the `control-plane.features.specs` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.control-plane.specs.versions` and `kbi.control-plane.artifacts.bytes`.
+Ship behind the `factory.features.specs` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.factory.specs.versions` and `kbi.factory.artifacts.bytes`.
 
 ## Open Questions
 

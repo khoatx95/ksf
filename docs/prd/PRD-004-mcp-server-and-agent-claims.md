@@ -1,7 +1,7 @@
 ---
 id: PRD-004
 title: MCP server, agent tokens and claims
-service: control-plane
+service: factory
 status: draft
 owner: "@khoatx95"
 security_impact: true
@@ -72,7 +72,7 @@ The user's agent does the thinking and runs outside the factory. It needs a narr
 
 ## Rollout and Metrics
 
-Ship behind the `control-plane.features.mcp` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.control-plane.mcp.calls` and `kbi.control-plane.claims.expired`.
+Ship behind the `factory.features.mcp` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.factory.mcp.calls` and `kbi.factory.claims.expired`.
 
 ## Open Questions
 

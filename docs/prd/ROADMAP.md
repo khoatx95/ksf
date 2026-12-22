@@ -75,11 +75,12 @@ first complete run for a new product.
 
 ## Decide before starting
 
-These block the milestone shown. Each PRD lists its other open questions.
+These block the milestone shown. Each PRD lists its other open questions. PRD-001's questions are
+settled by [DEC-016](../../knowledge/decisions/DEC-016-factory-identity.md): the service is
+`factory`, with Keycloak as its identity provider.
 
 | Before | Question |
 |---|---|
-| 001 | Which identity provider supplies single sign-on, and is `control-plane` the service name? |
 | 002 | Which object storage product is used? |
 | 004 | Is Spring AI approved as a dependency, and does it support the current Spring Boot parent? |
 | 006 | How does the console authenticate people, given that production code keeps no HTTP session (DEC-013 K30 Q2)? |

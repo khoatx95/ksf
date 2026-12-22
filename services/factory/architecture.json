@@ -1,0 +1,23 @@
+{
+  "basePackage": "com.kbi.factory",
+  "buildCommand": ["./mvnw", "--batch-mode", "--no-transfer-progress", "clean", "process-classes"],
+  "classDirectories": ["target/classes"],
+  "communication": ["request-response"],
+  "data": ["crud"],
+  "patterns": [
+    "application/dependency-injection",
+    "application/repository",
+    "application/service-layer",
+    "application/data-transfer-object",
+    "application/data-mapper",
+    "application/ports-and-adapters",
+    "domain-driven-design/aggregate",
+    "persistence/optimistic-locking",
+    "persistence/audit-trail",
+    "persistence/cursor-pagination",
+    "persistence/database-per-service",
+    "security-observability/rbac",
+    "security-observability/tenant-isolation",
+    "security-observability/token-based-authentication"
+  ]
+}

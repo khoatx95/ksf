@@ -8,7 +8,11 @@ workspace "KBI software factory" "The services the factory builds and how they r
     model {
         developer = person "Developer" "Builds services with the factory and delivers them locally (scripts/deliver-local.py)."
 
-        kbi = softwareSystem "KBI services" "The services delivered by the factory, run locally with Docker Compose (DEC-013 K24). No service exists yet: each one is added here as a container, with its database and relationships." {
+        kbi = softwareSystem "KBI services" "The services delivered by the factory, run locally with Docker Compose (DEC-013 K24). Each service is a container here, with its database and relationships." {
+            factory = container "factory" "Projects, members, roles and the audit trail of the AI Software Factory (PRD-001)." "Java 21, Spring Boot" "Service"
+            factoryDb = container "factory database" "Projects, members and the append-only audit trail; only factory reaches it." "PostgreSQL 17" "Database"
+            keycloak = container "Keycloak" "Single sign-on: signs people in and issues access tokens (DEC-016)." "Keycloak 26" "Infrastructure"
+            keycloakDb = container "Keycloak database" "Users and sessions of Keycloak; only Keycloak reaches it." "PostgreSQL 17" "Database"
             kafka = container "Kafka" "Carries the services' events; one KRaft node, no authentication until a hosted environment exists (DEC-010 Q5, Q7)." "Apache Kafka 4.4" "Infrastructure"
             jaeger = container "Jaeger" "Collects and shows the services' traces (DEC-013 K26 Q3)." "Jaeger 2" "Infrastructure"
             prometheus = container "Prometheus" "Receives the services' metrics over OTLP and evaluates their SLO rules (DEC-013 K38 Q2)." "Prometheus 3" "Infrastructure"
@@ -16,6 +20,13 @@ workspace "KBI software factory" "The services the factory builds and how they r
         }
 
         developer -> registry "Pushes signed images through local delivery" "OCI"
+        developer -> keycloak "Signs in and gets an access token" "OAuth 2.0 device authorization grant"
+        developer -> factory "Manages projects and members" "HTTPS API, plain HTTP on this machine"
+        factory -> factoryDb "Reads and writes" "JDBC"
+        factory -> keycloak "Fetches the token signing keys" "JWKS over HTTP"
+        keycloak -> keycloakDb "Reads and writes" "JDBC"
+        factory -> jaeger "Sends traces" "OTLP"
+        factory -> prometheus "Sends metrics" "OTLP"
     }
 
     views {

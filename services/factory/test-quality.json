@@ -1,0 +1,5 @@
+{
+  "buildCommand": ["./mvnw", "--batch-mode", "--no-transfer-progress", "verify", "org.pitest:pitest-maven:mutationCoverage"],
+  "jacocoReports": ["target/site/jacoco/jacoco.xml"],
+  "pitReports": ["target/pit-reports/mutations.xml"]
+}

@@ -1,7 +1,7 @@
 ---
 id: PRD-001
 title: Identity, projects and audit foundation
-service: control-plane
+service: factory
 status: draft
 owner: "@khoatx95"
 security_impact: true
@@ -14,6 +14,7 @@ audit:
   store_rate_limited: false
 related_decisions:
   - DEC-013
+  - DEC-016
 tags:
   - foundation
 ---
@@ -22,7 +23,7 @@ tags:
 
 ## Overview
 
-Creates the `control-plane` Spring Boot service with authentication, roles, isolated projects and an append-only audit trail. Demonstrable outcome: two users in different projects see only their own project, and every change appears in the audit trail.
+Creates the `factory` Spring Boot service with authentication, roles, isolated projects and an append-only audit trail. Demonstrable outcome: two users in different projects see only their own project, and every change appears in the audit trail.
 
 Depends on: no earlier milestone.
 
@@ -47,7 +48,7 @@ Every later capability acts on behalf of a person or an agent inside one project
 - **FR-001**: The service MUST authenticate people through single sign-on and reject unauthenticated REST requests with HTTP 401.
 - **FR-002**: The service MUST assign each member of a project one or more roles (administrator, approver, developer) and reject an operation outside those roles with HTTP 403.
 - **FR-003**: The service MUST restrict every read and write to projects the caller belongs to, and answer for another project's resource exactly as for a missing one.
-- **FR-004**: An administrator MUST be able to create a project, set its members and set whether it requires a second approver.
+- **FR-004**: Any authenticated person MUST be able to create a project and becomes its first administrator; a project administrator MUST be able to set its members and whether it requires a second approver (DEC-016).
 - **FR-005**: The service MUST write an audit event for every state change, with actor, project, action, target, time and trace ID, and MUST offer no operation that edits or deletes an event before its retention ends.
 
 ## Non-Functional Requirements
@@ -65,9 +66,9 @@ Every later capability acts on behalf of a person or an agent inside one project
 
 ## Rollout and Metrics
 
-Ship behind the `control-plane.features.projects` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.control-plane.projects.created` and `kbi.control-plane.access.denied`.
+Ship behind the `factory.features.projects` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.factory.projects.created` and `kbi.factory.access.denied`.
 
 ## Open Questions
 
-- Which identity provider supplies single sign-on? DEC-013 K11 Q13e deferred OpenID Connect until a browser client exists; this product adds one.
-- Is `control-plane` the intended service name? It sets the `services/` folder, flag prefix and metric prefix for all milestones.
+None. DEC-016 settles the identity provider (Keycloak, over OpenID Connect), the service name
+(`factory`) and who may create a project.

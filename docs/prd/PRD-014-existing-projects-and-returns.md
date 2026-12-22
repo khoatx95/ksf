@@ -1,7 +1,7 @@
 ---
 id: PRD-014
 title: Existing projects and returns to the latest main
-service: control-plane
+service: factory
 status: draft
 owner: "@khoatx95"
 security_impact: true
@@ -56,7 +56,7 @@ Most work after the first release changes existing code. Regenerating from a sta
 
 ## Rollout and Metrics
 
-Ship behind the `control-plane.features.brownfield` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.control-plane.returns.conflicted`.
+Ship behind the `factory.features.brownfield` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.factory.returns.conflicted`.
 
 ## Open Questions
 

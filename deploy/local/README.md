@@ -8,7 +8,7 @@ registry or deployed elsewhere.
 python3 scripts/deliver-local.py <service>
 ```
 
-No service exists yet. A service becomes
+The one service today is [factory](../../services/factory/README.md). A service becomes
 deployable when it has a `Dockerfile`, its containers in [compose.yaml](compose.yaml) and an entry
 in `SERVICES` of [scripts/deliver-local.py](../../scripts/deliver-local.py), which documents the
 fields. A service that needs another is delivered after it.
@@ -48,6 +48,7 @@ The first run creates every secret and the signing key in the macOS Keychain, un
 | `kbi-local/<SERVICE>_DB_PASSWORD` | Password of a service's database owner, which only Flyway uses |
 | `kbi-local/<SERVICE>_DB_RUNTIME_PASSWORD` | Password of a service's runtime role, which reads and writes rows only |
 | `kbi-local/<SERVICE>_<NAME>` | The other secrets a service declares in `SERVICES`: passwords, RSA 3072 keys or AES-256 keys |
+| `kbi-local/KEYCLOAK_ADMIN_PASSWORD`, `KEYCLOAK_DB_PASSWORD` | The first Keycloak administrator and Keycloak's database ([DEC-016](../../knowledge/decisions/DEC-016-factory-identity.md)) |
 
 Read one with `security find-generic-password -a "$USER" -s kbi-local/<NAME> -w`.
 The script passes secrets to Compose as environment variables of its process; they are never
@@ -57,6 +58,8 @@ written to a file or put on a command line.
 
 | Service | Address | Notes |
 |---|---|---|
+| factory | `http://127.0.0.1:18100` | The control plane ([runbook](../../services/factory/RUNBOOK.md)); database `factory-db`, volumes `kbi-local_factory-db-data` and `-backups`; the throwaway test stack publishes it on `127.0.0.1:28100` |
+| Keycloak | `http://127.0.0.1:18180` | Single sign-on of factory ([DEC-016](../../knowledge/decisions/DEC-016-factory-identity.md)), image built from `keycloak/`; database `keycloak-db`, volume `kbi-local_keycloak-db-data`, not backed up by delivery; the throwaway test stack publishes it on `127.0.0.1:28180` |
 | Mailpit | `http://127.0.0.1:18025` | The SMTP server of the stack (`mailpit:1025`): keeps the newest 500 mails in memory, nothing leaves the machine. The throwaway test stack publishes it on `127.0.0.1:28025` |
 | Kafka | `127.0.0.1:19094` | Apache Kafka 4.4, one KRaft node, volume `kbi-local_kafka-data`; services reach it as `kafka:9092` on the `events` network; no authentication until a hosted environment exists ([DEC-010](../../knowledge/decisions/DEC-010-sfpm-done-by-events.md) Q5); the throwaway test stack publishes it on `127.0.0.1:29094` |
 | Registry | `http://localhost:5005` | Volume `kbi-local_registry-data`; port 5000 is taken by macOS AirPlay |
@@ -117,9 +120,10 @@ violation, and any High ZAP alert fails; ZAP exceptions go in `config/zap/except
 decided record. CI runs all three suites on `main` for every service with a `Dockerfile`.
 
 The end-to-end tests read the mails the services sent from the stack's Mailpit
-(`<NAME>_E2E_MAILPIT_URL`). No identity provider exists yet, so the suites call the services
-without a token. The first service that needs one adds to `scripts/test-deployed.py` how the stack
-obtains it.
+(`<NAME>_E2E_MAILPIT_URL`). For a service that authenticates callers, the script creates test
+callers in the throwaway Keycloak with secrets generated in memory (the `identity` test setting);
+the suites get tokens with the client credentials grant, and fuzzing and the ZAP scan sign in as
+the first caller.
 
 ## Metrics and SLOs
 

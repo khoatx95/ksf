@@ -1,7 +1,7 @@
 ---
 id: PRD-007
 title: Template library and project scaffolding
-service: control-plane
+service: factory
 status: draft
 owner: "@khoatx95"
 security_impact: true
@@ -55,7 +55,7 @@ If the agent can edit the build, the CI file or the contract tests, it can make 
 
 ## Rollout and Metrics
 
-Ship behind the `control-plane.features.scaffolding` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.control-plane.scaffolds.created`.
+Ship behind the `factory.features.scaffolding` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.factory.scaffolds.created`.
 
 ## Open Questions
 

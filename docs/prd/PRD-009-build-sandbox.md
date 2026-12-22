@@ -1,7 +1,7 @@
 ---
 id: PRD-009
 title: Build sandbox, tests and reports
-service: control-plane
+service: factory
 status: draft
 owner: "@khoatx95"
 security_impact: true
@@ -60,7 +60,7 @@ The factory executes code that nobody has read yet. It needs isolation, and fail
 
 ## Rollout and Metrics
 
-Ship behind the `control-plane.features.sandbox` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.control-plane.builds.duration` and `kbi.control-plane.builds.outages`.
+Ship behind the `factory.features.sandbox` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.factory.builds.duration` and `kbi.factory.builds.outages`.
 
 ## Open Questions
 

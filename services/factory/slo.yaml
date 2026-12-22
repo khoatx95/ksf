@@ -1,0 +1,48 @@
+# Service level objectives of factory (DEC-013 K38 Q1). Sloth generates slo-rules.yaml from this
+# file: python3 scripts/check-slo.py --generate
+version: prometheus/v1
+service: factory
+labels:
+  owner: factory
+slos:
+  - name: requests-availability
+    objective: 99.5
+    description: 99.5% of requests are answered without a server error over 30 days.
+    sli:
+      events:
+        # "or vector(0)": without any server error there is no 5xx series, and the ratio is 0.
+        error_query: >-
+          sum(rate(http_server_requests_milliseconds_count{job="kbi/factory",status=~"5.."}[{{.window}}]))
+          or vector(0)
+        total_query: >-
+          sum(rate(http_server_requests_milliseconds_count{job="kbi/factory"}[{{.window}}]))
+    alerting:
+      name: FactoryAvailability
+      annotations:
+        summary: factory answers too many requests with a server error
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
+  - name: requests-latency
+    objective: 95
+    description: 95% of requests are answered within 500 ms over 30 days.
+    sli:
+      events:
+        error_query: >-
+          sum(rate(http_server_requests_milliseconds_count{job="kbi/factory"}[{{.window}}]))
+          - sum(rate(http_server_requests_milliseconds_bucket{job="kbi/factory",le=~"500|500[.]0"}[{{.window}}]))
+        total_query: >-
+          sum(rate(http_server_requests_milliseconds_count{job="kbi/factory"}[{{.window}}]))
+    alerting:
+      name: FactoryLatency
+      annotations:
+        summary: factory answers too many requests slower than 500 ms
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

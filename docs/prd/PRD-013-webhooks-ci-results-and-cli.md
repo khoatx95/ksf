@@ -1,7 +1,7 @@
 ---
 id: PRD-013
 title: Git webhooks, CI results and CLI
-service: control-plane
+service: factory
 status: draft
 owner: "@khoatx95"
 security_impact: true
@@ -60,7 +60,7 @@ Without feedback the factory cannot tell a merged run from an abandoned one, and
 
 ## Rollout and Metrics
 
-Ship behind the `control-plane.features.webhooks` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.control-plane.webhooks.received` and `kbi.control-plane.webhooks.rejected`.
+Ship behind the `factory.features.webhooks` feature flag, default off. Roll back by turning the flag off; database migrations are add-only, so a rollback keeps the data. Track `kbi.factory.webhooks.received` and `kbi.factory.webhooks.rejected`.
 
 ## Open Questions
 

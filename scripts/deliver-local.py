@@ -62,7 +62,7 @@ VERIFY_FLAGS = ["--insecure-ignore-tlog=true", "--allow-http-registry"]
 BUILDER = "https://kbi.local/builders/developer-machine"
 SAFE = re.compile(r"^[A-Za-z0-9+/=_.-]+$")
 
-# What each deployable service needs, by service name; no service exists yet. Each entry:
+# What each deployable service needs, by service name. Each entry:
 #   "image":    the Compose variable that holds the deployed digest, for example "ORDERS_IMAGE";
 #   "secrets":  generated once and kept in the Keychain: "password", "rsa" (RSA 3072 private key,
 #               PKCS#8 Base64 body), "ec" (P-256 private key, PKCS#8 Base64 body) or "aes256" (32 random
@@ -77,7 +77,28 @@ SAFE = re.compile(r"^[A-Za-z0-9+/=_.-]+$")
 #               DEC-013 K26 Q2) and "network" (the internal network that only the service and its
 #               database join, DEC-013 K9), all as declared in deploy/local/compose.yaml;
 #   "test":     settings of its throwaway test stack (scripts/test-deployed.py).
-SERVICES = {}
+SERVICES = {
+    "factory": {
+        "image": "FACTORY_IMAGE",
+        # Keycloak, the single sign-on provider of the stack (DEC-016), has its secrets here too.
+        "secrets": {"FACTORY_DB_PASSWORD": "password", "FACTORY_DB_RUNTIME_PASSWORD": "password",
+                    "KEYCLOAK_DB_PASSWORD": "password", "KEYCLOAK_ADMIN_PASSWORD": "password"},
+        "settings": {"FACTORY_FEATURES_PROJECTS": "true"},
+        "sbom": "/app/META-INF/sbom/application.cdx.json",
+        "health": "http://127.0.0.1:18100/actuator/health",
+        "smoke": ["http://127.0.0.1:18100/actuator/health/readiness"],
+        "database": {"container": "factory-db", "name": "factory", "owner": "factory",
+                     "ownerSecret": "FACTORY_DB_PASSWORD", "runtime": "factory_app",
+                     "runtimeSecret": "FACTORY_DB_RUNTIME_PASSWORD", "backups": "factory-db-backups",
+                     "network": "factory-data"},
+        "test": {
+            "port": "28100",
+            # Callers the end-to-end tests sign in as, each with its realm roles.
+            "identity": {"container": "keycloak", "realm": "factory", "audience": "factory-api",
+                         "clients": {"e2e-admin": [], "e2e-user": []}},
+        },
+    },
+}
 PROJECT = "kbi-local"  # the Compose project name in deploy/local/compose.yaml
 # The PostgreSQL image of the databases, used to take and restore backups; the self-test keeps it in
 # step with deploy/local/compose.yaml.
