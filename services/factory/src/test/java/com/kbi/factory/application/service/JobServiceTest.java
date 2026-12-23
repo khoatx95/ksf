@@ -2,10 +2,12 @@ package com.kbi.factory.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.kbi.factory.application.model.command.ClaimRenewalCommand;
 import com.kbi.factory.application.model.command.NewRunCommand;
 import com.kbi.factory.application.model.command.RunChangeCommand;
 import com.kbi.factory.application.model.result.ClaimedJob;
 import com.kbi.factory.application.model.result.StepOutcome;
+import com.kbi.factory.application.port.out.ClaimStore;
 import com.kbi.factory.application.port.out.JobStore;
 import com.kbi.factory.application.port.out.RunMetrics;
 import com.kbi.factory.application.port.out.RunStore;
@@ -16,9 +18,11 @@ import com.kbi.factory.application.service.ports.RunPorts;
 import com.kbi.factory.domain.exception.ConcurrentRunChangeException;
 import com.kbi.factory.domain.model.AuditAction;
 import com.kbi.factory.domain.model.AuditEvent;
+import com.kbi.factory.domain.model.ClaimId;
 import com.kbi.factory.domain.model.FactoryStep;
 import com.kbi.factory.domain.model.ProjectId;
 import com.kbi.factory.domain.model.Run;
+import com.kbi.factory.domain.model.RunClaim;
 import com.kbi.factory.domain.model.RunEvent;
 import com.kbi.factory.domain.model.RunId;
 import com.kbi.factory.domain.model.RunState;
@@ -50,7 +54,7 @@ class JobServiceTest {
   private JobService service(Supplier<Supplier<StepOutcome>> steps) {
     StepExecutor executor = (run, step) -> steps.get().get();
     return new JobService(
-        new RunPorts(queue, queue, new InMemoryStorage(), queue),
+        new RunPorts(queue, queue, queue, new InMemoryStorage(), queue),
         executor,
         new AuditPorts(published::add, () -> "trace", Clock.fixed(NOW, ZoneOffset.UTC)),
         new JobSettings(3, Duration.ofSeconds(60), Duration.ofMinutes(20), Duration.ofSeconds(2)));
@@ -153,7 +157,7 @@ class JobServiceTest {
   }
 
   /** One run and its queue, as far as the worker sees them. */
-  private static final class FakeQueue implements RunStore, JobStore, RunMetrics {
+  private static final class FakeQueue implements RunStore, ClaimStore, JobStore, RunMetrics {
 
     private Run run = running();
     private final Queue<ClaimedJob> due = new ArrayDeque<>();
@@ -209,6 +213,11 @@ class JobServiceTest {
     }
 
     @Override
+    public Optional<RunClaim> find(RunId runId) {
+      return Optional.empty();
+    }
+
+    @Override
     public void apply(RunChangeCommand change) {
       if (lost) {
         throw new ConcurrentRunChangeException();
@@ -239,6 +248,31 @@ class JobServiceTest {
     @Override
     public void jobRetried() {
       retried++;
+    }
+
+    @Override
+    public void claimExpired() {
+      throw new UnsupportedOperationException("The worker expires no claim");
+    }
+
+    @Override
+    public Optional<Run> oldestWaiting(ProjectId projectId) {
+      return Optional.empty();
+    }
+
+    @Override
+    public Optional<RunClaim> findById(ProjectId projectId, ClaimId claimId) {
+      return Optional.empty();
+    }
+
+    @Override
+    public void renew(ClaimRenewalCommand renewal) {
+      throw new UnsupportedOperationException("The worker renews no claim");
+    }
+
+    @Override
+    public List<RunClaim> expired(Instant now, int limit) {
+      return List.of();
     }
   }
 }

@@ -90,9 +90,10 @@ SERVICES = {
         # Keycloak, the single sign-on provider of the stack (DEC-016), has its secrets here too.
         "secrets": {"FACTORY_DB_PASSWORD": "password", "FACTORY_DB_RUNTIME_PASSWORD": "password",
                     "KEYCLOAK_DB_PASSWORD": "password", "KEYCLOAK_ADMIN_PASSWORD": "password",
-                    "FACTORY_STORE_ACCESS_KEY": "password", "FACTORY_STORE_SECRET_KEY": "password"},
+                    "FACTORY_STORE_ACCESS_KEY": "password", "FACTORY_STORE_SECRET_KEY": "password",
+                    "FACTORY_KEYCLOAK_CLIENT_SECRET": "password"},
         "settings": {"FACTORY_FEATURES_PROJECTS": "true", "FACTORY_FEATURES_SPECS": "true",
-                     "FACTORY_FEATURES_RUNS": "true"},
+                     "FACTORY_FEATURES_RUNS": "true", "FACTORY_FEATURES_MCP": "true"},
         "sbom": "/app/META-INF/sbom/application.cdx.json",
         "health": "http://127.0.0.1:18100/actuator/health",
         "smoke": ["http://127.0.0.1:18100/actuator/health/readiness"],
@@ -124,6 +125,7 @@ PROJECT = "kbi-local"  # the Compose project name in deploy/local/compose.yaml
 PROMETHEUS_IMAGE = "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06"
 DATABASE_IMAGE = "postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73"
 BACKUPS_KEPT = 5
+COMMAND_TIMEOUT = 1800  # seconds; a Docker that stopped answering must not hang a run for hours
 
 
 class DeliveryError(Exception):
@@ -134,8 +136,11 @@ class Shell:
     """External effects, replaced in scripts/test-deliver-local.py."""
 
     def run(self, command, env=None, input=None, check=True):
-        result = subprocess.run(command, cwd=REPO, text=True, capture_output=True, input=input,
-                                env={**os.environ, **(env or {})})
+        try:
+            result = subprocess.run(command, cwd=REPO, text=True, capture_output=True, input=input,
+                                    env={**os.environ, **(env or {})}, timeout=COMMAND_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            raise DeliveryError(f"{' '.join(command[:3])} ... did not finish within {COMMAND_TIMEOUT} s") from None
         if check and result.returncode != 0:
             raise DeliveryError(f"{' '.join(command[:3])} ... failed ({result.returncode}): "
                                 f"{(result.stderr or result.stdout).strip()[-600:]}")

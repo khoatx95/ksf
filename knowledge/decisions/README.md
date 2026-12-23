@@ -57,6 +57,7 @@ schemas, contracts, or profiles within the same service.
 | [DEC-023](DEC-023-factory-build-sandbox.md) Build sandbox and library mirror of the factory | none | `sandbox-runner` service: hardened Docker containers, Reposilite proxy with an approved list | decided |
 | [DEC-024](DEC-024-factory-shipping-and-returns.md) Pauses, publishing, events and existing projects of the factory | none | `factory`: email reminders, GitHub REST API, Java CLI, no automatic runs, pause on contract or migration changes on `main` | decided |
 | [DEC-025](DEC-025-factory-implementation-choices.md) Choices made while implementing PRD-003 to PRD-014, for review | none | `factory`: what the PRDs leave open, decided by Claude under the owner's instruction and awaiting review | decided |
+| [DEC-026](DEC-026-factory-resilience-composition.md) Factory resilience pattern composition | PAT-016, PAT-018, PAT-021 | `factory`: Retry, Circuit Breaker, Rate Limiter and Timeout on its outbound calls, MCP endpoint and job steps | decided |
 
 Statuses: `pending` awaits a user decision; `decided` records an explicit answer;
 `superseded` links to a replacement; `withdrawn` explains why the choice is no

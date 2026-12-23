@@ -34,6 +34,58 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "factory-agent",
+      "name": "factory agents",
+      "description": "The pre-registered public client of agents: authorization code with PKCE (DEC-020).",
+      "enabled": true,
+      "publicClient": true,
+      "consentRequired": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "redirectUris": ["http://127.0.0.1/*", "http://localhost/*"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "factory-mcp audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "factory-mcp",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "factory-provisioner",
+      "name": "factory service",
+      "description": "The factory adds one client scope per project for agents (DEC-020, DEC-025).",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${KEYCLOAK_FACTORY_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": true,
+      "defaultClientScopes": ["basic", "roles", "kc-admin-api"]
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-factory-provisioner",
+      "enabled": true,
+      "serviceAccountClientId": "factory-provisioner",
+      "clientRoles": {
+        "realm-management": ["manage-clients"]
+      }
     }
   ]
 }

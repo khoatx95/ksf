@@ -21,12 +21,16 @@ public interface RunStore {
 
   /**
    * Saves a change; fails with a concurrent change error when the stored run changed, or the job it
-   * settles is no longer held by this worker. A stop also cancels the run's unfinished jobs.
+   * settles is no longer held by this worker, or an expiry finds the claim renewed. A stop also
+   * cancels the run's unfinished jobs.
    */
   void apply(RunChangeCommand change);
 
   /** The run, if it belongs to the project. */
   Optional<Run> find(ProjectId projectId, RunId runId);
+
+  /** The run of the project that has waited longest for an agent. */
+  Optional<Run> oldestWaiting(ProjectId projectId);
 
   /** At most {@code limit} runs with a number below {@code beforeNumber}, newest first. */
   List<Run> list(ProjectId projectId, int beforeNumber, int limit);

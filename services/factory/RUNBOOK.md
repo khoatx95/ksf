@@ -47,6 +47,41 @@ docker start kbi-local-keycloak-db-1 kbi-local-factory-db-1 kbi-local-factory-st
 The realm is imported only when it does not exist: a change to
 `deploy/local/keycloak/factory-realm.json` does not change a running installation.
 
+### Connect an agent
+
+1. A project member with the role `DEVELOPER` or `ADMINISTRATOR` asks for access:
+   `curl -s -X PUT -H "Authorization: Bearer <token>" http://127.0.0.1:18100/v1/projects/<id>/agent-access`
+2. Configure the MCP client with `mcpUrl`, `clientId` and `scope` from the answer. It must accept a
+   pre-registered client ID (no Dynamic Client Registration) and redirect to `http://127.0.0.1/...`
+   or `http://localhost/...`.
+3. The client opens Keycloak; sign in and consent to the project.
+
+To cut an agent off, end its session in the Keycloak console (user, Sessions). Its access token
+works for at most 5 more minutes. To free a run it holds:
+`curl -X DELETE -H "Authorization: Bearer <token>" http://127.0.0.1:18100/v1/projects/<id>/runs/<run>/claim`
+
+### Upgrade a realm created before agent access
+
+A realm imported before PRD-004 lacks the clients `factory-agent` and `factory-provisioner`. Create
+them once, from the repository root, after the deployment that added them:
+
+```sh
+kc() { docker exec -i kbi-local-keycloak-1 /opt/keycloak/bin/kcadm.sh "$@" --config /tmp/kcadm.config; }
+docker exec kbi-local-keycloak-1 sh -c 'KC_CLI_PASSWORD="$KEYCLOAK_ADMIN_PASSWORD" /opt/keycloak/bin/kcadm.sh \
+  config credentials --server http://127.0.0.1:8080 --realm master --user admin --config /tmp/kcadm.config'
+for client in factory-agent factory-provisioner; do
+  SECRET="$(security find-generic-password -a "$USER" -s kbi-local/FACTORY_KEYCLOAK_CLIENT_SECRET -w)" \
+    python3 -c 'import json, os, sys
+realm = json.load(open("deploy/local/keycloak/factory-realm.json"))
+client = next(c for c in realm["clients"] if c["clientId"] == sys.argv[1])
+if "secret" in client:
+    client["secret"] = os.environ["SECRET"]
+print(json.dumps(client))' "$client" | kc create clients -r factory -f -
+done
+kc add-roles -r factory --uusername service-account-factory-provisioner \
+  --cclientid realm-management --rolename manage-clients
+```
+
 ## Health and diagnostics
 
 - Health: `curl http://127.0.0.1:18100/actuator/health` (only health is exposed).
@@ -55,7 +90,8 @@ The realm is imported only when it does not exist: a change to
 - Traces: Jaeger at `http://127.0.0.1:16686`, service `factory`. An error answer carries the trace ID.
 - Metrics and SLO alerts: Prometheus at `http://127.0.0.1:19090`, job `kbi/factory`; business
   counters `kbi.factory.projects.created`, `kbi.factory.access.denied`,
-  `kbi.factory.specs.versions` and `kbi.factory.artifacts.bytes`.
+  `kbi.factory.specs.versions`, `kbi.factory.artifacts.bytes`, `kbi.factory.mcp.calls` and
+  `kbi.factory.claims.expired`.
 - Retention: the log message `deleted expired artifact content` counts what a run deleted;
   `expired artifact content not deleted; the next run retries` names what it could not.
 - Who changed a project (there is no API for it yet):
@@ -78,6 +114,12 @@ The realm is imported only when it does not exist: a change to
 | 404 on every `/runs` request of a project you can read | `FACTORY_FEATURES_RUNS` is not `true`. |
 | A run stays `FACTORY_RUNNING` | Look for `factory step failed` in the log. A job of a stopped instance is taken again when its lease expires, within 2 minutes; `FACTORY_RUNS_WORKER=false` on every instance leaves all jobs queued. |
 | A run is `PAUSED` | A step used up its 3 attempts; `GET .../history` shows when. Stop the run and start another. |
+| 404 on `/mcp/...` and `.../agent-access` | `FACTORY_FEATURES_MCP` is not `true`. |
+| 503 `AGENT_ACCESS_UNAVAILABLE` | `factory` cannot use Keycloak's admin API: Keycloak is down, the client `factory-provisioner` is missing or lacks `manage-clients`, or its secret differs from the Keychain item. The log message `identity provider failed to prepare agent access` has the cause. |
+| 401 from the MCP server | The token is expired, is not an agent token (audience `factory-mcp`) or names no single project. |
+| 403 from the MCP server | The token is for another project, or the person is no member of it. |
+| 429 from the MCP server | More than 120 requests in a minute from one address: wait `Retry-After` seconds. |
+| An agent is told that the run is claimed | Another claim holds it until the time named; release it if its agent is gone. |
 | 403 when submitting an input | The caller is a member without the role `DEVELOPER`. |
 | 413 `REQUEST_TOO_LARGE` | An input above 1 MiB, or another request above 64 KiB. |
 | `Object storage failed` in the log | `factory-store` is down or refuses the credentials: `docker logs kbi-local-factory-store-1`. After a stall it may refuse writes for a few seconds. |
@@ -154,6 +196,7 @@ the new schema before every deployment, so the data stays.
 | `FACTORY_DB_PASSWORD` | Flyway, backups | `alter role factory password` in `factory-db`, update the item, deploy again |
 | `FACTORY_DB_RUNTIME_PASSWORD` | `factory` | update the item and deploy again: delivery sets the role's password |
 | `FACTORY_STORE_ACCESS_KEY`, `FACTORY_STORE_SECRET_KEY` | `factory`, `factory-store`, backups | update the items and deploy again: both containers are recreated with them |
+| `FACTORY_KEYCLOAK_CLIENT_SECRET` | `factory`, to create project scopes | set the new secret on the client `factory-provisioner` in the Keycloak console, update the item, deploy again |
 | `KEYCLOAK_DB_PASSWORD` | `keycloak` | `alter role keycloak password` in `keycloak-db`, update the item, deploy again |
 | `KEYCLOAK_ADMIN_PASSWORD` | first start only | change the password in the Keycloak console, then update the item |
 

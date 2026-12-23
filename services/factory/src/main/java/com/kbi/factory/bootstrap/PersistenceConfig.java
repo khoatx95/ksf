@@ -1,6 +1,8 @@
 package com.kbi.factory.bootstrap;
 
 import com.kbi.factory.adapter.out.persistence.adapter.ArtifactStoreAdapter;
+import com.kbi.factory.adapter.out.persistence.adapter.AuditStoreAdapter;
+import com.kbi.factory.adapter.out.persistence.adapter.ClaimStoreAdapter;
 import com.kbi.factory.adapter.out.persistence.adapter.InputStoreAdapter;
 import com.kbi.factory.adapter.out.persistence.adapter.JobStoreAdapter;
 import com.kbi.factory.adapter.out.persistence.adapter.ProjectStoreAdapter;
@@ -10,6 +12,7 @@ import com.kbi.factory.adapter.out.persistence.repository.AuditEventRepository;
 import com.kbi.factory.adapter.out.persistence.repository.InputVersionRepository;
 import com.kbi.factory.adapter.out.persistence.repository.ProjectMemberRepository;
 import com.kbi.factory.adapter.out.persistence.repository.ProjectRepository;
+import com.kbi.factory.adapter.out.persistence.repository.RunClaimRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunJobRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunStepRepository;
@@ -58,10 +61,17 @@ class PersistenceConfig {
       RunTransitionRepository transitions,
       RunJobRepository jobs,
       RunStepRepository steps,
+      RunClaimRepository claims,
       AuditEventRepository events,
       PlatformTransactionManager transactionManager) {
     return new RunStoreAdapter(
-        runs, transitions, jobs, steps, events, new TransactionTemplate(transactionManager));
+        runs,
+        transitions,
+        jobs,
+        steps,
+        claims,
+        events,
+        new TransactionTemplate(transactionManager));
   }
 
   @Bean
@@ -70,5 +80,17 @@ class PersistenceConfig {
       RunStepRepository steps,
       PlatformTransactionManager transactionManager) {
     return new JobStoreAdapter(jobs, steps, new TransactionTemplate(transactionManager));
+  }
+
+  @Bean
+  ClaimStoreAdapter claimStore(
+      RunClaimRepository claims, PlatformTransactionManager transactionManager) {
+    return new ClaimStoreAdapter(claims, new TransactionTemplate(transactionManager));
+  }
+
+  @Bean
+  AuditStoreAdapter auditStore(
+      AuditEventRepository events, PlatformTransactionManager transactionManager) {
+    return new AuditStoreAdapter(events, new TransactionTemplate(transactionManager));
   }
 }

@@ -48,6 +48,25 @@ Each entry gives the choice and what else was possible.
 | 003-6 | A job is taken by one conditional update and ended only with the lease token of that claim | `SELECT ... FOR UPDATE SKIP LOCKED` |
 | 003-7 | The job retries are declared as the Retry pattern, whose registry entry becomes a manual review | Leave the pattern undeclared |
 
+### PRD-004: MCP server, agent tokens and claims
+
+**Read 004-1 first**: it gives `factory` a standing permission in Keycloak.
+
+| ID | Choice | Alternatives |
+|---|---|---|
+| 004-1 | A token is bound to a project by one Keycloak client scope per project, `project:<id>`, which `factory` creates when a developer or administrator asks for agent access. It signs in as the service account `factory-provisioner`, which holds the realm role `manage-clients`: enough to change any client of the realm | An administrator creates each scope by hand; Keycloak's parameterized scopes, a preview feature that DEC-020 does not allow |
+| 004-2 | Each project has its own MCP server URL, `/mcp/projects/<id>`, and the token's project must be the one in the URL | One URL, with the project taken from the token only |
+| 004-3 | Agent tokens have the audience `factory-mcp`, so the REST API refuses them and the MCP server refuses REST tokens | One audience, with each surface checking the scopes |
+| 004-4 | A claim belongs to a person, held by its claim ID; a call of the holder renews it when it comes from the same sign-in session or presents the claim ID. `get_task` renews only when it presents the claim ID, so that an agent that lost the ID cannot keep its claim alive by asking | Renew on every call of the person, whichever agent makes it |
+| 004-5 | Releasing a claim is the run's `CLAIM_EXPIRED` event, asked for by a developer or administrator, with its own audit action | A separate release event |
+| 004-6 | What `report_problem` records is a note on the run's history entry, which members read | A separate table of problem reports |
+| 004-7 | The request limit is counted per peer address before the token is checked, in memory on each instance, as PRD-004 sets; so the integration rule ABUSE-05, a limit enforced across instances, is declared not applicable | Count only accepted requests |
+| 004-8 | The protected resource metadata names the configured public URL, never the request's `Host` header | Derive the resource from the request |
+| 004-9 | The coding rules an agent reads are a placeholder file in the service until a milestone defines them | No coding rules resource until then |
+| 004-10 | `factory.features.mcp` needs `factory.features.runs`; the service does not start otherwise | Turn the run features on implicitly |
+| 004-11 | Access tokens keep the realm's 5 minutes, within the 60 of NFR-001; an agent is cut off by revoking its refresh token or ending its session | Longer access tokens |
+| 004-12 | The integration tests of the MCP server run in a second Failsafe execution: the MCP SDK and the contract validator need different major versions of one library | Drop one of the two validators |
+
 ## Trade-offs
 
 Going on without asking finishes the milestones sooner; a choice the owner rejects later has to be

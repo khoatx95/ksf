@@ -6,6 +6,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.Immutable;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Persistable;
 
 /** A row of {@code run_transition}; inserted once, never changed. */
@@ -19,6 +20,7 @@ public class RunTransitionEntity implements Persistable<RunTransitionKey> {
   private String fromState;
   private String eventName;
   private String toState;
+  private @Nullable String note;
   private Instant createdAt;
   private Instant updatedAt;
   private String createdBy;
@@ -26,7 +28,7 @@ public class RunTransitionEntity implements Persistable<RunTransitionKey> {
 
   /** For JPA, which fills the fields after construction. */
   protected RunTransitionEntity() {
-    this(new RunTransitionKey(new UUID(0, 0), 0), "", "", "", Instant.EPOCH, "");
+    this(new RunTransitionKey(new UUID(0, 0), 0), "", "", "", null, Instant.EPOCH, "");
   }
 
   /** A new row to insert. */
@@ -35,12 +37,14 @@ public class RunTransitionEntity implements Persistable<RunTransitionKey> {
       String fromState,
       String eventName,
       String toState,
+      @Nullable String note,
       Instant createdAt,
       String actor) {
     this.id = id;
     this.fromState = fromState;
     this.eventName = eventName;
     this.toState = toState;
+    this.note = note;
     this.createdAt = createdAt;
     this.updatedAt = createdAt;
     this.createdBy = actor;
@@ -68,6 +72,10 @@ public class RunTransitionEntity implements Persistable<RunTransitionKey> {
 
   public String getToState() {
     return toState;
+  }
+
+  public @Nullable String getNote() {
+    return note;
   }
 
   public Instant getCreatedAt() {

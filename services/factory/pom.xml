@@ -7,7 +7,7 @@
   <parent>
     <groupId>org.springframework.boot</groupId>
     <artifactId>spring-boot-starter-parent</artifactId>
-    <version>4.2.0</version>
+    <version>4.2.1</version>
     <relativePath/>
   </parent>
 
@@ -19,16 +19,33 @@
 
   <properties>
     <java.version>21</java.version>
-    <!-- CVE-2026-118028 (critical): Spring Boot 4.2.0 manages Tomcat 11.0.27. Drop this override
-         when the approved parent manages 11.0.29 or later. -->
-    <tomcat.version>11.0.29</tomcat.version>
     <rest-assured.version>7.0.1</rest-assured.version>
     <openapi-request-validator.version>3.0.0</openapi-request-validator.version>
     <aws-sdk.version>2.61.5</aws-sdk.version>
+    <spring-ai.version>2.1.1</spring-ai.version>
+    <bucket4j.version>8.23.0</bucket4j.version>
+    <resilience4j.version>2.4.0</resilience4j.version>
+    <wiremock.version>3.13.3</wiremock.version>
+    <!-- The MCP SDK validates tool arguments with 3.x; openapi-request-validator needs 2.x. -->
+    <json-schema-validator.version>3.0.8</json-schema-validator.version>
+    <json-schema-validator-contract.version>2.0.1</json-schema-validator-contract.version>
   </properties>
 
   <dependencyManagement>
     <dependencies>
+      <!-- Hibernate and Spring Data need 4.13.2, Spring AI declares 4.13.1: one version. -->
+      <dependency>
+        <groupId>org.antlr</groupId>
+        <artifactId>antlr4-runtime</artifactId>
+        <version>4.13.2</version>
+      </dependency>
+      <dependency>
+        <groupId>org.springframework.ai</groupId>
+        <artifactId>spring-ai-bom</artifactId>
+        <version>${spring-ai.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
       <dependency>
         <groupId>software.amazon.awssdk</groupId>
         <artifactId>bom</artifactId>
@@ -105,6 +122,34 @@
       <artifactId>url-connection-client</artifactId>
     </dependency>
 
+    <!-- The stateless MCP server, protocol revision 2026-07-28 (DEC-020). -->
+    <dependency>
+      <groupId>org.springframework.ai</groupId>
+      <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.networknt</groupId>
+      <artifactId>json-schema-validator</artifactId>
+      <version>${json-schema-validator.version}</version>
+      <scope>runtime</scope>
+    </dependency>
+    <!-- The limit of the MCP endpoint (PRD-004 NFR-003): a token bucket per client address. -->
+    <dependency>
+      <groupId>com.bucket4j</groupId>
+      <artifactId>bucket4j_jdk17-core</artifactId>
+      <version>${bucket4j.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.github.ben-manes.caffeine</groupId>
+      <artifactId>caffeine</artifactId>
+    </dependency>
+    <!-- Calls to Keycloak go through a circuit breaker (DEC-013 K7). -->
+    <dependency>
+      <groupId>io.github.resilience4j</groupId>
+      <artifactId>resilience4j-circuitbreaker</artifactId>
+      <version>${resilience4j.version}</version>
+    </dependency>
+
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-webmvc-test</artifactId>
@@ -138,6 +183,12 @@
     <dependency>
       <groupId>org.awaitility</groupId>
       <artifactId>awaitility</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.wiremock</groupId>
+      <artifactId>wiremock-standalone</artifactId>
+      <version>${wiremock.version}</version>
       <scope>test</scope>
     </dependency>
     <dependency>
@@ -216,11 +267,42 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-failsafe-plugin</artifactId>
         <executions>
+          <!-- Two class paths: the contract validator of the API tests and the MCP SDK need
+               different major versions of json-schema-validator. The MCP tests run with the
+               version of production; the others never start the MCP server. -->
           <execution>
             <goals>
               <goal>integration-test</goal>
               <goal>verify</goal>
             </goals>
+            <configuration>
+              <excludes>
+                <exclude>**/adapter/in/mcp/**</exclude>
+              </excludes>
+              <classpathDependencyExcludes>
+                <classpathDependencyExclude>com.networknt:json-schema-validator</classpathDependencyExclude>
+              </classpathDependencyExcludes>
+              <additionalClasspathDependencies>
+                <additionalClasspathDependency>
+                  <groupId>com.networknt</groupId>
+                  <artifactId>json-schema-validator</artifactId>
+                  <version>${json-schema-validator-contract.version}</version>
+                </additionalClasspathDependency>
+              </additionalClasspathDependencies>
+            </configuration>
+          </execution>
+          <execution>
+            <id>mcp</id>
+            <goals>
+              <goal>integration-test</goal>
+              <goal>verify</goal>
+            </goals>
+            <configuration>
+              <includes>
+                <include>**/adapter/in/mcp/*IT.java</include>
+              </includes>
+              <summaryFile>${project.build.directory}/failsafe-reports/failsafe-summary-mcp.xml</summaryFile>
+            </configuration>
           </execution>
         </executions>
       </plugin>

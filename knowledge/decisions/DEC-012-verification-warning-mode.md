@@ -18,7 +18,9 @@ registries describe it, and when the exception ends.
 - Decision maker: repository owner (user)
 - Supersedes / superseded by: suspends, without deleting, the blocking behavior of the records
   above while `config/verification/mode.json` says `"warn"`. Amended 2026-12-16: the Q2 answer is
-  reversed; no history of results is kept (see [Amendment](#amendment-2026-12-16-no-history))
+  reversed; no history of results is kept (see [Amendment](#amendment-2026-12-16-no-history)). Amended
+  2026-12-23: a run with a warning is not reused (see
+  [the second amendment](#amendment-2026-12-23-no-reuse-of-a-warning-run))
 
 ## Why
 
@@ -113,6 +115,19 @@ Q1, Q3 and Q4 stand. Warning mode stays as decided; only the record of results i
 
 A warning now appears only in the hook's output, as a GitHub Actions annotation, and in the
 delivery output. Agents still report every warning in their handoff.
+
+### Amendment (2026-12-23): no reuse of a warning run
+
+A full run on 2026-12-23 did not start four Docker checks because the disk was full. Warning mode
+exited 0, so the run was recorded, and a commit of the same content would have printed "Already
+verified" and skipped them. That contradicts
+[DEC-009](DEC-009-local-verification-hooks.md): a check that is not run is never a pass.
+
+Asked "do you want me to fix that recording problem", with the proposal that only a clean run is
+recorded, the user answered **yes** on 2026-12-23. This replaces the statement under
+[Implementation](#implementation) that a run in warning mode is reused like a passing one:
+`scripts/verify-local.py` records a run only when every check ran and passed. A run with a warning
+still exits 0, so warning mode blocks nothing (Q1 stands); the commit hook repeats the checks.
 
 ## Trade-offs
 

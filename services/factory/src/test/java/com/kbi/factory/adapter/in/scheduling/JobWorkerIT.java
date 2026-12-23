@@ -7,9 +7,9 @@ import com.kbi.factory.application.model.command.SetProjectMembersCommand;
 import com.kbi.factory.application.model.command.StartRunCommand;
 import com.kbi.factory.application.model.command.SubmitInputCommand;
 import com.kbi.factory.application.model.identity.Caller;
-import com.kbi.factory.application.port.in.ClaimRunUseCase;
 import com.kbi.factory.application.port.in.CreateProjectUseCase;
 import com.kbi.factory.application.port.in.GetRunUseCase;
+import com.kbi.factory.application.port.in.GetTaskUseCase;
 import com.kbi.factory.application.port.in.SetProjectMembersUseCase;
 import com.kbi.factory.application.port.in.StartRunUseCase;
 import com.kbi.factory.application.port.in.SubmitInputUseCase;
@@ -22,6 +22,7 @@ import com.kbi.factory.domain.model.ProjectName;
 import com.kbi.factory.domain.model.ProjectRole;
 import com.kbi.factory.domain.model.Run;
 import com.kbi.factory.domain.model.RunState;
+import com.kbi.factory.support.Agent;
 import com.kbi.factory.support.Database;
 import com.kbi.factory.support.ObjectStorage;
 import com.kbi.factory.support.TokenIssuer;
@@ -51,7 +52,7 @@ class JobWorkerIT {
   @Autowired private SetProjectMembersUseCase setMembers;
   @Autowired private SubmitInputUseCase submitInput;
   @Autowired private StartRunUseCase start;
-  @Autowired private ClaimRunUseCase claim;
+  @Autowired private GetTaskUseCase tasks;
   @Autowired private SubmitRunWorkUseCase submit;
   @Autowired private GetRunUseCase get;
 
@@ -86,9 +87,8 @@ class JobWorkerIT {
         new SubmitInputCommand(
             project.id(), Content.wrap("# Input".getBytes(StandardCharsets.UTF_8))));
     Run run = start.start(developer, new StartRunCommand(project.id(), 1));
-    claim.claim(developer, project.id(), run.id());
 
-    submit.submitWork(developer, project.id(), run.id());
+    new Agent(tasks, submit).work(developer, project.id(), run.id());
 
     await()
         .atMost(Duration.ofSeconds(5))

@@ -1,7 +1,9 @@
 package com.kbi.factory.bootstrap;
 
 import com.kbi.factory.adapter.in.scheduling.ArtifactPurgeScheduler;
+import com.kbi.factory.adapter.in.scheduling.ClaimExpiryScheduler;
 import com.kbi.factory.adapter.in.scheduling.JobScheduler;
+import com.kbi.factory.application.port.in.ExpireClaimsUseCase;
 import com.kbi.factory.application.port.in.PurgeExpiredArtifactsUseCase;
 import com.kbi.factory.application.port.in.RenewJobLeasesUseCase;
 import com.kbi.factory.application.port.in.RunDueJobsUseCase;
@@ -31,5 +33,12 @@ class SchedulingConfig {
   @ConditionalOnBooleanProperty(name = {"factory.features.runs", "factory.runs.worker"})
   JobScheduler jobScheduler(RunDueJobsUseCase runJobs, RenewJobLeasesUseCase renewLeases) {
     return new JobScheduler(runJobs, renewLeases);
+  }
+
+  /** Claims are granted to agents only, so expiry runs with the MCP server. */
+  @Bean
+  @ConditionalOnBooleanProperty(name = {"factory.features.mcp", "factory.runs.worker"})
+  ClaimExpiryScheduler claimExpiryScheduler(ExpireClaimsUseCase expireClaims) {
+    return new ClaimExpiryScheduler(expireClaims);
   }
 }

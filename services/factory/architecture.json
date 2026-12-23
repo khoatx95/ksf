@@ -16,9 +16,26 @@
     "persistence/audit-trail",
     "persistence/cursor-pagination",
     "persistence/database-per-service",
+    "resilience/circuit-breaker",
+    "resilience/rate-limiter",
     "resilience/retry",
+    "resilience/timeout",
     "security-observability/rbac",
     "security-observability/tenant-isolation",
     "security-observability/token-based-authentication"
+  ],
+  "patternDecisions": [
+    {
+      "relationship": "PAT-016",
+      "decision": "knowledge/decisions/DEC-026-factory-resilience-composition.md"
+    },
+    {
+      "relationship": "PAT-018",
+      "decision": "knowledge/decisions/DEC-026-factory-resilience-composition.md"
+    },
+    {
+      "relationship": "PAT-021",
+      "decision": "knowledge/decisions/DEC-026-factory-resilience-composition.md"
+    }
   ]
 }

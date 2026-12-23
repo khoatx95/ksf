@@ -139,7 +139,9 @@ public final class JobService implements RunDueJobsUseCase, RenewJobLeasesUseCas
                   RunTransition.of(before, event, after, ACTOR),
                   recorded,
                   null,
-                  new JobSettlementCommand(job, failed)));
+                  new JobSettlementCommand(job, failed),
+                  null,
+                  false));
     } catch (ConcurrentRunChangeException e) {
       // The run was stopped, or another worker took the job over: this result is not applied.
       LOG.atInfo()

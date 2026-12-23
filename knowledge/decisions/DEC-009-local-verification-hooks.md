@@ -157,7 +157,7 @@ Verifying a finished change and then committing it ran the same checks twice on 
 content, about 20 minutes each time. On 2026-12-05 the user answered **yes** to "Should the hook
 skip checks that already passed for exactly the same content?":
 
-- A passing `pre-commit` run records a fingerprint in `build/reports/hooks/last-pass.json`: the
+- A `pre-commit` run in which every check passed records a fingerprint in `build/reports/hooks/last-pass.json`: the
   staged tree (`git write-tree`), the names of the checks it ran, and whether SonarQube ran in
   full or only prepared.
 - A run is recorded, and a record reused, only when the working tree equals the staged tree and
@@ -165,9 +165,27 @@ skip checks that already passed for exactly the same content?":
   while it ran is not recorded.
 - A later run with the same fingerprint within six hours prints "Already verified" and skips the
   checks. A different tree, an unstaged or untracked file, other checks, another SonarQube mode,
-  an older record, or a failed run means a full run.
+  an older record, or a failed run means a full run. So does a run with a warning (DEC-012):
+  until 2026-12-23 such a run was recorded too, although its checks had failed or not run.
 - The six-hour limit bounds what the fingerprint cannot see: tool, image and server changes.
 - CI is unchanged and always runs every check.
+
+#### Disk and time limits (2026-12-23)
+
+On 2026-12-23 the disk filled during the deployed tests. Docker stopped answering, and
+`docker compose down` waited for more than five hours without output. The user asked to stop the
+run and to "prevent it from happening in the future". `scripts/resource_guard.py` now applies:
+
+- A check that needs Docker starts only with 5 GB free (`KBI_MIN_FREE_GB`) and a Docker that
+  answers within 20 seconds. `scripts/test-deployed.py` requires the same when run directly.
+- A running Docker check is stopped when less than 1 GB is free.
+- The hook stops any check after one hour (`KBI_CHECK_TIMEOUT`, seconds), with every process the
+  check started. A Docker command of `scripts/deliver-local.py` and of the deployed tests' stack
+  has 30 minutes.
+- The deployed tests remove a throwaway stack that an interrupted run left behind.
+
+A check that is not run or is stopped has failed, so it is a warning in warning mode (DEC-012) and
+never a pass. The numbers are defaults chosen with this change, not measured limits.
 
 ## Trade-offs
 

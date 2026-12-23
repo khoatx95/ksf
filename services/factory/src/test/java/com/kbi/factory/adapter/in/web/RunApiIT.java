@@ -8,11 +8,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.kbi.factory.application.model.identity.Caller;
-import com.kbi.factory.application.port.in.ClaimRunUseCase;
+import com.kbi.factory.application.port.in.GetTaskUseCase;
 import com.kbi.factory.application.port.in.RunDueJobsUseCase;
 import com.kbi.factory.application.port.in.SubmitRunWorkUseCase;
 import com.kbi.factory.domain.model.ProjectId;
 import com.kbi.factory.domain.model.RunId;
+import com.kbi.factory.support.Agent;
 import com.kbi.factory.support.ApiTest;
 import com.kbi.factory.support.Concurrently;
 import java.util.ArrayList;
@@ -29,7 +30,7 @@ import org.springframework.test.web.servlet.ResultActions;
 /** The run API: starting, reading, approving and stopping runs (PRD-003). */
 class RunApiIT extends ApiTest {
 
-  @Autowired private ClaimRunUseCase claim;
+  @Autowired private GetTaskUseCase tasks;
   @Autowired private SubmitRunWorkUseCase submit;
   @Autowired private RunDueJobsUseCase jobs;
 
@@ -65,8 +66,7 @@ class RunApiIT extends ApiTest {
     Caller caller = new Caller(developer);
     ProjectId projectId = new ProjectId(UUID.fromString(project));
     RunId runId = new RunId(UUID.fromString(run));
-    claim.claim(caller, projectId, runId);
-    submit.submitWork(caller, projectId, runId);
+    new Agent(tasks, submit).work(caller, projectId, runId);
   }
 
   @Test

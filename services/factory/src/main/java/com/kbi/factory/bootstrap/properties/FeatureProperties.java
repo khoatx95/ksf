@@ -8,4 +8,5 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 public record FeatureProperties(
     @DefaultValue("false") boolean projects,
     @DefaultValue("false") boolean specs,
-    @DefaultValue("false") boolean runs) {}
+    @DefaultValue("false") boolean runs,
+    @DefaultValue("false") boolean mcp) {}

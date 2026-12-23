@@ -8,13 +8,11 @@ import com.kbi.factory.application.model.query.RunHistoryQuery;
 import com.kbi.factory.application.model.result.RunHistoryPage;
 import com.kbi.factory.application.model.result.RunPage;
 import com.kbi.factory.application.port.in.ApproveRunUseCase;
-import com.kbi.factory.application.port.in.ClaimRunUseCase;
 import com.kbi.factory.application.port.in.GetRunUseCase;
 import com.kbi.factory.application.port.in.ListRunsUseCase;
 import com.kbi.factory.application.port.in.ReadRunHistoryUseCase;
 import com.kbi.factory.application.port.in.StartRunUseCase;
 import com.kbi.factory.application.port.in.StopRunUseCase;
-import com.kbi.factory.application.port.in.SubmitRunWorkUseCase;
 import com.kbi.factory.application.service.ports.AccessPorts;
 import com.kbi.factory.application.service.ports.AuditPorts;
 import com.kbi.factory.application.service.ports.RunPorts;
@@ -39,9 +37,7 @@ public final class RunService
         ListRunsUseCase,
         ReadRunHistoryUseCase,
         StopRunUseCase,
-        ApproveRunUseCase,
-        ClaimRunUseCase,
-        SubmitRunWorkUseCase {
+        ApproveRunUseCase {
 
   /** A stop that meets a concurrent change reads the run again this often. */
   private static final int STOP_ATTEMPTS = 5;
@@ -127,7 +123,12 @@ public final class RunService
     ConcurrentRunChangeException last = new ConcurrentRunChangeException();
     for (int attempt = 0; attempt < STOP_ATTEMPTS; attempt++) {
       try {
-        return changes.apply(caller, require(projectId, runId), RunEvent.STOP, null);
+        return changes.apply(
+            RunChanges.Change.of(
+                require(projectId, runId),
+                RunEvent.STOP,
+                caller.subject(),
+                AuditAction.RUN_STOPPED));
       } catch (ConcurrentRunChangeException e) {
         // The run moved on while it was read; the stop applies to where it is now.
         last = e;
@@ -139,20 +140,13 @@ public final class RunService
   @Override
   public Run approve(Caller caller, ProjectId projectId, RunId runId) {
     access.requireApprover(caller, projectId);
-    return changes.apply(caller, require(projectId, runId), RunEvent.APPROVE, FactoryStep.DELIVER);
-  }
-
-  @Override
-  public Run claim(Caller caller, ProjectId projectId, RunId runId) {
-    access.requireDeveloper(caller, projectId);
-    return changes.apply(caller, require(projectId, runId), RunEvent.CLAIM, null);
-  }
-
-  @Override
-  public Run submitWork(Caller caller, ProjectId projectId, RunId runId) {
-    access.requireDeveloper(caller, projectId);
     return changes.apply(
-        caller, require(projectId, runId), RunEvent.SUBMIT, FactoryStep.CHECK_SUBMISSION);
+        RunChanges.Change.of(
+                require(projectId, runId),
+                RunEvent.APPROVE,
+                caller.subject(),
+                AuditAction.RUN_APPROVED)
+            .queueing(FactoryStep.DELIVER));
   }
 
   private Run require(ProjectId projectId, RunId runId) {

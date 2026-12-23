@@ -23,7 +23,9 @@ Usage: test-deployed.py [service] [--image REF] [--all] [--keep]
    - the OWASP ZAP API scan with the contract: an alert of High risk fails, unless
      config/zap/exceptions.json accepts it with an unexpired entry that a decided record repeats
      in a fenced `zap-exception` block. Other alerts are reported only.
-6. Removes the stack and its volumes, unless --keep.
+6. Removes the stack and its volumes, unless --keep. A stack an interrupted run left behind is
+   removed before step 2. Nothing runs without enough free disk space and a Docker that answers
+   (scripts/resource_guard.py).
 
 Each service's "test" settings in SERVICES of scripts/deliver-local.py, all optional except the port:
 "port" (published on 127.0.0.1, through the <NAME>_PORT variable of the Compose file),
@@ -51,6 +53,7 @@ REPO = Path(__file__).resolve().parents[1]
 REPORTS = REPO / "build/reports/deployed"
 sys.path.insert(0, str(REPO / "scripts"))
 import decision_records  # noqa: E402
+import resource_guard  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("deliver_local", REPO / "scripts/deliver-local.py")
 deliver = importlib.util.module_from_spec(spec)
@@ -278,6 +281,8 @@ def test_service(service, image, everything, keep, previous=None):
         env[deliver.SERVICES[name]["image"]] = ref
     failed = []
     try:
+        # An interrupted run leaves its stack behind, with volumes that refuse this run's passwords.
+        deliver.compose(sh, env, "down", "-v", project=project)
         for name in images:
             database = deliver.SERVICES[name]["database"]
             deliver.compose(sh, env, "up", "-d", "--wait", database["container"], project=project)
@@ -317,7 +322,10 @@ def test_service(service, image, everything, keep, previous=None):
         return 2
     finally:
         if not keep:
-            deliver.compose(sh, env, "down", "-v", project=project)
+            try:
+                deliver.compose(sh, env, "down", "-v", project=project)
+            except deliver.DeliveryError as error:
+                print(f"{service}: the stack {project} was not removed: {error}")
     print(f"{service}: deployed tests passed." if not failed else f"{service}: failed: {', '.join(failed)}")
     return 1 if failed else 0
 
@@ -340,6 +348,9 @@ def main(argv):
     if not services:
         print("No deployable service: nothing to test.")
         return 0
+    if problem := resource_guard.problem(REPO):
+        print(f"deployed tests could not run: {problem}")
+        return 2
     return max(test_service(service, args.image, args.all, args.keep, args.previous) for service in services)
 
 

@@ -200,6 +200,12 @@ services:
       FACTORY_FEATURES_PROJECTS: ${FACTORY_FEATURES_PROJECTS:-false}
       FACTORY_FEATURES_SPECS: ${FACTORY_FEATURES_SPECS:-false}
       FACTORY_FEATURES_RUNS: ${FACTORY_FEATURES_RUNS:-false}
+      FACTORY_FEATURES_MCP: ${FACTORY_FEATURES_MCP:-false}
+      # Agents run on this machine, so they reach the factory at its published port.
+      FACTORY_MCP_PUBLIC_URL: http://127.0.0.1:${FACTORY_PORT:-18100}
+      FACTORY_IDENTITY_TOKEN_URI: http://keycloak:8080/realms/factory/protocol/openid-connect/token
+      FACTORY_IDENTITY_ADMIN_URI: http://keycloak:8080/admin/realms/factory
+      FACTORY_IDENTITY_CLIENT_SECRET: ${FACTORY_KEYCLOAK_CLIENT_SECRET}
       FACTORY_STORAGE_ENDPOINT: http://factory-store:8333
       FACTORY_STORAGE_ACCESS_KEY: ${FACTORY_STORE_ACCESS_KEY}
       FACTORY_STORAGE_SECRET_KEY: ${FACTORY_STORE_SECRET_KEY}
@@ -329,6 +335,8 @@ services:
       KEYCLOAK_URL: http://127.0.0.1:${KEYCLOAK_PORT:-18180}
       KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      # The secret of the factory's client, filled into the realm on import.
+      KEYCLOAK_FACTORY_CLIENT_SECRET: ${FACTORY_KEYCLOAK_CLIENT_SECRET}
     ports:
       - "127.0.0.1:${KEYCLOAK_PORT:-18180}:8080"
     depends_on:

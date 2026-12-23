@@ -1,18 +1,18 @@
 package com.kbi.factory.application.service;
 
 import com.kbi.factory.application.model.command.RunChangeCommand;
-import com.kbi.factory.application.model.identity.Caller;
 import com.kbi.factory.application.port.out.RunStore;
 import com.kbi.factory.domain.model.AuditAction;
 import com.kbi.factory.domain.model.AuditEvent;
 import com.kbi.factory.domain.model.FactoryStep;
 import com.kbi.factory.domain.model.Run;
+import com.kbi.factory.domain.model.RunClaim;
 import com.kbi.factory.domain.model.RunEvent;
 import com.kbi.factory.domain.model.RunTransition;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 
-/** The changes a person or agent makes to a run, each with its history entry and audit event. */
+/** The changes people and agents make to a run, each with its history entry and audit event. */
 final class RunChanges {
 
   private final RunStore runs;
@@ -23,18 +23,21 @@ final class RunChanges {
     this.audit = audit;
   }
 
-  /** The run after the event, stored with the job the new state requires. */
-  Run apply(Caller caller, Run before, RunEvent event, @Nullable FactoryStep nextStep) {
+  /** The run after the change, stored with everything the change brings. */
+  Run apply(Change change) {
     Instant now = audit.now();
-    Run after = before.on(event, now);
-    AuditEvent recorded = event(caller.subject(), after, action(event), now);
+    Run before = change.before();
+    Run after = before.on(change.event(), now);
+    AuditEvent recorded = event(change.actor(), after, change.action(), now);
     runs.apply(
         new RunChangeCommand(
             after,
-            RunTransition.of(before, event, after, caller.subject()),
+            RunTransition.of(before, change.event(), after, change.actor()).withNote(change.note()),
             recorded,
-            nextStep,
-            null));
+            change.nextStep(),
+            null,
+            change.grant(),
+            change.action() == AuditAction.RUN_CLAIM_EXPIRED));
     audit.published(recorded);
     return after;
   }
@@ -47,13 +50,30 @@ final class RunChanges {
     return "run/" + run.id().value();
   }
 
-  private static AuditAction action(RunEvent event) {
-    return switch (event) {
-      case CLAIM -> AuditAction.RUN_CLAIMED;
-      case SUBMIT -> AuditAction.RUN_WORK_SUBMITTED;
-      case APPROVE -> AuditAction.RUN_APPROVED;
-      case STOP -> AuditAction.RUN_STOPPED;
-      default -> AuditAction.RUN_ADVANCED;
-    };
+  /** What happens to a run, who did it, and what comes with it. */
+  record Change(
+      Run before,
+      RunEvent event,
+      String actor,
+      AuditAction action,
+      @Nullable FactoryStep nextStep,
+      @Nullable RunClaim grant,
+      @Nullable String note) {
+
+    static Change of(Run before, RunEvent event, String actor, AuditAction action) {
+      return new Change(before, event, actor, action, null, null, null);
+    }
+
+    Change queueing(FactoryStep step) {
+      return new Change(before, event, actor, action, step, grant, note);
+    }
+
+    Change granting(RunClaim claim) {
+      return new Change(before, event, actor, action, nextStep, claim, note);
+    }
+
+    Change noting(String written) {
+      return new Change(before, event, actor, action, nextStep, grant, written);
+    }
   }
 }

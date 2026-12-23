@@ -10,15 +10,20 @@ Actions runs the same checks for `main` only.
   hook builds each service once first and the checks reuse that build (scripts/prebuilt_services.py).
 - commit-msg: Conventional Commits for the message file.
 
-A passing pre-commit run is recorded with the staged tree, the checks it ran and the SonarQube
-mode. For up to six hours, a run with the same fingerprint and a working tree equal to the staged
-tree skips the checks: verifying before `git commit` is not repeated by the hook.
+A pre-commit run in which every check passed is recorded with the staged tree, the checks it ran
+and the SonarQube mode. For up to six hours, a run with the same fingerprint and a working tree
+equal to the staged tree skips the checks: verifying before `git commit` is not repeated by the
+hook. A run with a failed, stopped or skipped check is never recorded, in warning mode too.
 
 No check runs on push.
 
 Warning mode (DEC-012): while config/verification/mode.json says "warn", a failed check is a
 warning: the slow tier runs anyway, the run exits 0, and the commit goes on
 (scripts/verification_mode.py). No history of results is kept.
+
+A check that needs Docker does not start without enough free disk space and a Docker that answers,
+and every check has a time limit (scripts/resource_guard.py): a check that is not run or is stopped
+has failed.
 
 Usage:
     python3 scripts/verify-local.py pre-commit
@@ -37,12 +42,14 @@ import json
 import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 import sys
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import prebuilt_services  # noqa: E402
+import resource_guard  # noqa: E402
 import verification_mode as verification  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
@@ -59,10 +66,12 @@ class Check:
     triggers: tuple
     hook_env: bool = False  # needs Git's hook environment (the staged index)
     cwd: Path = None  # the repository root when None
+    docker: bool = False  # needs Docker: guarded by scripts/resource_guard.py
 
 
-def self_test(script, *paths):
-    return Check(f"self-test {script}", ("python3", f"scripts/{script}"), (f"scripts/{script}", *paths))
+def self_test(script, *paths, docker=False):
+    return Check(f"self-test {script}", ("python3", f"scripts/{script}"), (f"scripts/{script}", *paths),
+                 docker=docker)
 
 
 SERVICES = ("services/*", "config/maven/*", "config/tools/*", "scripts/tools.py")
@@ -71,7 +80,8 @@ FAST = (
     Check("docs", ("python3", "scripts/check-docs.py"), ALWAYS),
     Check("prd", ("python3", "scripts/check-prd.py"), ALWAYS),
     Check("C4 model", ("python3", "scripts/check-c4.py"),
-          ("knowledge/architecture/c4/*", "services/*/pom.xml", "scripts/check-c4.py", "config/tools/tools.json")),
+          ("knowledge/architecture/c4/*", "services/*/pom.xml", "scripts/check-c4.py", "config/tools/tools.json"),
+          docker=True),
     Check("SLOs", ("python3", "scripts/check-slo.py"),
           ("services/*/slo*.yaml", "services/*/pom.xml", "scripts/check-slo.py", "config/tools/tools.json")),
     Check("principle registry", ("python3", "scripts/check-principles.py"), ALWAYS),
@@ -84,7 +94,8 @@ FAST = (
     Check("structure (PMD)", ("scripts/check-structure.sh",),
           (*SERVICES, "config/pmd/*", "scripts/check-structure.sh", "scripts/pmd.sh", "scripts/pmd-report.py")),
     Check("semgrep", ("scripts/check-semgrep.sh",),
-          (*SERVICES, "config/semgrep/*", "scripts/check-semgrep.sh", "scripts/semgrep.sh", "scripts/semgrep-report.py")),
+          (*SERVICES, "config/semgrep/*", "scripts/check-semgrep.sh", "scripts/semgrep.sh", "scripts/semgrep-report.py"),
+          docker=True),
     Check("policies", ("scripts/check-policies.sh",),
           (*SERVICES, "config/conftest/*", "config/schemas/*", "scripts/check-policies.sh",
            "scripts/services-inventory.py", "deploy/*")),
@@ -107,7 +118,7 @@ FAST = (
     self_test("test-style.py", "scripts/check-style.sh", "config/checkstyle/*"),
     self_test("test-pmd.py", "scripts/check-structure.sh", "scripts/pmd.sh", "scripts/pmd-report.py", "config/pmd/*"),
     self_test("test-semgrep.py", "scripts/check-semgrep.sh", "scripts/semgrep.sh", "scripts/semgrep-report.py",
-              "config/semgrep/*"),
+              "config/semgrep/*", docker=True),
     self_test("test-policies.py", "scripts/check-policies.sh", "scripts/services-inventory.py", "config/conftest/*",
               "config/schemas/*"),
     self_test("test-sql.py", "scripts/check-sql.sh", "scripts/sql-conventions.py", "config/sql/*"),
@@ -118,7 +129,7 @@ FAST = (
               "scripts/object_storage.py"),
     self_test("test-backup.py", "scripts/backup.py", "scripts/object_storage.py", "scripts/restore-drill.py",
               "scripts/deliver-local.py", "deploy/local/compose.yaml"),
-    self_test("test-hooks.py", "scripts/verify-local.py", "scripts/hooks/*", "scripts/install-hooks.sh",
+    self_test("test-hooks.py", "scripts/verify-local.py", "scripts/resource_guard.py", "scripts/hooks/*", "scripts/install-hooks.sh",
               "scripts/prebuilt_services.py", "scripts/verification_mode.py", "config/verification/*"),
     self_test("test-verification-mode.py", "scripts/verification_mode.py", "config/verification/*"),
 )
@@ -127,7 +138,7 @@ BUILD = (*SERVICES, "config/standards/integration-tests.json", "scripts/check-in
          "scripts/integration_tests.py", "scripts/prebuilt_services.py")
 
 SLOW = (
-    Check("integration evidence", ("python3", "scripts/check-integration-tests.py"), BUILD),
+    Check("integration evidence", ("python3", "scripts/check-integration-tests.py"), BUILD, docker=True),
     Check("SBOM", ("python3", "scripts/check-sbom.py"), (*BUILD, "scripts/check-sbom.py")),
     Check("architecture (ArchUnit)", ("scripts/check-architecture.sh",),
           (*SERVICES, "config/archunit/*", "tools/archunit/*", "scripts/check-architecture.sh",
@@ -136,17 +147,19 @@ SLOW = (
           ("services/*pom.xml", "config/maven/*", "config/trivy/*", "config/tools/*",
            "scripts/check-dependencies.sh", "scripts/dependency-gate.py")),
     Check("test quality (report)", ("python3", "scripts/check-test-quality.py"),
-          (*SERVICES, "config/test-quality/*", "scripts/check-test-quality.py", "scripts/prebuilt_services.py")),
+          (*SERVICES, "config/test-quality/*", "scripts/check-test-quality.py", "scripts/prebuilt_services.py"),
+          docker=True),
     Check("container image", ("python3", "scripts/check-image.py"),
           ("services/*/Dockerfile", "services/*/container-structure-test.yaml", ".dockerignore", "deploy/container/*",
-           "scripts/check-image.py", "scripts/dependency-gate.py", "config/trivy/*", "config/tools/tools.json")),
+           "scripts/check-image.py", "scripts/dependency-gate.py", "config/trivy/*", "config/tools/tools.json"),
+          docker=True),
     Check("deployed service", ("python3", "scripts/test-deployed.py", "--all"),
           ("services/*E2E.java", "services/*/api/*", "scripts/test-deployed.py", "config/zap/*",
-           "tools/python/schemathesis.txt", "deploy/*")),
+           "tools/python/schemathesis.txt", "scripts/resource_guard.py", "deploy/*"), docker=True),
     Check("duplication (report)", ("scripts/check-duplication.sh",), (*SERVICES, "scripts/check-duplication.sh")),
     Check("quality", ("python3", "scripts/check-quality.py"), (*SERVICES, "config/sonarqube/*",
                                                                "scripts/check-quality.py", "scripts/sonar_reports.py",
-                                                               "scripts/prebuilt_services.py")),
+                                                               "scripts/prebuilt_services.py"), docker=True),
     self_test("test-architecture.py", "scripts/check-architecture.sh", "scripts/check-architecture.py",
               "config/archunit/*", "tools/archunit/*", "scripts/prebuilt_services.py"),
     self_test("test-maven-enforcer.py", "config/maven/*"),
@@ -192,7 +205,7 @@ def service_builds():
             continue
         if all(covers(tests, other) for other in others):
             builds += [Check(f"service build: {service.name} (clean)", architecture, (), cwd=service),
-                       Check(f"service build: {service.name} (tests)", tests, (), cwd=service)]
+                       Check(f"service build: {service.name} (tests)", tests, (), cwd=service, docker=True)]
     return builds
 
 
@@ -262,6 +275,13 @@ def record_result(check, status):
     (REPO / RESULTS).write_text(json.dumps(results) + "\n", encoding="utf-8")
 
 
+def execute(check, command, env):
+    """Exit code and output of one check; a Docker check that must not start is not run."""
+    if check.docker and (problem := resource_guard.problem(REPO)):
+        return 2, f"Not run: {problem}\n"
+    return resource_guard.bounded(command, cwd=check.cwd or REPO, env=env, disk=REPO if check.docker else None)
+
+
 def run(checks, env=None):
     """Run the checks; return the names of the failed ones. `env` adds variables for the checks."""
     logs = REPO / "build/reports/hooks"
@@ -277,22 +297,20 @@ def run(checks, env=None):
             (REPO / reports[0]).parent.mkdir(parents=True, exist_ok=True)
             extra[variable] = str(REPO / reports[0])
         started = time.monotonic()
-        result = subprocess.run(command, cwd=check.cwd or REPO, text=True, stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT,
-                                env={**(dict(os.environ) if check.hook_env else check_env()), **extra})
+        status, output = execute(check, command, {**(dict(os.environ) if check.hook_env else check_env()), **extra})
         seconds = time.monotonic() - started
         if check.name in REPORTED and (REPO / RESULTS).is_file():
-            record_result(check, result.returncode)
+            record_result(check, status)
         log = logs / (re.sub(r"[^\w.-]+", "-", check.name).strip("-") + ".log")
-        log.write_text(result.stdout, encoding="utf-8")
-        outcome = verification.outcome(result.returncode, repo=REPO)
-        if result.returncode == 0:
+        log.write_text(output, encoding="utf-8")
+        outcome = verification.outcome(status, repo=REPO)
+        if status == 0:
             print(f"  passed ({seconds:.0f} s)", flush=True)
             continue
         failed.append(check.name)
-        tail = result.stdout.splitlines()[-40:]
+        tail = output.splitlines()[-40:]
         label = "WARNING" if outcome == "warning" else "FAILED"
-        print(f"  {label} ({seconds:.0f} s, exit {result.returncode}); full output: {log.relative_to(REPO)}")
+        print(f"  {label} ({seconds:.0f} s, exit {status}); full output: {log.relative_to(REPO)}")
         print("\n".join("    " + line for line in tail), flush=True)
     return failed
 
@@ -332,7 +350,7 @@ def previous_pass(key):
 
 
 def verify(paths, everything):
-    """Run the selected checks, unless they already passed for exactly this content (DEC-009)."""
+    """Run the selected checks, unless they all passed for exactly this content (DEC-009)."""
     fast, slow = selected(FAST, paths, everything), selected(SLOW, paths, everything)
     key = fingerprint(fast + shared_builds(slow) + slow)
     passed = previous_pass(key) if key else None
@@ -340,14 +358,15 @@ def verify(paths, everything):
         print(f"Already verified at {time.strftime('%H:%M', time.localtime(passed))}: the same staged content "
               f"with a clean working tree passed the same {len(key['checks'])} check(s). Skipping them.")
         return 0
-    status = run_tiers(fast, slow)
-    if status == 0 and key and fingerprint(fast + shared_builds(slow) + slow) == key:
+    status, clean = run_tiers(fast, slow)
+    if clean and key and fingerprint(fast + shared_builds(slow) + slow) == key:
         (REPO / RESULT).parent.mkdir(parents=True, exist_ok=True)
         (REPO / RESULT).write_text(json.dumps({"key": key, "passedAt": time.time()}) + "\n", encoding="utf-8")
     return status
 
 
 def run_tiers(fast, slow):
+    """Exit status of the run, and whether every check ran and passed."""
     (REPO / RESULTS).parent.mkdir(parents=True, exist_ok=True)
     (REPO / RESULTS).write_text(json.dumps({"started": time.time(), "checks": {}}) + "\n", encoding="utf-8")
     warn = verification.mode(REPO) == "warn"
@@ -356,7 +375,7 @@ def run_tiers(fast, slow):
         print(f"{len(warnings)} of {len(fast)} fast check(s) failed: {', '.join(warnings)}")
         if slow:
             print(f"{len(slow)} slow check(s) skipped until the fast checks pass.")
-        return 1
+        return 1, False
     env, builds = {prebuilt_services.RESULTS_ENV: str(REPO / RESULTS)}, shared_builds(slow)
     if builds:
         stamp = REPO / "build/reports/hooks/prebuilt-services.json"
@@ -364,7 +383,7 @@ def run_tiers(fast, slow):
         failed = run(builds)
         if failed and not warn:
             print(f"Service build failed: {', '.join(failed)}; {len(slow)} slow check(s) skipped.")
-            return 1
+            return 1, False
         warnings += failed
         if not failed:
             stamp.write_text(json.dumps({"started": started, "services": sorted({str(b.cwd) for b in builds})})
@@ -375,12 +394,13 @@ def run_tiers(fast, slow):
     if warnings and warn:
         print(f"{len(warnings)} of {total} check(s) failed and are reported as warnings (DEC-012 warning mode): "
               f"{', '.join(warnings)}")
-        return 0
+        print("This run is not recorded: a commit runs the checks again.")
+        return 0, False
     if warnings:
         print(f"{len(warnings)} of {total} check(s) failed: {', '.join(warnings)}")
-        return 1
+        return 1, False
     print(f"All {total} check(s) passed.")
-    return 0
+    return 0, True
 
 
 def shared_builds(slow):
@@ -425,6 +445,8 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    for number in (signal.SIGTERM, signal.SIGHUP):  # exit normally, so a running check is stopped too
+        signal.signal(number, lambda received, _: sys.exit(128 + received))
     try:
         sys.exit(main(sys.argv))
     except (RuntimeError, verification.ModeError) as error:

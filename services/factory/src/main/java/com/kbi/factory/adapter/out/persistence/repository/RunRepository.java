@@ -24,6 +24,10 @@ public interface RunRepository extends Repository<RunEntity, UUID> {
   List<RunEntity> findByProjectIdAndRunNumberLessThanOrderByRunNumberDesc(
       UUID projectId, int beforeNumber, Limit limit);
 
+  /** The lowest-numbered run of the project in the state. */
+  Optional<RunEntity> findFirstByProjectIdAndRunStateOrderByRunNumber(
+      UUID projectId, String runState);
+
   /** How many runs of the project are in none of the given states. */
   long countByProjectIdAndRunStateNotIn(UUID projectId, List<String> states);
 

@@ -53,7 +53,8 @@ public final class RunWebMapper {
                     entry.event().name(),
                     entry.to().name(),
                     entry.actor(),
-                    entry.occurredAt()))
+                    entry.occurredAt(),
+                    entry.note()))
             .toList(),
         next == null ? null : CursorCodec.encode(next.toString()));
   }

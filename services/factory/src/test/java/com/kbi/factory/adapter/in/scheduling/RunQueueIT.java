@@ -10,8 +10,8 @@ import com.kbi.factory.application.model.identity.Caller;
 import com.kbi.factory.application.model.result.ClaimedJob;
 import com.kbi.factory.application.model.result.StepOutcome;
 import com.kbi.factory.application.port.in.ApproveRunUseCase;
-import com.kbi.factory.application.port.in.ClaimRunUseCase;
 import com.kbi.factory.application.port.in.GetRunUseCase;
+import com.kbi.factory.application.port.in.GetTaskUseCase;
 import com.kbi.factory.application.port.in.RenewJobLeasesUseCase;
 import com.kbi.factory.application.port.in.RunDueJobsUseCase;
 import com.kbi.factory.application.port.in.StartRunUseCase;
@@ -29,6 +29,7 @@ import com.kbi.factory.domain.model.RunEvent;
 import com.kbi.factory.domain.model.RunId;
 import com.kbi.factory.domain.model.RunState;
 import com.kbi.factory.domain.model.RunTransition;
+import com.kbi.factory.support.Agent;
 import com.kbi.factory.support.ApiTest;
 import com.kbi.factory.support.Concurrently;
 import com.kbi.factory.support.MutableClock;
@@ -54,7 +55,7 @@ class RunQueueIT extends ApiTest {
   private static final Duration LEASE = Duration.ofSeconds(60);
 
   @Autowired private StartRunUseCase start;
-  @Autowired private ClaimRunUseCase claim;
+  @Autowired private GetTaskUseCase tasks;
   @Autowired private SubmitRunWorkUseCase submit;
   @Autowired private ApproveRunUseCase approve;
   @Autowired private StopRunUseCase stop;
@@ -78,6 +79,10 @@ class RunQueueIT extends ApiTest {
     jobs.runDueJobs();
   }
 
+  private Agent agent() {
+    return new Agent(tasks, submit);
+  }
+
   private Run started() {
     return start.start(developer, new StartRunCommand(project, 1));
   }
@@ -85,8 +90,7 @@ class RunQueueIT extends ApiTest {
   /** A run with a queued job. */
   private Run submitted() {
     Run run = started();
-    claim.claim(developer, project, run.id());
-    return submit.submitWork(developer, project, run.id());
+    return agent().work(developer, project, run.id());
   }
 
   private RunState state(Run run) {
@@ -142,7 +146,7 @@ class RunQueueIT extends ApiTest {
   @Tag("TX-008")
   void writesNeitherStateNorJobWhenPartOfTheChangeFails() {
     Run run = started();
-    Run working = claim.claim(developer, project, run.id());
+    Run working = agent().claim(developer, project, run.id()).run();
     Run running = working.on(RunEvent.SUBMIT, clock.instant());
     // Longer than the column: the insert of the event, the last one, fails.
     AuditEvent unwritable =
@@ -162,7 +166,9 @@ class RunQueueIT extends ApiTest {
                     RunTransition.of(working, RunEvent.SUBMIT, running, developer.subject()),
                     unwritable,
                     FactoryStep.CHECK_SUBMISSION,
-                    null)))
+                    null,
+                    null,
+                    false)))
         .isInstanceOf(DataIntegrityViolationException.class);
 
     assertThat(state(run)).isEqualTo(RunState.AGENT_WORKING);
@@ -199,7 +205,9 @@ class RunQueueIT extends ApiTest {
                 clock.instant(),
                 ""),
             null,
-            new JobSettlementCommand(abandoned, false));
+            new JobSettlementCommand(abandoned, false),
+            null,
+            false);
     assertThatThrownBy(() -> runs.apply(late)).isInstanceOf(ConcurrentRunChangeException.class);
     assertThat(state(run)).isEqualTo(RunState.WAITING_FOR_APPROVAL);
   }
@@ -226,8 +234,7 @@ class RunQueueIT extends ApiTest {
   void pausesTheRunWhenItsWorkWasSentBackThreeTimes() {
     Run run = started();
     for (int round = 0; round < 3; round++) {
-      claim.claim(developer, project, run.id());
-      submit.submitWork(developer, project, run.id());
+      agent().work(developer, project, run.id());
       steps.next(run.id(), StepOutcome::sentBack);
       jobs.runDueJobs();
     }
@@ -291,7 +298,7 @@ class RunQueueIT extends ApiTest {
     jobs.runDueJobs();
     Run waiting = started();
     Run working = started();
-    claim.claim(developer, project, working.id());
+    agent().claim(developer, project, working.id());
     Run running = submitted();
     assertThat(List.of(state(paused), state(approvable), state(running)))
         .containsExactly(RunState.PAUSED, RunState.WAITING_FOR_APPROVAL, RunState.FACTORY_RUNNING);

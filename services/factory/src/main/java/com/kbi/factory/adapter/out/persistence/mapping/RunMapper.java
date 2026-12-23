@@ -1,10 +1,13 @@
 package com.kbi.factory.adapter.out.persistence.mapping;
 
+import com.kbi.factory.adapter.out.persistence.entity.RunClaimEntity;
 import com.kbi.factory.adapter.out.persistence.entity.RunEntity;
 import com.kbi.factory.adapter.out.persistence.entity.RunTransitionEntity;
 import com.kbi.factory.adapter.out.persistence.entity.RunTransitionKey;
+import com.kbi.factory.domain.model.ClaimId;
 import com.kbi.factory.domain.model.ProjectId;
 import com.kbi.factory.domain.model.Run;
+import com.kbi.factory.domain.model.RunClaim;
 import com.kbi.factory.domain.model.RunEvent;
 import com.kbi.factory.domain.model.RunId;
 import com.kbi.factory.domain.model.RunState;
@@ -38,7 +41,32 @@ public final class RunMapper {
         RunEvent.valueOf(row.getEventName()),
         RunState.valueOf(row.getToState()),
         row.getCreatedBy(),
-        row.getCreatedAt());
+        row.getCreatedAt(),
+        row.getNote());
+  }
+
+  /** The claim of a row. */
+  public static RunClaim toClaim(RunClaimEntity row) {
+    return new RunClaim(
+        new RunId(row.getId()),
+        new ProjectId(row.getProjectId()),
+        new ClaimId(row.getClaimId()),
+        row.getHolderSubject(),
+        row.getHolderSession(),
+        row.getClaimedAt(),
+        row.getExpiresAt());
+  }
+
+  /** The row of a new claim. */
+  public static RunClaimEntity toEntity(RunClaim claim) {
+    return new RunClaimEntity(
+        claim.runId().value(),
+        claim.projectId().value(),
+        claim.claimId().value(),
+        claim.holder(),
+        claim.session(),
+        claim.claimedAt(),
+        claim.expiresAt());
   }
 
   /** The row of a new run. */
@@ -61,6 +89,7 @@ public final class RunMapper {
         transition.from().name(),
         transition.event().name(),
         transition.to().name(),
+        transition.note(),
         transition.occurredAt(),
         transition.actor());
   }

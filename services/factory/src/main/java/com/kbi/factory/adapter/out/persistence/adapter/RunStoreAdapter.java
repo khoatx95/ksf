@@ -4,6 +4,7 @@ import com.kbi.factory.adapter.out.persistence.entity.RunJobEntity;
 import com.kbi.factory.adapter.out.persistence.mapping.ProjectMapper;
 import com.kbi.factory.adapter.out.persistence.mapping.RunMapper;
 import com.kbi.factory.adapter.out.persistence.repository.AuditEventRepository;
+import com.kbi.factory.adapter.out.persistence.repository.RunClaimRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunJobRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunStepRepository;
@@ -18,6 +19,7 @@ import com.kbi.factory.domain.model.AuditEvent;
 import com.kbi.factory.domain.model.FactoryStep;
 import com.kbi.factory.domain.model.ProjectId;
 import com.kbi.factory.domain.model.Run;
+import com.kbi.factory.domain.model.RunClaim;
 import com.kbi.factory.domain.model.RunEvent;
 import com.kbi.factory.domain.model.RunId;
 import com.kbi.factory.domain.model.RunState;
@@ -43,6 +45,7 @@ public final class RunStoreAdapter implements RunStore {
   private final RunTransitionRepository transitions;
   private final RunJobRepository jobs;
   private final RunStepRepository steps;
+  private final RunClaimRepository claims;
   private final AuditEventRepository events;
   private final TransactionOperations transactions;
 
@@ -52,12 +55,14 @@ public final class RunStoreAdapter implements RunStore {
       RunTransitionRepository transitions,
       RunJobRepository jobs,
       RunStepRepository steps,
+      RunClaimRepository claims,
       AuditEventRepository events,
       TransactionOperations transactions) {
     this.runs = runs;
     this.transitions = transitions;
     this.jobs = jobs;
     this.steps = steps;
+    this.claims = claims;
     this.events = events;
     this.transactions = transactions;
   }
@@ -101,6 +106,7 @@ public final class RunStoreAdapter implements RunStore {
       if (settlement != null) {
         settle(settlement, change);
       }
+      settleClaim(change);
       if (transition.event() == RunEvent.STOP) {
         jobs.cancel(after.id().value(), transition.occurredAt(), transition.actor());
       }
@@ -116,6 +122,13 @@ public final class RunStoreAdapter implements RunStore {
   @Override
   public Optional<Run> find(ProjectId projectId, RunId runId) {
     return runs.findByIdAndProjectId(runId.value(), projectId.value()).map(RunMapper::toRun);
+  }
+
+  @Override
+  public Optional<Run> oldestWaiting(ProjectId projectId) {
+    return runs.findFirstByProjectIdAndRunStateOrderByRunNumber(
+            projectId.value(), RunState.WAITING_FOR_AGENT.name())
+        .map(RunMapper::toRun);
   }
 
   @Override
@@ -136,6 +149,28 @@ public final class RunStoreAdapter implements RunStore {
         .stream()
         .map(RunMapper::toTransition)
         .toList();
+  }
+
+  /** Grants the claim of the change, or ends the one of the work that the change leaves. */
+  private void settleClaim(RunChangeCommand change) {
+    RunClaim grant = change.grant();
+    if (grant != null) {
+      claims.save(RunMapper.toEntity(grant));
+      return;
+    }
+    RunTransition transition = change.transition();
+    if (transition.from() != RunState.AGENT_WORKING) {
+      return;
+    }
+    UUID runId = change.after().id().value();
+    if (!change.onlyIfClaimExpired()) {
+      claims.deleteClaim(runId);
+      return;
+    }
+    // The delete waits for a renewal in progress and then leaves the renewed claim.
+    if (claims.deleteExpired(runId, transition.occurredAt()) == 0 && claims.existsByRunId(runId)) {
+      throw new ConcurrentRunChangeException();
+    }
   }
 
   private void settle(JobSettlementCommand settlement, RunChangeCommand change) {

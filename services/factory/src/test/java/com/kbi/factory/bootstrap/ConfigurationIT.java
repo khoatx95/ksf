@@ -51,7 +51,9 @@ class ConfigurationIT {
     "factory.runs.heartbeat-interval=15s",
     "factory.runs.max-step-duration=20m",
     "factory.runs.poll-interval=1s",
-    "factory.runs.retry-delay=2s"
+    "factory.runs.retry-delay=2s",
+    "factory.runs.claim-ttl=15m",
+    "factory.runs.claim-expiry-interval=10s"
   };
 
   @Test

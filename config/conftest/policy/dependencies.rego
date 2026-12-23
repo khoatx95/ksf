@@ -38,6 +38,8 @@ allowed_groups := {
 	"org.bouncycastle",
 	# The AWS SDK's S3 client, for object storage through the S3 API (DEC-017).
 	"software.amazon.awssdk",
+	# Spring AI's MCP server (DEC-020).
+	"org.springframework.ai",
 }
 
 relational_dependencies := {

@@ -142,8 +142,8 @@ clone with `./scripts/install-hooks.sh`:
     quality, duplication and SonarQube (preparation only without a connection). When several of
     them would each build a service and run its tests, the hook builds and tests each service
     once and they reuse that build.
-  - a run that passed for exactly the same staged content, with a clean working tree, within
-    six hours is not repeated. Run `python3 scripts/verify-local.py pre-commit` before committing,
+  - a run in which every check passed for exactly the same staged content, with a clean working
+    tree, is not repeated within six hours; a run with a warning is. Run `python3 scripts/verify-local.py pre-commit` before committing,
     and the commit reuses its result.
 - `commit-msg` checks Conventional Commits.
 - Nothing runs on push.

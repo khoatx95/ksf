@@ -1,12 +1,16 @@
 package com.kbi.factory.bootstrap;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.kbi.factory.adapter.in.scheduling.ArtifactPurgeScheduler;
+import com.kbi.factory.adapter.in.scheduling.ClaimExpiryScheduler;
 import com.kbi.factory.adapter.in.scheduling.JobScheduler;
+import com.kbi.factory.adapter.in.web.controller.AgentController;
 import com.kbi.factory.adapter.in.web.controller.InputController;
 import com.kbi.factory.adapter.in.web.controller.ProjectController;
 import com.kbi.factory.adapter.in.web.controller.RunController;
@@ -78,6 +82,28 @@ class FeatureFlagIT {
     String token = TokenIssuer.shared().token("admin");
     mvc.perform(
             get("/v1/projects/{id}/runs", UUID.randomUUID())
+                .header("Authorization", "Bearer " + token))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  @Tag("CFG-007")
+  void hasNoMcpServerAndNoAgentEndpoints() throws Exception {
+    assertThat(context.getBeanNamesForType(AgentController.class)).isEmpty();
+    assertThat(context.getBeanNamesForType(ClaimExpiryScheduler.class)).isEmpty();
+    String token = TokenIssuer.shared().token("admin");
+    UUID id = UUID.randomUUID();
+    mvc.perform(
+            post("/mcp/projects/{id}", id)
+                .header("Authorization", "Bearer " + token)
+                .contentType("application/json")
+                .content("{}"))
+        .andExpect(status().isNotFound());
+    mvc.perform(
+            put("/v1/projects/{id}/agent-access", id).header("Authorization", "Bearer " + token))
+        .andExpect(status().isNotFound());
+    mvc.perform(
+            delete("/v1/projects/{id}/runs/{run}/claim", id, id)
                 .header("Authorization", "Bearer " + token))
         .andExpect(status().isNotFound());
   }

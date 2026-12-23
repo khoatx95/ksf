@@ -58,7 +58,9 @@ python3 scripts/test-maven-enforcer.py   # clean, SNAPSHOT, divergent versions, 
 The test needs Maven and access to Maven Central. A standard Spring Boot 4.1.3 service
 (web, JPA, actuator and test starters) passed these rules when they were adopted. A
 Spring Boot 4.2.0 service (web, JPA, validation, actuator and test starters) passed them
-with `bannedDependencies` on 2026-12-02.
+with `bannedDependencies` on 2026-12-02. The approved parent is Spring Boot 4.2.1
+([DEC-020](../../knowledge/decisions/DEC-020-factory-agent-access.md)); the `factory` service passed
+the rules with it on 2026-12-22.
 Add or remove a rule only with a decision.
 
 ## Null safety: Error Prone and NullAway

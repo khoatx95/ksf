@@ -5,9 +5,9 @@ import com.kbi.factory.domain.model.ProjectId;
 import com.kbi.factory.domain.model.Run;
 import com.kbi.factory.domain.model.RunId;
 
-/** An agent takes the run that waits for one. */
-public interface ClaimRunUseCase {
+/** A person ends a claim that is stuck (PRD-004 FR-005). */
+public interface ReleaseClaimUseCase {
 
-  /** The claimed run; the caller must be a developer of the project. */
-  Run claim(Caller caller, ProjectId projectId, RunId runId);
+  /** The run, waiting for an agent again. */
+  Run release(Caller caller, ProjectId projectId, RunId runId);
 }

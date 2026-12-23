@@ -7,6 +7,9 @@
 - Running: a failing check fails the hook and shows its output; a failing fast check skips the
   slow checks.
 - Git's hook environment is not passed to the checks.
+- Resource guard (scripts/resource_guard.py): a Docker check does not start on a nearly full disk
+  or with a Docker that does not answer; a check is stopped, with everything it started, after the
+  time limit or when free space runs low.
 - The commit-msg hook checks Conventional Commits; no pre-push hook exists.
 - The installer sets core.hooksPath.
 - Warning mode (DEC-012): with "warn", failed checks are reported as warnings, the slow tier still
@@ -104,6 +107,51 @@ for environment, branch, full in (({}, True, False),
     expect(("--prepare" not in command) == full, f"quality command for {environment}, branch={branch}: {command}")
     expect(branch or "HEAD is detached" in output.getvalue(), output.getvalue())
 expect(isinstance(real_on_branch(), bool), "on_branch reads the repository's HEAD")
+
+# Resource guard: what keeps a Docker check from starting, and what stops a running check.
+guard = hooks.resource_guard
+
+
+def no_reply(command, **_):
+    raise subprocess.TimeoutExpired(command, 1)
+
+
+def answers(code):
+    return lambda command, **_: subprocess.CompletedProcess(command, code)
+
+
+real_free = guard.free_gb
+guard.free_gb = lambda path: 100.0
+expect(guard.problem(REPO, run=answers(0)) is None, "enough space and an answering Docker")
+expect("not running" in guard.problem(REPO, run=answers(1)), "Docker stopped")
+expect("did not answer" in guard.problem(REPO, run=no_reply), "Docker hung")
+guard.free_gb = lambda path: 2.1
+expect("2.1 GB free" in guard.problem(REPO, run=answers(0)), "nearly full disk")
+ran = hooks.execute(hooks.Check("heavy", ("echo", "ran"), (), docker=True), ("echo", "ran"), dict(os.environ))
+expect(ran[0] == 2 and ran[1].startswith("Not run:"), f"a Docker check does not start on a full disk: {ran}")
+light = hooks.execute(hooks.Check("light", ("echo", "ran"), ()), ("echo", "ran"), dict(os.environ))
+expect(light == (0, "ran\n"), f"other checks still run: {light}")
+
+with tempfile.TemporaryDirectory() as directory:
+    marker = Path(directory) / "marker"
+    # The child of the command would write the marker if it outlived the command.
+    lingering = ("sh", "-c", f'echo started; (sleep 2; touch "{marker}") & wait')
+    guard.free_gb = lambda path: 0.5
+    status, output = guard.bounded(lingering, directory, dict(os.environ), disk=directory, poll=0.2)
+    expect(status == guard.TIMED_OUT and "started" in output and "free on the disk" in output, output)
+    os.environ["KBI_CHECK_TIMEOUT"] = "0.5"
+    status, output = guard.bounded(lingering, directory, dict(os.environ))
+    del os.environ["KBI_CHECK_TIMEOUT"]
+    expect(status == guard.TIMED_OUT and "time limit" in output, output)
+    time.sleep(2.5)
+    expect(not marker.exists(), "what a stopped check started is stopped too")
+guard.free_gb = real_free
+
+# The checks that run containers are guarded.
+docker_checks = {c.name for c in hooks.FAST + hooks.SLOW if c.docker}
+expect({"C4 model", "semgrep", "integration evidence", "test quality (report)", "container image",
+        "deployed service", "quality", "self-test test-semgrep.py"} <= docker_checks, docker_checks)
+expect(all(b.docker for b in hooks.service_builds() if b.name.endswith("(tests)")), "test builds use Testcontainers")
 
 # Shared service build (DEC-009): the real declarations allow one build per service, the clean
 # architecture build and then the test-quality build, which covers the slow checks' own builds.
@@ -290,13 +338,16 @@ with tempfile.TemporaryDirectory(prefix="kbi hooks ") as temporary:
     hooks.quality_gap = lambda: None
     verify_counting("SonarQube now in full", True)
     hooks.quality_gap = real_gap
-    # A passing run in warning mode is reused too: a commit of the same content does not repeat it.
+    # Warning mode: a run with a warning lets the commit go on but is never recorded, so the checks
+    # run again; a clean run is recorded and reused as in block mode.
     hooks.FAST = (hooks.Check("count", ("sh", "-c", f'echo run >> "{runs}"; exit 1'), hooks.ALWAYS),)
     os.environ["KBI_VERIFICATION_MODE"] = "warn"
-    verify_counting("warning run", True)
-    expect("Already verified" in verify_counting("warning run again", False), "a warning run is reused")
+    expect("not recorded" in verify_counting("warning run", True), "a warning run says it is not recorded")
+    verify_counting("warning run is never recorded", True)
+    hooks.FAST = (hooks.Check("count", ("sh", "-c", f'echo run >> "{runs}"'), hooks.ALWAYS),)
+    verify_counting("clean run in warning mode", True)
+    expect("Already verified" in verify_counting("clean run again", False), "a clean run is reused")
     os.environ["KBI_VERIFICATION_MODE"] = "block"
-    verify_counting("block mode after a warning run", True, 1)
     hooks.REPO = REPO
 
     # commit-msg through the real hook entry point.
@@ -322,5 +373,5 @@ with tempfile.TemporaryDirectory(prefix="kbi hooks ") as temporary:
     expect(subprocess.run(["git", "-C", str(clone), "config", "core.hooksPath"]).returncode == 1, "uninstall")
 
 print("Hook checks passed: warning mode without a history (DEC-012), CI parity, references, path selection, failure reporting, fast and slow tiers, "
-      "the shared service build, recorded PMD and ArchUnit results, reuse of a passing run for the same content, hook environment removal, commit-msg, no push hook, the installer, and the "
+      "the shared service build, recorded PMD and ArchUnit results, reuse of a clean run only for the same content, hook environment removal, commit-msg, no push hook, the installer, and the "
       "SonarQube publishing branch.")

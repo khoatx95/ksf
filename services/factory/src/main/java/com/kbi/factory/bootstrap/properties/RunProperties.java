@@ -22,6 +22,8 @@ import org.springframework.validation.annotation.Validated;
  * @param pollInterval how often an idle worker looks for jobs
  * @param retryDelay the pause before a failed job runs again
  * @param worker whether this instance takes jobs
+ * @param claimTtl how long an agent's claim lasts after its last call
+ * @param claimExpiryInterval how often an instance looks for expired claims
  */
 @Validated
 @ConfigurationProperties("factory.runs")
@@ -35,4 +37,7 @@ public record RunProperties(
     // Queued jobs start within 5 seconds while a worker is idle (NFR-003).
     @NotNull @DurationMin(millis = 100) @DurationMax(seconds = 4) Duration pollInterval,
     @NotNull Duration retryDelay,
-    @DefaultValue("true") boolean worker) {}
+    @DefaultValue("true") boolean worker,
+    // A silent holder loses its claim after 15 minutes at the latest (PRD-004 NFR-002).
+    @NotNull @DurationMin(seconds = 1) @DurationMax(minutes = 15) Duration claimTtl,
+    @NotNull @DurationMin(millis = 100) @DurationMax(minutes = 1) Duration claimExpiryInterval) {}

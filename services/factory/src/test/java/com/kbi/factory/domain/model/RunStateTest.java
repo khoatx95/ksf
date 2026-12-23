@@ -62,7 +62,8 @@ class RunStateTest {
                 RunEvent.START,
                 RunState.WAITING_FOR_AGENT,
                 "dev",
-                at.plusSeconds(1)));
+                at.plusSeconds(1),
+                null));
     assertThat(started.numbered(4).number()).isEqualTo(4);
     assertThatThrownBy(() -> started.on(RunEvent.APPROVE, at))
         .isInstanceOf(InvalidRunTransitionException.class);

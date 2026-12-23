@@ -1867,7 +1867,7 @@
           "check": "scripts/check-policies.sh"
         }
       ],
-      "unverified": "Every service's parent is the approved BOM, spring-boot-starter-parent 4.2.0 (DEC-013 K11 Q4). An explicit version that overrides a managed dependency is a review item."
+      "unverified": "Every service's parent is the approved BOM, spring-boot-starter-parent 4.2.1 (DEC-013 K11 Q4). An explicit version that overrides a managed dependency is a review item."
     },
     {
       "id": "ARCH-DEP-004",

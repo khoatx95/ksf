@@ -7,9 +7,10 @@ workspace "KBI software factory" "The services the factory builds and how they r
 
     model {
         developer = person "Developer" "Builds services with the factory and delivers them locally (scripts/deliver-local.py)."
+        agent = softwareSystem "Coding agent" "A member's MCP client, with its own model; it works on the runs of one project (PRD-004)."
 
         kbi = softwareSystem "KBI services" "The services delivered by the factory, run locally with Docker Compose (DEC-013 K24). Each service is a container here, with its database and relationships." {
-            factory = container "factory" "Projects, members, roles and the audit trail of the AI Software Factory (PRD-001); versioned inputs and artifacts with their retention (PRD-002); pipeline runs and their job queue (PRD-003)." "Java 21, Spring Boot" "Service"
+            factory = container "factory" "Projects, members, roles and the audit trail of the AI Software Factory (PRD-001); versioned inputs and artifacts with their retention (PRD-002); pipeline runs and their job queue (PRD-003); MCP server and claims for agents (PRD-004)." "Java 21, Spring Boot" "Service"
             factoryDb = container "factory database" "Projects, members, input versions, artifact metadata and the append-only audit trail; only factory reaches it." "PostgreSQL 17" "Database"
             factoryStore = container "factory object storage" "Content of the artifacts, under project-scoped keys; only factory reaches it (DEC-017)." "SeaweedFS, S3 API" "Database"
             keycloak = container "Keycloak" "Single sign-on: signs people in and issues access tokens (DEC-016)." "Keycloak 26" "Infrastructure"
@@ -23,6 +24,9 @@ workspace "KBI software factory" "The services the factory builds and how they r
         developer -> registry "Pushes signed images through local delivery" "OCI"
         developer -> keycloak "Signs in and gets an access token" "OAuth 2.0 device authorization grant"
         developer -> factory "Manages projects and members" "HTTPS API, plain HTTP on this machine"
+        agent -> keycloak "Signs a person in for one project" "OAuth 2.0 authorization code with PKCE"
+        agent -> factory "Takes tasks and reports on them" "MCP over HTTP"
+        factory -> keycloak "Creates the client scope of a project" "Admin REST API"
         factory -> factoryDb "Reads and writes" "JDBC"
         factory -> factoryStore "Stores, reads and deletes artifact content" "S3 API over HTTP"
         factory -> keycloak "Fetches the token signing keys" "JWKS over HTTP"

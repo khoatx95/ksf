@@ -69,7 +69,7 @@ def pom(artifact, dependencies=(), enforcer=ENFORCER, nullaway=NULLAWAY, failsaf
     # The approved BOM as parent and Actuator for health endpoints (DEC-013 K11 Q1, Q4).
     return ('<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion>'
             "<parent><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId>"
-            "<version>4.2.0</version></parent>"
+            "<version>4.2.1</version></parent>"
             f"<groupId>com.kbi</groupId><artifactId>{artifact}</artifactId><version>1.0.0</version>"
             "<properties><error-prone.version>2.53.0</error-prone.version></properties>"
             "<dependencies><dependency><groupId>org.springframework.boot</groupId>"
@@ -295,7 +295,7 @@ class TokenIT {
     # DEC-013 K11 Q1, Q2, Q4, Q13c: approved parent, Actuator settings, ECS logs and profile files.
     operations = base / "operations"
     home = java_service(operations, "orders")
-    write(home / "pom.xml", (home / "pom.xml").read_text().replace("<version>4.2.0</version></parent>",
+    write(home / "pom.xml", (home / "pom.xml").read_text().replace("<version>4.2.1</version></parent>",
                                                                      "<version>4.1.3</version></parent>"))
     write(home / "src/main/resources/application-prod.yaml", "server:\n  port: 8080\n")
     write(home / "src/main/resources/application.yaml",

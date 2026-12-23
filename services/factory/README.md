@@ -6,7 +6,8 @@ project's input, and the artifacts later milestones produce, with their retentio
 ([PRD-002](../../docs/prd/PRD-002-versioned-specs-and-storage.md)). It runs the pipeline: a run
 moves through its states, and factory steps run from a job queue in PostgreSQL
 ([PRD-003](../../docs/prd/PRD-003-run-orchestrator-and-job-queue.md)); the steps are stubs until the
-milestones that define them. Later milestones add to this service
+milestones that define them. An agent of a member does the thinking: it takes a run's task through an
+MCP server ([PRD-004](../../docs/prd/PRD-004-mcp-server-and-agent-claims.md)). Later milestones add to this service
 ([roadmap](../../docs/prd/ROADMAP.md)).
 
 People sign in at a single sign-on provider over OpenID Connect; factory validates the access token
@@ -23,15 +24,19 @@ Base package `com.kbi.factory`, one Maven module,
 | `domain.model`, `domain.exception` | Projects, members, roles, input versions, artifacts and their retention, runs and their state machine, audit events |
 | `application.port.in`, `application.service` | The use cases; `ProjectAccess` is the one place that decides who may do what |
 | `application.port.out`, `application.model` | What the use cases need and exchange |
-| `adapter.in.web` | REST controllers, request and response types, error answers |
-| `adapter.in.scheduling` | The hourly purge of expired artifact content and the worker of the job queue |
+| `adapter.in.web` | REST controllers, request and response types, error answers, the request limit |
+| `adapter.in.mcp` | The tools and resources agents use |
+| `adapter.in.scheduling` | The hourly purge of expired artifact content, the worker of the job queue and the expiry of claims |
 | `adapter.out.pipeline` | The work of the factory steps |
+| `adapter.out.client` | The client scopes of agent access, through Keycloak's admin API |
+| `adapter.out.rules` | The coding rules agents read |
 | `adapter.out.persistence` | JPA entities, repositories, the transactional stores and object storage over the S3 API |
 | `adapter.out.crypto`, `.logging`, `.metrics`, `.tracing` | SHA-256 digests, audit log lines, business counters, the trace ID |
 | `bootstrap` | Entry point, configuration, security and wiring |
 
 Data: PostgreSQL tables `project`, `project_member`, `input_sequence`, `input_version`, `artifact`,
-`run_sequence`, `pipeline_run`, `run_transition`, `run_job`, `run_step` and the append-only
+`run_sequence`, `pipeline_run`, `run_transition`, `run_job`, `run_step`, `run_claim` and the
+append-only
 `audit_event`, changed only by the Flyway migrations in
 `src/main/resources/db/migration`; artifact content in object storage
 ([DEC-017](../../knowledge/decisions/DEC-017-factory-object-storage-and-retention.md)), under
@@ -52,6 +57,8 @@ Contract: [api/openapi.yaml](api/openapi.yaml).
 | `GET /v1/projects/{id}/runs`, `.../runs/{run}`, `.../runs/{run}/history` | Members |
 | `POST .../runs/{run}/stop` | `DEVELOPER` or `ADMINISTRATOR` |
 | `POST .../runs/{run}/approval` | `APPROVER`, while the run waits for approval |
+| `PUT /v1/projects/{id}/agent-access` | `DEVELOPER` or `ADMINISTRATOR` |
+| `DELETE .../runs/{run}/claim` | `DEVELOPER` or `ADMINISTRATOR`, while an agent holds the run |
 
 - A project the caller does not belong to answers exactly like a missing one (404).
 - A change names the `version` it was based on; a stale one answers 409 and changes nothing.
@@ -76,6 +83,27 @@ change answers 409. Every change writes a history entry and an audit event.
   lease expires, within 2 minutes. A result is written only by the current holder, so it applies
   once.
 - Stopping a run cancels its jobs; the result of a step that is still running is discarded.
+
+## Agents
+
+With `factory.features.mcp` on, `/mcp/projects/{id}` is a stateless MCP server (protocol revision
+2026-07-28) for the agent of a member with the role `DEVELOPER`.
+
+1. `PUT /v1/projects/{id}/agent-access` prepares the project and answers the server URL, the client
+   ID, the scope and the issuer.
+2. The agent signs the person in at Keycloak with the public client `factory-agent` (authorization
+   code with PKCE) and asks for the scope `project:<id>`. The person consents. The token works for
+   that project only, only at the MCP server, for 5 minutes, and is renewed with the refresh token.
+   A client finds Keycloak from `/.well-known/oauth-protected-resource/mcp/projects/{id}`.
+3. Tools: `start_run`, `get_task`, `read_files`, `get_report`, `report_problem`. No tool approves,
+   rejects or publishes. Resources: the inputs and the coding rules.
+
+- `get_task` takes a run and gives its `claimId`: only that claim may submit or report. A claim ends
+  15 minutes after the holder's last call; a developer or administrator may release it earlier.
+- `report_problem` pauses the run; its description appears in the run's history.
+- Content of files and notes is returned between markers that say it is data, not instructions.
+- At most 120 requests a minute per client address, on each instance; then 429 with `Retry-After`.
+  The service uses the address of the TCP peer and trusts no proxy header.
 
 ## Artifacts and retention
 
@@ -114,6 +142,13 @@ storing, replacing, naming or deleting an artifact write one too.
 | `FACTORY_RUNS_WORKER` | Whether this instance takes jobs | `true` |
 | `FACTORY_RUNS_LEASE`, `_HEARTBEAT_INTERVAL`, `_POLL_INTERVAL` | Job lease (at most 110 s), its renewal and the idle poll (at most 4 s) | `60s`, `15s`, `1s` |
 | `FACTORY_RUNS_MAX_STEP_DURATION`, `_RETRY_DELAY` | Longest step whose lease is renewed; pause before a retry | `20m`, `2s` |
+| `FACTORY_RUNS_CLAIM_TTL`, `_CLAIM_EXPIRY_INTERVAL` | How long a claim lasts after its holder's last call (at most 15 min); how often expired claims are ended | `15m`, `10s` |
+| `FACTORY_FEATURES_MCP` | Whether the MCP server and the agent endpoints exist; needs `FACTORY_FEATURES_RUNS` | `false` (`true` in the local deployment) |
+| `FACTORY_MCP_PUBLIC_URL` | Where agents reach the service | none (needed with MCP) |
+| `FACTORY_MCP_AUDIENCE`, `_AGENT_CLIENT_ID` | Audience of agent tokens; the public client of agents | `factory-mcp`, `factory-agent` |
+| `FACTORY_MCP_MAX_TOKEN_LIFETIME`, `_REQUESTS_PER_MINUTE` | Longest accepted agent token; requests per client address | `60m`, `120` |
+| `FACTORY_IDENTITY_TOKEN_URI`, `_ADMIN_URI` | Keycloak's token endpoint and admin API of the realm | none (needed with MCP) |
+| `FACTORY_IDENTITY_CLIENT_ID`, `_CLIENT_SECRET` | The service account that creates the project scopes | `factory-provisioner`, none |
 | `FACTORY_STORAGE_ENDPOINT` | S3-compatible object storage | none |
 | `FACTORY_STORAGE_ACCESS_KEY`, `_SECRET_KEY` | Its credentials | none |
 | `FACTORY_STORAGE_BUCKET`, `_REGION` | The bucket, which the deployment creates, and its region | `factory-artifacts`, `us-east-1` |
