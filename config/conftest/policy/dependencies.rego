@@ -40,6 +40,9 @@ allowed_groups := {
 	"software.amazon.awssdk",
 	# Spring AI's MCP server (DEC-020).
 	"org.springframework.ai",
+	# The ANTLR runtime of the PostgreSQL parser, and Jackson's YAML format (DEC-025 005-1, 005-2).
+	"org.antlr",
+	"tools.jackson.dataformat",
 }
 
 relational_dependencies := {

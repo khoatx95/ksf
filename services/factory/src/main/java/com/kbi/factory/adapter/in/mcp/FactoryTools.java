@@ -31,9 +31,12 @@ public final class FactoryTools {
   private final FactoryUseCases useCases;
   private final ToolDefinitions definitions;
   private final JsonMapper mapper;
+  private final boolean designStages;
 
-  /** Answers tool calls with the use cases. */
-  public FactoryTools(FactoryUseCases useCases, McpCallContext calls, JsonMapper mapper) {
+  /** Answers tool calls with the use cases; {@code designStages} as PRD-005 sets it. */
+  public FactoryTools(
+      FactoryUseCases useCases, McpCallContext calls, JsonMapper mapper, boolean designStages) {
+    this.designStages = designStages;
     this.useCases = useCases;
     this.definitions = new ToolDefinitions(calls);
     this.mapper = mapper;
@@ -83,7 +86,10 @@ public final class FactoryTools {
                       new TaskQuery(
                           runId == null ? null : new RunId(runId),
                           ToolDefinitions.claim(arguments.optionalId("claimId"))));
-          return List.of(json(task.map(ToolAnswers::task).orElseGet(ToolAnswers::noTask)));
+          return List.of(
+              json(
+                  task.map(found -> ToolAnswers.task(found, designStages))
+                      .orElseGet(ToolAnswers::noTask)));
         });
   }
 

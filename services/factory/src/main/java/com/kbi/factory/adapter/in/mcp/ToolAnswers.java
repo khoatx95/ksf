@@ -5,23 +5,38 @@ import com.kbi.factory.domain.model.Run;
 import com.kbi.factory.domain.model.RunTransition;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.jspecify.annotations.Nullable;
 
 /** What the tools answer, as JSON objects. */
 final class ToolAnswers {
 
   private ToolAnswers() {}
 
-  static Map<String, Object> task(AgentTask task) {
+  static Map<String, Object> task(AgentTask task, boolean designStages) {
     Map<String, Object> answer = summary(task.run());
     answer.put("claimId", task.claim().claimId().value());
     answer.put("claimExpiresAt", task.claim().expiresAt().toString());
-    answer.put(
-        "task",
-        "Read the files of this run. This factory version accepts no submission yet: if something"
-            + " stops you, call report_problem.");
+    answer.put("task", instructions(task.specVersion(), designStages));
     answer.put("files", task.files());
     answer.put("resources", task.files().stream().map(FactoryResources::uri).toList());
     return answer;
+  }
+
+  private static String instructions(@Nullable Integer specVersion, boolean designStages) {
+    if (!designStages) {
+      return "Read the files of this run. This factory version accepts no submission yet: if"
+          + " something stops you, call report_problem.";
+    }
+    String submit =
+        specVersion == null
+            ? "Analyze the input and call submit_spec, then submit_design."
+            : "The run has spec version "
+                + specVersion
+                + ": call submit_design for it, or submit_spec first to change the spec.";
+    return "Read the files of this run. "
+        + submit
+        + " Put what you cannot decide in openQuestions. If something stops you, call"
+        + " report_problem.";
   }
 
   static Map<String, Object> noTask() {

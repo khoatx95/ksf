@@ -1,6 +1,6 @@
 # Settings shared by every environment; environments differ only through environment variables
 # (SPRING_DATASOURCE_*, SPRING_FLYWAY_*, FACTORY_SECURITY_*, FACTORY_FEATURES_*, FACTORY_STORAGE_*,
-# FACTORY_RUNS_*, FACTORY_MCP_*, FACTORY_IDENTITY_*)
+# FACTORY_RUNS_*, FACTORY_SUBMISSIONS_*, FACTORY_MCP_*, FACTORY_IDENTITY_*)
 # (DEC-013 K11 Q13c).
 spring:
   application:
@@ -102,6 +102,7 @@ factory:
     specs: false
     runs: false
     mcp: false
+    design-stages: false
   runs:
     # Only an operator changes these two limits (DEC-019): FACTORY_RUNS_MAX_ATTEMPTS, _MAX_ACTIVE.
     max-attempts: 3
@@ -115,6 +116,9 @@ factory:
     # PRD-004 NFR-002.
     claim-ttl: 15m
     claim-expiry-interval: 10s
+  submissions:
+    # A spec, or a contract with its migrations (PRD-005 NFR-001).
+    max-bytes: 1048576
   storage:
     # Endpoint and keys come from FACTORY_STORAGE_* (DEC-017).
     region: us-east-1

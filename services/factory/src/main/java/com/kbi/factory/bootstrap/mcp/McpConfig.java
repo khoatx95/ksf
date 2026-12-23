@@ -10,6 +10,8 @@ import com.kbi.factory.application.port.out.AgentScopes;
 import com.kbi.factory.application.port.out.AuditStore;
 import com.kbi.factory.application.port.out.CodingRules;
 import com.kbi.factory.application.port.out.InputStore;
+import com.kbi.factory.application.port.out.SubmissionChecker;
+import com.kbi.factory.application.port.out.SubmissionReader;
 import com.kbi.factory.application.service.AgentAccessService;
 import com.kbi.factory.application.service.ProjectFileService;
 import com.kbi.factory.application.service.ports.AccessPorts;
@@ -22,6 +24,7 @@ import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.micrometer.observation.ObservationRegistry;
 import java.net.http.HttpClient;
 import java.time.Duration;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -79,8 +82,13 @@ class McpConfig {
   }
 
   @Bean
-  ProjectFileService projectFileService(InputStore inputs, CodingRules rules, AccessPorts access) {
-    return new ProjectFileService(inputs, rules, access);
+  ProjectFileService projectFileService(
+      InputStore inputs,
+      SubmissionReader submissions,
+      CodingRules rules,
+      ObjectProvider<SubmissionChecker> checker,
+      AccessPorts access) {
+    return new ProjectFileService(inputs, submissions, rules, checker.getIfAvailable(), access);
   }
 
   @Bean

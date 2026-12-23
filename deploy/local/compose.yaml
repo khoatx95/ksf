@@ -201,6 +201,7 @@ services:
       FACTORY_FEATURES_SPECS: ${FACTORY_FEATURES_SPECS:-false}
       FACTORY_FEATURES_RUNS: ${FACTORY_FEATURES_RUNS:-false}
       FACTORY_FEATURES_MCP: ${FACTORY_FEATURES_MCP:-false}
+      FACTORY_FEATURES_DESIGN_STAGES: ${FACTORY_FEATURES_DESIGN_STAGES:-false}
       # Agents run on this machine, so they reach the factory at its published port.
       FACTORY_MCP_PUBLIC_URL: http://127.0.0.1:${FACTORY_PORT:-18100}
       FACTORY_IDENTITY_TOKEN_URI: http://keycloak:8080/realms/factory/protocol/openid-connect/token

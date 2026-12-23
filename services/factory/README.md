@@ -7,7 +7,9 @@ project's input, and the artifacts later milestones produce, with their retentio
 moves through its states, and factory steps run from a job queue in PostgreSQL
 ([PRD-003](../../docs/prd/PRD-003-run-orchestrator-and-job-queue.md)); the steps are stubs until the
 milestones that define them. An agent of a member does the thinking: it takes a run's task through an
-MCP server ([PRD-004](../../docs/prd/PRD-004-mcp-server-and-agent-claims.md)). Later milestones add to this service
+MCP server ([PRD-004](../../docs/prd/PRD-004-mcp-server-and-agent-claims.md)) and submits a
+requirements spec and a design, which are checked on arrival
+([PRD-005](../../docs/prd/PRD-005-requirements-and-design-stages.md)). Later milestones add to this service
 ([roadmap](../../docs/prd/ROADMAP.md)).
 
 People sign in at a single sign-on provider over OpenID Connect; factory validates the access token
@@ -30,12 +32,14 @@ Base package `com.kbi.factory`, one Maven module,
 | `adapter.out.pipeline` | The work of the factory steps |
 | `adapter.out.client` | The client scopes of agent access, through Keycloak's admin API |
 | `adapter.out.rules` | The coding rules agents read |
+| `adapter.out.validation` | The checks of submissions; its `grammar` package is generated from `src/main/antlr4` |
 | `adapter.out.persistence` | JPA entities, repositories, the transactional stores and object storage over the S3 API |
 | `adapter.out.crypto`, `.logging`, `.metrics`, `.tracing` | SHA-256 digests, audit log lines, business counters, the trace ID |
 | `bootstrap` | Entry point, configuration, security and wiring |
 
 Data: PostgreSQL tables `project`, `project_member`, `input_sequence`, `input_version`, `artifact`,
-`run_sequence`, `pipeline_run`, `run_transition`, `run_job`, `run_step`, `run_claim` and the
+`run_sequence`, `pipeline_run`, `run_transition`, `run_job`, `run_step`, `run_claim`,
+`submission_sequence`, `submission_request`, `spec_version`, `design_version`, `design_file` and the
 append-only
 `audit_event`, changed only by the Flyway migrations in
 `src/main/resources/db/migration`; artifact content in object storage
@@ -105,6 +109,29 @@ With `factory.features.mcp` on, `/mcp/projects/{id}` is a stateless MCP server (
 - At most 120 requests a minute per client address, on each instance; then 429 with `Retry-After`.
   The service uses the address of the TCP peer and trusts no proxy header.
 
+## Specs and designs
+
+With `factory.features.design-stages` on, which needs the MCP server, an agent also has these tools
+for a run it holds:
+
+| Tool | Takes | Effect |
+|---|---|---|
+| `submit_spec` | entities, rules `BR-001` and up, use cases, assumptions, open questions with their answers | A new spec version; the run stays with the agent |
+| `submit_design` | the latest spec version of the run, an OpenAPI 3.0 or 3.1 contract, PostgreSQL Flyway migrations | A new design version; the run goes to the factory and then waits for approval |
+
+- The shape of a spec is the file `rules/spec-schema.json`. A question with an empty answer is
+  unanswered.
+- A submission is checked before anything changes, and a refusal lists every error with its
+  location. The contract is checked against the official OpenAPI meta-schema of its version; a
+  reference must stay inside the document. The SQL is parsed with a grammar derived from
+  PostgreSQL's and never executed: whether the statements refer to things that exist is first known
+  when the build sandbox applies them
+  ([PRD-009](../../docs/prd/PRD-009-build-sandbox.md)).
+- Each submission carries a new `requestId`. The same one again returns the first result, and with
+  something else to store it is refused. A spec, or a contract with its migrations, is at most 1 MiB.
+- Stored versions never change. Agents read them as `spec/<version>` and
+  `design/<version>/<file>`; `get_task` lists the latest ones of the run.
+
 ## Artifacts and retention
 
 Artifacts (build logs and code, up to 64 MiB) have no endpoint yet: later milestones store them
@@ -144,6 +171,8 @@ storing, replacing, naming or deleting an artifact write one too.
 | `FACTORY_RUNS_MAX_STEP_DURATION`, `_RETRY_DELAY` | Longest step whose lease is renewed; pause before a retry | `20m`, `2s` |
 | `FACTORY_RUNS_CLAIM_TTL`, `_CLAIM_EXPIRY_INTERVAL` | How long a claim lasts after its holder's last call (at most 15 min); how often expired claims are ended | `15m`, `10s` |
 | `FACTORY_FEATURES_MCP` | Whether the MCP server and the agent endpoints exist; needs `FACTORY_FEATURES_RUNS` | `false` (`true` in the local deployment) |
+| `FACTORY_FEATURES_DESIGN_STAGES` | Whether agents can submit specs and designs; needs `FACTORY_FEATURES_MCP` | `false` (`true` in the local deployment) |
+| `FACTORY_SUBMISSIONS_MAX_BYTES` | Largest spec, or contract with its migrations, at most 4 MiB | 1048576 |
 | `FACTORY_MCP_PUBLIC_URL` | Where agents reach the service | none (needed with MCP) |
 | `FACTORY_MCP_AUDIENCE`, `_AGENT_CLIENT_ID` | Audience of agent tokens; the public client of agents | `factory-mcp`, `factory-agent` |
 | `FACTORY_MCP_MAX_TOKEN_LIFETIME`, `_REQUESTS_PER_MINUTE` | Longest accepted agent token; requests per client address | `60m`, `120` |

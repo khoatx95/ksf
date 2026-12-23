@@ -67,6 +67,22 @@ Each entry gives the choice and what else was possible.
 | 004-11 | Access tokens keep the realm's 5 minutes, within the 60 of NFR-001; an agent is cut off by revoking its refresh token or ending its session | Longer access tokens |
 | 004-12 | The integration tests of the MCP server run in a second Failsafe execution: the MCP SDK and the contract validator need different major versions of one library | Drop one of the two validators |
 
+### PRD-005: requirements analysis and design submissions
+
+**Read 005-1 first**: it decides how much "checked" means for a database schema.
+
+| ID | Choice | Alternatives |
+|---|---|---|
+| 005-1 | Submitted SQL is parsed, never executed, with the ANTLR PostgreSQL grammar of `antlr/grammars-v4`, vendored (MIT). It checks syntax only, one error per wrong statement; a missing table shows when PRD-009 applies the migrations. A grammar is not PostgreSQL itself, so it may refuse rare valid syntax. The generated parser meets the architecture rules as any code does: the grammar's hooks are its own members, its labels are removed, and the build makes two name tables of the lexer final. After 50,000 characters of failing statements in one submission, the rest are read with the fast prediction only, which keeps a 1 MiB submission of broken SQL within seconds. The group `org.antlr` joins the approved dependencies | Apply the migrations to a throwaway database, which runs text from an agent on a server; JSqlParser, which accepted `primary kye` and refused `not valid` when tried; `org.sqlcj:pg-parser`, a days-old project that Maven Central did not have |
+| 005-2 | A contract is OpenAPI 3.0 or 3.1, checked against the official meta-schemas kept in the service. References stay inside the document, and YAML aliases are refused. The group `tools.jackson.dataformat` joins the approved dependencies | swagger-parser, which can fetch references |
+| 005-3 | A spec needs at least one entity, rule and use case; rules are numbered `BR-001`; an answer is a required field that stays empty while open. The shape is `rules/spec-schema.json` | Free-form lists, or more fields per use case |
+| 005-4 | A spec leaves the run with the agent; a design hands it to the factory. A design is for the latest spec version of its own run | A submit step of its own; a design for any spec version of the project |
+| 005-5 | A request ID is a UUID, unique in its project and kept as long as the versions. It answers a resend also after the claim ended; with other content it is refused | Expire request IDs after a period |
+| 005-6 | A spec, or a contract with its migrations, is at most 1 MiB (`factory.submissions.max-bytes`), the size NFR-001 measures | A larger or no separate limit |
+| 005-7 | Specs and designs are immutable rows in PostgreSQL, numbered per project like inputs | Object storage, as for artifacts |
+| 005-8 | Agents read submissions through `read_files`; REST endpoints for people come with the console of PRD-006 | Add the endpoints now |
+| 005-9 | A refused submission uses none of the 3 attempts of a step: nothing was handed to the factory | Count it, and pause a run whose agent keeps failing |
+
 ## Trade-offs
 
 Going on without asking finishes the milestones sooner; a choice the owner rejects later has to be

@@ -90,8 +90,8 @@ kc add-roles -r factory --uusername service-account-factory-provisioner \
 - Traces: Jaeger at `http://127.0.0.1:16686`, service `factory`. An error answer carries the trace ID.
 - Metrics and SLO alerts: Prometheus at `http://127.0.0.1:19090`, job `kbi/factory`; business
   counters `kbi.factory.projects.created`, `kbi.factory.access.denied`,
-  `kbi.factory.specs.versions`, `kbi.factory.artifacts.bytes`, `kbi.factory.mcp.calls` and
-  `kbi.factory.claims.expired`.
+  `kbi.factory.specs.versions`, `kbi.factory.artifacts.bytes`, `kbi.factory.mcp.calls`,
+  `kbi.factory.claims.expired` and `kbi.factory.submissions.accepted` and `.rejected` (by `kind`).
 - Retention: the log message `deleted expired artifact content` counts what a run deleted;
   `expired artifact content not deleted; the next run retries` names what it could not.
 - Who changed a project (there is no API for it yet):
@@ -115,6 +115,7 @@ kc add-roles -r factory --uusername service-account-factory-provisioner \
 | A run stays `FACTORY_RUNNING` | Look for `factory step failed` in the log. A job of a stopped instance is taken again when its lease expires, within 2 minutes; `FACTORY_RUNS_WORKER=false` on every instance leaves all jobs queued. |
 | A run is `PAUSED` | A step used up its 3 attempts; `GET .../history` shows when. Stop the run and start another. |
 | 404 on `/mcp/...` and `.../agent-access` | `FACTORY_FEATURES_MCP` is not `true`. |
+| An agent finds no `submit_spec` or `submit_design` tool | `FACTORY_FEATURES_DESIGN_STAGES` is not `true`. |
 | 503 `AGENT_ACCESS_UNAVAILABLE` | `factory` cannot use Keycloak's admin API: Keycloak is down, the client `factory-provisioner` is missing or lacks `manage-clients`, or its secret differs from the Keychain item. The log message `identity provider failed to prepare agent access` has the cause. |
 | 401 from the MCP server | The token is expired, is not an agent token (audience `factory-mcp`) or names no single project. |
 | 403 from the MCP server | The token is for another project, or the person is no member of it. |

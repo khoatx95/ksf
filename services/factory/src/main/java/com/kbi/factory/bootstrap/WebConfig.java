@@ -22,7 +22,9 @@ import com.kbi.factory.application.port.in.StartRunUseCase;
 import com.kbi.factory.application.port.in.StopRunUseCase;
 import com.kbi.factory.application.port.in.SubmitInputUseCase;
 import com.kbi.factory.application.port.in.UpdateProjectSettingsUseCase;
+import com.kbi.factory.bootstrap.properties.FeatureProperties;
 import com.kbi.factory.bootstrap.properties.StorageProperties;
+import com.kbi.factory.bootstrap.properties.SubmissionProperties;
 import java.util.regex.Pattern;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -92,15 +94,27 @@ class WebConfig {
   /** Runs after the security chain, so only authenticated bodies are read. */
   @Bean
   FilterRegistrationBean<RequestSizeLimitFilter> requestSizeLimit(
-      ProblemWriter writer, StorageProperties storage) {
+      ProblemWriter writer,
+      StorageProperties storage,
+      SubmissionProperties submissions,
+      FeatureProperties features) {
     int maxInputBytes = storage.maxInputBytes();
+    // A submission travels as JSON strings, whose escapes can double its size.
+    int maxMcpBytes =
+        features.designStages()
+            ? 2 * submissions.maxBytes() + MAX_REQUEST_BYTES
+            : MAX_REQUEST_BYTES;
     return new FilterRegistrationBean<>(
         new RequestSizeLimitFilter(
-            request ->
-                "POST".equals(request.getMethod())
-                        && INPUT_SUBMISSION.matcher(request.getRequestURI()).matches()
-                    ? maxInputBytes
-                    : MAX_REQUEST_BYTES,
+            request -> {
+              if (request.getRequestURI().startsWith("/mcp/")) {
+                return maxMcpBytes;
+              }
+              return "POST".equals(request.getMethod())
+                      && INPUT_SUBMISSION.matcher(request.getRequestURI()).matches()
+                  ? maxInputBytes
+                  : MAX_REQUEST_BYTES;
+            },
             writer));
   }
 }

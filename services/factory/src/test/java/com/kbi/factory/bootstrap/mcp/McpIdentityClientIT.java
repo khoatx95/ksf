@@ -49,7 +49,7 @@ class McpIdentityClientIT {
   }
 
   private static AgentScopes scopes(String base) {
-    return new McpConfig(new FeatureProperties(true, true, true, true))
+    return new McpConfig(new FeatureProperties(true, true, true, true, false))
         .agentScopes(
             new IdentityProperties(
                 base + "/token", base + "/admin", "factory-provisioner", "s3cret"),

@@ -131,7 +131,16 @@
       <groupId>com.networknt</groupId>
       <artifactId>json-schema-validator</artifactId>
       <version>${json-schema-validator.version}</version>
-      <scope>runtime</scope>
+    </dependency>
+    <!-- Parses submitted migrations with the grammar in src/main/antlr4, and contracts written in
+         YAML (PRD-005). -->
+    <dependency>
+      <groupId>org.antlr</groupId>
+      <artifactId>antlr4-runtime</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>tools.jackson.dataformat</groupId>
+      <artifactId>jackson-dataformat-yaml</artifactId>
     </dependency>
     <!-- The limit of the MCP endpoint (PRD-004 NFR-003): a token bucket per client address. -->
     <dependency>
@@ -231,6 +240,40 @@
           </execution>
         </executions>
       </plugin>
+      <!-- The PostgreSQL parser, generated from the vendored grammar into the build output. -->
+      <plugin>
+        <groupId>org.antlr</groupId>
+        <artifactId>antlr4-maven-plugin</artifactId>
+        <version>4.13.2</version>
+        <configuration>
+          <listener>false</listener>
+        </configuration>
+        <executions>
+          <execution>
+            <goals><goal>antlr4</goal></goals>
+          </execution>
+        </executions>
+      </plugin>
+      <!-- ANTLR declares a lexer's two static name tables mutable; the generated code makes them final. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-antrun-plugin</artifactId>
+        <version>3.2.0</version>
+        <executions>
+          <execution>
+            <id>final-lexer-name-tables</id>
+            <phase>process-sources</phase>
+            <goals><goal>run</goal></goals>
+            <configuration>
+              <target>
+                <replaceregexp match="public static String\[\]" replace="public static final String[]" flags="g">
+                  <fileset dir="${project.build.directory}/generated-sources/antlr4" includes="**/*Lexer.java"/>
+                </replaceregexp>
+              </target>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
@@ -267,9 +310,10 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-failsafe-plugin</artifactId>
         <executions>
-          <!-- Two class paths: the contract validator of the API tests and the MCP SDK need
-               different major versions of json-schema-validator. The MCP tests run with the
-               version of production; the others never start the MCP server. -->
+          <!-- Two class paths: the contract validator of the API tests needs another major version
+               of json-schema-validator than the MCP SDK and the submission checks. The MCP tests
+               run with the version of production; the others never start the MCP server or turn
+               the design stages on. -->
           <execution>
             <goals>
               <goal>integration-test</goal>

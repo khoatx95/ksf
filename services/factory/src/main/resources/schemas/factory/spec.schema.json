@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Requirements spec",
+  "description": "What submit_spec takes as its spec argument (PRD-005).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["entities", "rules", "useCases", "assumptions", "openQuestions"],
+  "properties": {
+    "entities": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "description"],
+        "properties": {
+          "name": {"$ref": "#/$defs/name"},
+          "description": {"$ref": "#/$defs/text"},
+          "attributes": {"type": "array", "items": {"$ref": "#/$defs/name"}}
+        }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "statement"],
+        "properties": {
+          "id": {
+            "description": "Number of the rule, such as BR-001; tests cite it.",
+            "type": "string",
+            "pattern": "^BR-[0-9]{3,4}$"
+          },
+          "statement": {"$ref": "#/$defs/text"}
+        }
+      }
+    },
+    "useCases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "description"],
+        "properties": {
+          "name": {"$ref": "#/$defs/name"},
+          "description": {"$ref": "#/$defs/text"}
+        }
+      }
+    },
+    "assumptions": {"type": "array", "items": {"$ref": "#/$defs/text"}},
+    "openQuestions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["question", "answer"],
+        "properties": {
+          "question": {"$ref": "#/$defs/text"},
+          "answer": {
+            "description": "Empty while the question is unanswered; only a person answers it.",
+            "type": "string",
+            "maxLength": 4000
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "name": {"type": "string", "maxLength": 120, "pattern": "\\S"},
+    "text": {"type": "string", "maxLength": 4000, "pattern": "\\S"}
+  }
+}

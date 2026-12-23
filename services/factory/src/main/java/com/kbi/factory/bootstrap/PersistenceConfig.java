@@ -7,8 +7,12 @@ import com.kbi.factory.adapter.out.persistence.adapter.InputStoreAdapter;
 import com.kbi.factory.adapter.out.persistence.adapter.JobStoreAdapter;
 import com.kbi.factory.adapter.out.persistence.adapter.ProjectStoreAdapter;
 import com.kbi.factory.adapter.out.persistence.adapter.RunStoreAdapter;
+import com.kbi.factory.adapter.out.persistence.adapter.SubmissionReaderAdapter;
+import com.kbi.factory.adapter.out.persistence.adapter.SubmissionStoreAdapter;
 import com.kbi.factory.adapter.out.persistence.repository.ArtifactRepository;
 import com.kbi.factory.adapter.out.persistence.repository.AuditEventRepository;
+import com.kbi.factory.adapter.out.persistence.repository.DesignFileRepository;
+import com.kbi.factory.adapter.out.persistence.repository.DesignVersionRepository;
 import com.kbi.factory.adapter.out.persistence.repository.InputVersionRepository;
 import com.kbi.factory.adapter.out.persistence.repository.ProjectMemberRepository;
 import com.kbi.factory.adapter.out.persistence.repository.ProjectRepository;
@@ -17,6 +21,9 @@ import com.kbi.factory.adapter.out.persistence.repository.RunJobRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunStepRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunTransitionRepository;
+import com.kbi.factory.adapter.out.persistence.repository.SpecVersionRepository;
+import com.kbi.factory.adapter.out.persistence.repository.SubmissionRequestRepository;
+import com.kbi.factory.application.port.out.RunStore;
 import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -72,6 +79,33 @@ class PersistenceConfig {
         claims,
         events,
         new TransactionTemplate(transactionManager));
+  }
+
+  @Bean
+  SubmissionStoreAdapter submissionStore(
+      SubmissionRequestRepository requests,
+      SpecVersionRepository specs,
+      DesignVersionRepository designs,
+      DesignFileRepository files,
+      RunRepository runs,
+      RunStore runStore,
+      AuditEventRepository events,
+      PlatformTransactionManager transactionManager) {
+    return new SubmissionStoreAdapter(
+        requests,
+        specs,
+        designs,
+        files,
+        runs,
+        runStore,
+        events,
+        new TransactionTemplate(transactionManager));
+  }
+
+  @Bean
+  SubmissionReaderAdapter submissionReader(
+      SpecVersionRepository specs, DesignVersionRepository designs, DesignFileRepository files) {
+    return new SubmissionReaderAdapter(specs, designs, files);
   }
 
   @Bean

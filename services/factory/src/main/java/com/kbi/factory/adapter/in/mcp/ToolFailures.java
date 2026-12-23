@@ -3,12 +3,14 @@ package com.kbi.factory.adapter.in.mcp;
 import com.kbi.factory.domain.exception.ActiveRunLimitException;
 import com.kbi.factory.domain.exception.ClaimNotHeldException;
 import com.kbi.factory.domain.exception.ConcurrentRunChangeException;
+import com.kbi.factory.domain.exception.ContentTooLargeException;
 import com.kbi.factory.domain.exception.InputVersionNotFoundException;
 import com.kbi.factory.domain.exception.InvalidProblemReportException;
 import com.kbi.factory.domain.exception.InvalidRunTransitionException;
 import com.kbi.factory.domain.exception.OperationNotPermittedException;
 import com.kbi.factory.domain.exception.ProjectFileNotFoundException;
 import com.kbi.factory.domain.exception.ProjectNotFoundException;
+import com.kbi.factory.domain.exception.RequestIdReusedException;
 import com.kbi.factory.domain.exception.RunClaimedException;
 import com.kbi.factory.domain.exception.RunNotFoundException;
 import java.util.Map;
@@ -43,6 +45,12 @@ final class ToolFailures {
           Map.entry(
               ConcurrentRunChangeException.class, "CONCURRENT_CHANGE: The run changed; try again"),
           Map.entry(
+              ContentTooLargeException.class,
+              "SUBMISSION_TOO_LARGE: The submission is above the size limit"),
+          Map.entry(
+              RequestIdReusedException.class,
+              "REQUEST_ID_REUSED: This requestId stored something else; use a new one"),
+          Map.entry(
               ActiveRunLimitException.class,
               "ACTIVE_RUN_LIMIT: The project has as many unfinished runs as it may have"));
 
@@ -56,6 +64,11 @@ final class ToolFailures {
       return "RUN_CLAIMED: Another agent holds this run until "
           + claimed.expiresAt()
           + " or longer; present your claimId, wait, or ask a person to release it";
+    }
+    if (failure instanceof RejectedSubmissionException rejected) {
+      return "SUBMISSION_REJECTED: Nothing was stored. Correct every error and submit again with a"
+          + " new requestId. "
+          + rejected.getMessage();
     }
     String known = KNOWN.get(failure.getClass());
     return known == null ? internal(operation, failure) : known;

@@ -4,6 +4,7 @@ import com.kbi.factory.adapter.in.mcp.FactoryResources;
 import com.kbi.factory.adapter.in.mcp.FactoryTools;
 import com.kbi.factory.adapter.in.mcp.FactoryUseCases;
 import com.kbi.factory.adapter.in.mcp.McpCallContext;
+import com.kbi.factory.adapter.in.mcp.SubmissionTools;
 import com.kbi.factory.adapter.in.web.error.ProblemWriter;
 import com.kbi.factory.adapter.in.web.filter.RateLimitFilter;
 import com.kbi.factory.application.port.in.GetRunUseCase;
@@ -13,6 +14,9 @@ import com.kbi.factory.application.port.in.ReadRunHistoryUseCase;
 import com.kbi.factory.application.port.in.RenewClaimsUseCase;
 import com.kbi.factory.application.port.in.ReportProblemUseCase;
 import com.kbi.factory.application.port.in.StartRunUseCase;
+import com.kbi.factory.application.port.in.SubmitDesignUseCase;
+import com.kbi.factory.application.port.in.SubmitSpecUseCase;
+import com.kbi.factory.bootstrap.properties.FeatureProperties;
 import io.github.bucket4j.TimeMeter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.modelcontextprotocol.modern.server.feature.McpSyncTool;
@@ -20,9 +24,11 @@ import io.modelcontextprotocol.server.McpTransportContextExtractor;
 import io.modelcontextprotocol.server.transport.DefaultServerTransportSecurityValidator;
 import io.modelcontextprotocol.server.transport.ServerHttpHeaderValidator;
 import java.net.URI;
+import java.util.ArrayList;
 import java.util.List;
 import org.springframework.ai.mcp.modern.SyncResourceRegistration;
 import org.springframework.ai.mcp.modern.SyncResourceTemplateRegistration;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -81,19 +87,38 @@ class McpServerConfig {
   }
 
   @Bean
-  List<McpSyncTool> factoryTools(
-      FactoryUseCases useCases, McpCallContext calls, JsonMapper mapper) {
-    return new FactoryTools(useCases, calls, mapper).tools();
+  @ConditionalOnBooleanProperty("factory.features.design-stages")
+  SubmissionTools submissionTools(
+      SubmitSpecUseCase submitSpec,
+      SubmitDesignUseCase submitDesign,
+      RenewClaimsUseCase renewClaims,
+      McpCallContext calls,
+      JsonMapper mapper) {
+    return new SubmissionTools(submitSpec, submitDesign, renewClaims, calls, mapper);
   }
 
   @Bean
-  List<SyncResourceRegistration> factoryResources(FactoryUseCases useCases, McpCallContext calls) {
-    return new FactoryResources(useCases, calls).resources();
+  List<McpSyncTool> factoryTools(
+      FactoryUseCases useCases,
+      McpCallContext calls,
+      JsonMapper mapper,
+      ObjectProvider<SubmissionTools> submissions,
+      FeatureProperties features) {
+    List<McpSyncTool> tools =
+        new ArrayList<>(new FactoryTools(useCases, calls, mapper, features.designStages()).tools());
+    submissions.ifAvailable(found -> tools.addAll(found.tools()));
+    return List.copyOf(tools);
+  }
+
+  @Bean
+  List<SyncResourceRegistration> factoryResources(
+      FactoryUseCases useCases, McpCallContext calls, FeatureProperties features) {
+    return new FactoryResources(useCases, calls, features.designStages()).resources();
   }
 
   @Bean
   List<SyncResourceTemplateRegistration> factoryResourceTemplates(
-      FactoryUseCases useCases, McpCallContext calls) {
-    return new FactoryResources(useCases, calls).templates();
+      FactoryUseCases useCases, McpCallContext calls, FeatureProperties features) {
+    return new FactoryResources(useCases, calls, features.designStages()).templates();
   }
 }

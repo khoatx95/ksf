@@ -1,0 +1,58 @@
+package com.kbi.factory.domain.model;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** One Flyway migration of a submitted schema (PRD-005 FR-002). */
+public record MigrationFile(String name, String sql) {
+
+  /** Where the files of a design keep their migrations. */
+  public static final String DIRECTORY = "db/migration/";
+
+  /** A versioned migration: V, the version, two underscores, a description. No path. */
+  private static final Pattern NAME =
+      Pattern.compile("V([0-9]{1,9}(?:[._][0-9]{1,9}){0,4})__[A-Za-z0-9_]{1,100}\\.sql");
+
+  /** The path of the file within its design. */
+  public String path() {
+    return DIRECTORY + name;
+  }
+
+  /** What is wrong with the names: a name Flyway would not run, or a version used twice. */
+  public static List<SubmissionError> nameProblems(List<MigrationFile> files) {
+    List<SubmissionError> problems = new ArrayList<>();
+    Map<String, String> versions = new HashMap<>();
+    for (MigrationFile file : files) {
+      Matcher matcher = NAME.matcher(file.name());
+      if (!matcher.matches()) {
+        problems.add(
+            new SubmissionError(
+                file.path(),
+                "Name a versioned migration V<version>__<description>.sql, such as"
+                    + " V1__create_order.sql, without a directory"));
+        continue;
+      }
+      String other = versions.putIfAbsent(normalized(matcher.group(1)), file.name());
+      if (other != null) {
+        problems.add(new SubmissionError(file.path(), "Has the same version as " + other));
+      }
+    }
+    return problems;
+  }
+
+  /** The version as Flyway compares it: by number, ignoring trailing zero parts. */
+  private static String normalized(String version) {
+    List<String> parts = new ArrayList<>();
+    for (String part : version.split("[._]", -1)) {
+      parts.add(String.valueOf(Integer.parseInt(part)));
+    }
+    while (parts.size() > 1 && "0".equals(parts.get(parts.size() - 1))) {
+      parts.remove(parts.size() - 1);
+    }
+    return String.join(".", parts);
+  }
+}

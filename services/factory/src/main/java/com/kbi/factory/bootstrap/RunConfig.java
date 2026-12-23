@@ -7,6 +7,7 @@ import com.kbi.factory.application.port.out.JobStore;
 import com.kbi.factory.application.port.out.RunMetrics;
 import com.kbi.factory.application.port.out.RunStore;
 import com.kbi.factory.application.port.out.StepExecutor;
+import com.kbi.factory.application.port.out.SubmissionReader;
 import com.kbi.factory.application.service.ClaimService;
 import com.kbi.factory.application.service.ClaimUpkeepService;
 import com.kbi.factory.application.service.JobService;
@@ -15,6 +16,7 @@ import com.kbi.factory.application.service.ports.AccessPorts;
 import com.kbi.factory.application.service.ports.AuditPorts;
 import com.kbi.factory.application.service.ports.JobSettings;
 import com.kbi.factory.application.service.ports.RunPorts;
+import com.kbi.factory.bootstrap.properties.FeatureProperties;
 import com.kbi.factory.bootstrap.properties.RunProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -36,8 +38,14 @@ class RunConfig {
 
   @Bean
   ClaimService claimService(
-      RunPorts ports, AccessPorts access, AuditPorts audit, RunProperties runs) {
-    return new ClaimService(ports, access, audit, runs.claimTtl());
+      RunPorts ports,
+      AccessPorts access,
+      AuditPorts audit,
+      RunProperties runs,
+      SubmissionReader submissions,
+      FeatureProperties features) {
+    return new ClaimService(
+        ports, access, audit, runs.claimTtl(), submissions, features.designStages());
   }
 
   @Bean

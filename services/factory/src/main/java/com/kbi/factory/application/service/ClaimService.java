@@ -7,10 +7,10 @@ import com.kbi.factory.application.model.result.AgentTask;
 import com.kbi.factory.application.port.in.GetTaskUseCase;
 import com.kbi.factory.application.port.in.ReportProblemUseCase;
 import com.kbi.factory.application.port.in.SubmitRunWorkUseCase;
+import com.kbi.factory.application.port.out.SubmissionReader;
 import com.kbi.factory.application.service.ports.AccessPorts;
 import com.kbi.factory.application.service.ports.AuditPorts;
 import com.kbi.factory.application.service.ports.RunPorts;
-import com.kbi.factory.domain.exception.ClaimNotHeldException;
 import com.kbi.factory.domain.exception.InvalidProblemReportException;
 import com.kbi.factory.domain.exception.RunClaimedException;
 import com.kbi.factory.domain.exception.RunNotFoundException;
@@ -26,8 +26,10 @@ import com.kbi.factory.domain.model.RunId;
 import com.kbi.factory.domain.model.RunState;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import org.jspecify.annotations.Nullable;
 
 /** Taking a run and what only the claim holder may do with it (PRD-004). */
@@ -42,11 +44,23 @@ public final class ClaimService
   private final AuditTrail audit;
   private final RunChanges changes;
   private final ClaimLifetime lifetime;
+  private final SubmissionReader submissions;
+  private final boolean designStages;
 
-  /** Wires the use cases; a claim lasts {@code claimTtl} after the last call of its holder. */
+  /**
+   * Wires the use cases; a claim lasts {@code claimTtl} after the last call of its holder. With
+   * {@code designStages} a task names the spec and design the run already has (PRD-005).
+   */
   public ClaimService(
-      RunPorts ports, AccessPorts accessPorts, AuditPorts auditPorts, Duration claimTtl) {
+      RunPorts ports,
+      AccessPorts accessPorts,
+      AuditPorts auditPorts,
+      Duration claimTtl,
+      SubmissionReader submissions,
+      boolean designStages) {
     this.ports = ports;
+    this.submissions = submissions;
+    this.designStages = designStages;
     this.access = new ProjectAccess(accessPorts.projects(), accessPorts.metrics());
     this.audit = new AuditTrail(auditPorts);
     this.changes = new RunChanges(ports.runs(), this.audit);
@@ -140,26 +154,32 @@ public final class ClaimService
   }
 
   private Run requireHeld(AgentCaller agent, RunId runId, ClaimId claimId) {
-    Run run = require(agent.projectId(), runId);
-    Instant now = audit.now();
-    if (ports
-        .claims()
-        .find(runId)
-        .filter(claim -> claim.isHeldBy(agent.caller().subject(), claimId, now))
-        .isEmpty()) {
-      throw new ClaimNotHeldException();
-    }
-    return run;
+    return HeldClaim.require(ports, agent, runId, claimId, audit.now());
   }
 
   private Run require(ProjectId projectId, RunId runId) {
     return ports.runs().find(projectId, runId).orElseThrow(RunNotFoundException::new);
   }
 
-  private static AgentTask task(Run run, RunClaim claim) {
-    return new AgentTask(
-        run,
-        claim,
-        List.of(ProjectFilePath.input(run.inputVersion()), ProjectFilePath.CODING_RULES));
+  private AgentTask task(Run run, RunClaim claim) {
+    List<String> files = new ArrayList<>();
+    files.add(ProjectFilePath.input(run.inputVersion()));
+    files.add(ProjectFilePath.CODING_RULES);
+    Integer specVersion = null;
+    if (designStages) {
+      files.add(ProjectFilePath.SPEC_SCHEMA);
+      OptionalInt spec = submissions.latestSpec(run.id());
+      if (spec.isPresent()) {
+        specVersion = spec.getAsInt();
+        files.add(ProjectFilePath.spec(spec.getAsInt()));
+      }
+      submissions
+          .latestDesign(run.id())
+          .ifPresent(version ->
+              submissions
+                  .designFiles(run.projectId(), version)
+                  .forEach(file -> files.add(ProjectFilePath.design(version, file))));
+    }
+    return new AgentTask(run, claim, files, specVersion);
   }
 }

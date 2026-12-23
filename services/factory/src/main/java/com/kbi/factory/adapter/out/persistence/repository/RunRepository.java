@@ -48,6 +48,16 @@ public interface RunRepository extends Repository<RunEntity, UUID> {
       @Param("actor") String actor);
 
   /**
+   * Locks the run until the transaction ends, without changing it; returns no row when the run no
+   * longer has the expected version.
+   */
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Query(
+      "update RunEntity r set r.rowVersion = r.rowVersion"
+          + " where r.id = :id and r.rowVersion = :expected")
+  int lockIfUnchanged(@Param("id") UUID id, @Param("expected") long expected);
+
+  /**
    * Takes the project's next run number. The row stays locked until the transaction ends, so
    * concurrent starts count the unfinished runs one after another.
    */

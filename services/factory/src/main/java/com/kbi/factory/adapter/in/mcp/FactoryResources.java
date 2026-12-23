@@ -18,9 +18,11 @@ public final class FactoryResources {
 
   private final FactoryUseCases useCases;
   private final McpCallContext calls;
+  private final boolean designStages;
 
-  /** Answers resource reads with the use cases. */
-  public FactoryResources(FactoryUseCases useCases, McpCallContext calls) {
+  /** Answers resource reads with the use cases; {@code designStages} as PRD-005 sets it. */
+  public FactoryResources(FactoryUseCases useCases, McpCallContext calls, boolean designStages) {
+    this.designStages = designStages;
     this.useCases = useCases;
     this.calls = calls;
   }
@@ -32,7 +34,17 @@ public final class FactoryResources {
             .description("The coding rules of the factory")
             .mimeType("text/markdown")
             .build();
-    return List.of(SyncResourceRegistration.of(rules, handler()));
+    if (!designStages) {
+      return List.of(SyncResourceRegistration.of(rules, handler()));
+    }
+    McpSchema.Resource specSchema =
+        McpSchema.Resource.builder(uri(ProjectFilePath.SPEC_SCHEMA), "spec-schema")
+            .description("The JSON Schema of the spec that submit_spec takes")
+            .mimeType("application/schema+json")
+            .build();
+    return List.of(
+        SyncResourceRegistration.of(rules, handler()),
+        SyncResourceRegistration.of(specSchema, handler()));
   }
 
   /** The resources named by a number. */
@@ -42,7 +54,23 @@ public final class FactoryResources {
             .description("One version of the project's input")
             .mimeType("text/plain")
             .build();
-    return List.of(SyncResourceTemplateRegistration.of(input, handler()));
+    if (!designStages) {
+      return List.of(SyncResourceTemplateRegistration.of(input, handler()));
+    }
+    return List.of(
+        SyncResourceTemplateRegistration.of(input, handler()),
+        template("spec/{version}", "spec", "application/json"),
+        template("design/{version}/openapi.yaml", "design-contract", "text/plain"),
+        template("design/{version}/db/migration/{name}", "design-migration", "text/plain"));
+  }
+
+  private SyncResourceTemplateRegistration template(String path, String name, String mediaType) {
+    McpSchema.ResourceTemplate template =
+        McpSchema.ResourceTemplate.builder(SCHEME + path, name)
+            .description("A submitted " + name.replace('-', ' '))
+            .mimeType(mediaType)
+            .build();
+    return SyncResourceTemplateRegistration.of(template, handler());
   }
 
   static String uri(String path) {
