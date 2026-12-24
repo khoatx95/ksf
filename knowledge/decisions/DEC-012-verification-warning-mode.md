@@ -20,7 +20,9 @@ registries describe it, and when the exception ends.
   above while `config/verification/mode.json` says `"warn"`. Amended 2026-12-16: the Q2 answer is
   reversed; no history of results is kept (see [Amendment](#amendment-2026-12-16-no-history)). Amended
   2026-12-23: a run with a warning is not reused (see
-  [the second amendment](#amendment-2026-12-23-no-reuse-of-a-warning-run))
+  [the second amendment](#amendment-2026-12-23-no-reuse-of-a-warning-run)). Amended 2026-12-24: the
+  switch is back at `"block"`, which ends the exception (see
+  [the third amendment](#amendment-2026-12-24-back-to-block-mode))
 
 ## Why
 
@@ -128,6 +130,28 @@ recorded, the user answered **yes** on 2026-12-23. This replaces the statement u
 [Implementation](#implementation) that a run in warning mode is reused like a passing one:
 `scripts/verify-local.py` records a run only when every check ran and passed. A run with a warning
 still exits 0, so warning mode blocks nothing (Q1 stands); the commit hook repeats the checks.
+
+### Amendment (2026-12-24): back to block mode
+
+On 2026-12-24 the user asked to "fix the shallow checkout and switch the repo to block mode". This
+revokes the Q1 and Q4 answers: the exception ends and every layer blocks again, the secret scan
+included. [config/verification/mode.json](../../config/verification/mode.json) says `"block"`; no
+script changed, because the runners already read the switch.
+
+The "shallow checkout" was the CI job `commits` of the last push, which warned
+`ERROR: baseline commit 1e9f9cd… is not in the repository; fetch the full history` although it
+checks out with `fetch-depth: 0`. The commit is not in the repository or on the remote: the history was
+rewritten, so no fetch can bring it back. `baseline` in
+[conventional-commits.json](../../config/commits/conventional-commits.json) now names the root commit
+`120fd89` ("Initial commit"), the only commit that does not follow Conventional Commits. This changes
+the baseline under [DEC-004](DEC-004-standards-enforcement.md) Q4 and only moves it onto the rewritten
+history: the 11 later commits conform, and `scripts/check-commits.py` passes on `origin/main..HEAD`.
+
+Consequences the user accepted by asking: a failed check now fails the commit-msg hook, the workflow
+and the delivery. Known failures that warned until now, and fail from this change on: the SonarQube
+job has no connection (`SONAR_TOKEN`, `SONAR_HOST_URL`; SonarCloud also refuses the private project),
+and a check that cannot run, such as a Docker check on a full disk, is a failure again. Fixing these is
+separate work.
 
 ## Trade-offs
 

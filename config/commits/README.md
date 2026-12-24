@@ -15,7 +15,9 @@ The allowed types are in [conventional-commits.json](conventional-commits.json):
 not required.
 
 Commits reachable from the recorded `baseline` predate the decision and are skipped;
-history is not rewritten. Changing the baseline or the types needs a decision.
+history is not rewritten. Changing the baseline or the types needs a decision. The baseline must be
+a commit that exists in every checkout: after the history was rewritten on 2026-12-24 it names the
+root commit (see [DEC-012](../../knowledge/decisions/DEC-012-verification-warning-mode.md), third amendment).
 
 ```sh
 python3 scripts/check-commits.py origin/main..HEAD          # a pull request's commits

@@ -1,5 +1,5 @@
 {
   "description": "How the verification runners treat a failed check (knowledge/decisions/DEC-012-verification-warning-mode.md). warn: the hooks, CI and local delivery report it as a warning and go on; block: it stops the commit, workflow or delivery. The check scripts themselves always exit non-zero on a finding.",
-  "mode": "warn",
+  "mode": "block",
   "decision": "knowledge/decisions/DEC-012-verification-warning-mode.md"
 }

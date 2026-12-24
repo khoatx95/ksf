@@ -81,11 +81,11 @@ code in this repository, including tests, scripts, and build configuration.
    ([DEC-009](knowledge/decisions/DEC-009-local-verification-hooks.md)). The targeted checks this
    step names still apply. Install the `commit-msg` hook once per clone with
    `./scripts/install-hooks.sh`. After a push, read the workflow results, warnings included.
-   While [config/verification/mode.json](config/verification/mode.json) says `"warn"`
-   ([DEC-012](knowledge/decisions/DEC-012-verification-warning-mode.md)), the hook, CI and local
-   delivery report a failed check as a warning and go on; no history of results is kept. A warning is
-   not a passed check: fix it, or report it in the handoff. The secret scan only warns too; never
-   commit a secret.
+   [config/verification/mode.json](config/verification/mode.json) says `"block"`
+   ([DEC-012](knowledge/decisions/DEC-012-verification-warning-mode.md)): the hook, CI and local
+   delivery fail on a failed check; no history of results is kept. If the file says `"warn"`
+   again, a failed check is only a warning and goes on; a warning is not a passed check, so fix it
+   or report it in the handoff. Never commit a secret.
 6. In the handoff, identify the applicable knowledge and affected boundaries,
    summarize verification results, and reference any scoped decision or remaining
    limitation. A skipped or unrun check is not evidence of compliance, and neither is a
