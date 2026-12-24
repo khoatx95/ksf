@@ -76,15 +76,13 @@ code in this repository, including tests, scripts, and build configuration.
    [verification follow-ups](knowledge/follow-ups/01-verification-follow-ups.md) with
    `python3 scripts/follow-ups.py`; CI fails when the record is out of date.
    Fix introduced violations; report unavailable or failing checks accurately.
-   Install the Git hooks once per clone with `./scripts/install-hooks.sh`
-   ([DEC-009](knowledge/decisions/DEC-009-local-verification-hooks.md)). They run these checks
-   for the staged paths on each commit. Do not bypass them with `--no-verify`, and do not treat a
-   passing hook as a substitute for the checks this step requires. To verify a finished change,
-   stage it and run `python3 scripts/verify-local.py pre-commit`: it runs the checks the hook
-   would run, and a commit of exactly that content within six hours reuses the passing result
-   instead of running them again.
+   Do not run the pre-commit verification locally (`scripts/verify-local.py pre-commit`): no
+   pre-commit hook exists, and GitHub Actions runs every check on each pushed branch
+   ([DEC-009](knowledge/decisions/DEC-009-local-verification-hooks.md)). The targeted checks this
+   step names still apply. Install the `commit-msg` hook once per clone with
+   `./scripts/install-hooks.sh`. After a push, read the workflow results, warnings included.
    While [config/verification/mode.json](config/verification/mode.json) says `"warn"`
-   ([DEC-012](knowledge/decisions/DEC-012-verification-warning-mode.md)), the hooks, CI and local
+   ([DEC-012](knowledge/decisions/DEC-012-verification-warning-mode.md)), the hook, CI and local
    delivery report a failed check as a warning and go on; no history of results is kept. A warning is
    not a passed check: fix it, or report it in the handoff. The secret scan only warns too; never
    commit a secret.

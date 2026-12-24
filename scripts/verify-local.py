@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Run repository verification from the local pre-commit hook (DEC-009).
+"""Run repository verification by hand, and the local commit-msg hook (DEC-009).
 
-The hooks in scripts/hooks call this script; scripts/install-hooks.sh installs them. GitHub
-Actions runs the same checks for `main` only.
+No pre-commit hook exists: GitHub Actions runs these checks on every pushed branch. The hook in
+scripts/hooks calls `commit-msg`; scripts/install-hooks.sh installs it.
 
-- pre-commit: every check that the staged paths select, the fast tier first. The slow tier
+- pre-commit (by hand only): every check that the staged paths select, the fast tier first. The slow tier
   (builds, integration tests, ArchUnit, Trivy, test quality, SonarQube) runs only when the fast
   tier passes. When two or more slow checks would each build a service and run its tests, the
   hook builds each service once first and the checks reuse that build (scripts/prebuilt_services.py).
@@ -12,13 +12,12 @@ Actions runs the same checks for `main` only.
 
 A pre-commit run in which every check passed is recorded with the staged tree, the checks it ran
 and the SonarQube mode. For up to six hours, a run with the same fingerprint and a working tree
-equal to the staged tree skips the checks: verifying before `git commit` is not repeated by the
-hook. A run with a failed, stopped or skipped check is never recorded, in warning mode too.
+equal to the staged tree skips the checks. A run with a failed, stopped or skipped check is never recorded, in warning mode too.
 
 No check runs on push.
 
 Warning mode (DEC-012): while config/verification/mode.json says "warn", a failed check is a
-warning: the slow tier runs anyway, the run exits 0, and the commit goes on
+warning: the slow tier runs anyway and the run exits 0
 (scripts/verification_mode.py). No history of results is kept.
 
 A check that needs Docker does not start without enough free disk space and a Docker that answers,
@@ -394,7 +393,7 @@ def run_tiers(fast, slow):
     if warnings and warn:
         print(f"{len(warnings)} of {total} check(s) failed and are reported as warnings (DEC-012 warning mode): "
               f"{', '.join(warnings)}")
-        print("This run is not recorded: a commit runs the checks again.")
+        print("This run is not recorded: the next run runs the checks again.")
         return 0, False
     if warnings:
         print(f"{len(warnings)} of {total} check(s) failed: {', '.join(warnings)}")

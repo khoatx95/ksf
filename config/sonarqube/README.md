@@ -79,8 +79,9 @@ The image is pinned to the [November 2026 release](https://community.sonarsource
 review support and security updates when maintaining the server.
 
 1. Create a project with key `kbi-software-factory` (or use `SONAR_PROJECT_KEY`).
-   Set its main branch to `main`, matching this repository's publishing branch
-   ([DEC-009](../../knowledge/decisions/DEC-009-local-verification-hooks.md): CI runs for `main` only).
+   Set its main branch to `main`. CI publishes every pushed branch under its own name
+   ([DEC-009](../../knowledge/decisions/DEC-009-local-verification-hooks.md)). A Community Build has no
+   branch analysis: set the GitHub variable `SONAR_BRANCH` to `main`.
 2. In **Quality Profiles**, restore [java-srp-profile.xml](java-srp-profile.xml)
    and assign **KBI Java SRP** to this new project's Java analysis. It enables
    `java:S3776` with `Threshold=15`, `java:S1309` to expose warning suppression,
@@ -163,14 +164,14 @@ export SONAR_PROJECT_KEY="<project key>"
 export SONAR_TOKEN="$(security find-generic-password -a "$USER" -s kbi-sonar-token -w 2>/dev/null)"
 ```
 
-The `pre-commit` hook runs the full check when these are set, and only `--prepare` otherwise,
+A run by hand through `scripts/verify-local.py` runs the full check when these are set, and only `--prepare` otherwise,
 naming what is missing.
 
 A local analysis is published under the checked-out branch (`sonar.branch.name`), so `dev`
-appears as `dev` on the server and `main` shows only what CI publishes
+appears as `dev` on the server
 ([DEC-013](../../knowledge/decisions/DEC-013-kept-factory-rules.md#rules-kept-from-deleted-records) K18 Q2). Analyzing a branch other
 than the main branch of a private project needs a SonarQube plan or edition that allows branch
-analysis; a Community Build does not. On a detached HEAD, the hook only prepares the analysis,
+analysis; a Community Build does not. On a detached HEAD, the runner only prepares the analysis,
 and the full command fails. In CI, the scanner detects the branch itself.
 
 ```sh

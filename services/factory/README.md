@@ -199,7 +199,7 @@ cd services/factory
 From the repository root:
 
 ```sh
-python3 scripts/verify-local.py pre-commit   # the checks of the commit hook, for staged files
+python3 scripts/verify-local.py pre-commit   # by hand only; GitHub runs these on push
 python3 scripts/test-deployed.py factory     # end-to-end tests against the image, with Keycloak
 python3 scripts/deliver-local.py factory     # build, check, sign and deploy (needs a clean tree)
 ```

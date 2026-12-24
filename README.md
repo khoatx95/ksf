@@ -131,26 +131,14 @@ Services are delivered locally with `python3 scripts/deliver-local.py <service>`
 once, checked, signed and deployed by digest to Docker Compose ([local delivery](deploy/local/README.md),
 [DEC-013](knowledge/decisions/DEC-013-kept-factory-rules.md#rules-kept-from-deleted-records) K24).
 
-Verification runs locally in Git hooks
-([DEC-009](knowledge/decisions/DEC-009-local-verification-hooks.md)). Install them once per
-clone with `./scripts/install-hooks.sh`:
+GitHub Actions verifies every pushed branch and every pull request to `main`; the workflows can
+also be started by hand (`workflow_dispatch`). No check runs before a commit or on push
+([DEC-009](knowledge/decisions/DEC-009-local-verification-hooks.md)). The only local hook,
+`commit-msg`, checks Conventional Commits; install it once per clone with
+`./scripts/install-hooks.sh`.
 
-- `pre-commit` runs every check the staged paths select, in two tiers:
-  - fast: docs, Markdown PRDs, registries, staged secrets, style, PMD, Semgrep, policies, SQL, API and the
-    affected self-tests;
-  - slow, only after the fast tier passes: integration evidence, SBOM, ArchUnit, Trivy, test
-    quality, duplication and SonarQube (preparation only without a connection). When several of
-    them would each build a service and run its tests, the hook builds and tests each service
-    once and they reuse that build.
-  - a run in which every check passed for exactly the same staged content, with a clean working
-    tree, is not repeated within six hours; a run with a warning is. Run `python3 scripts/verify-local.py pre-commit` before committing,
-    and the commit reuses its result.
-- `commit-msg` checks Conventional Commits.
-- Nothing runs on push.
-
-`python3 scripts/verify-local.py pre-commit --all` runs every check by hand, and `--list PATH...`
-shows which checks the paths select. The GitHub workflows run on pull requests and pushes to `main`, and by hand
-(`workflow_dispatch`) on any branch.
+To run checks by hand, `python3 scripts/verify-local.py pre-commit` runs those the staged paths
+select, `pre-commit --all` runs every check, and `pre-commit --list PATH...` shows the selection.
 
 The [hexagonal source structure](knowledge/architecture/01-code-architecture.md#source-structure)
 defines package responsibilities and dependency rules. Agents must follow the

@@ -5,11 +5,11 @@ name: Principle verification
 # Registry: config/principles/registry.json; overview: knowledge/principles/13-principle-verification.md.
 
 on:
-  # Local Git hooks verify daily work on other branches (DEC-009); CI gates main.
+  # GitHub verifies every pushed branch; no pre-commit hook runs locally (DEC-009). '**' leaves out tags.
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: ['**']
   workflow_dispatch:
 
 permissions:

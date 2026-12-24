@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Install the verification hooks of scripts/hooks for this clone (DEC-009): pre-commit runs every
-# check the staged paths select, commit-msg checks Conventional Commits. Nothing runs on push.
+# Install the hooks of scripts/hooks for this clone (DEC-009): commit-msg checks Conventional
+# Commits. No check runs before a commit or on push; GitHub Actions verifies every pushed branch.
 # Usage: scripts/install-hooks.sh [--uninstall]
 set -euo pipefail
 
@@ -9,7 +9,7 @@ case "${1:-}" in
     "")
         chmod +x "$repo_root"/scripts/hooks/*
         git -C "$repo_root" config core.hooksPath scripts/hooks
-        echo "Hooks installed: core.hooksPath=scripts/hooks (pre-commit, commit-msg)."
+        echo "Hooks installed: core.hooksPath=scripts/hooks (commit-msg)."
         ;;
     --uninstall)
         git -C "$repo_root" config --unset core.hooksPath || true

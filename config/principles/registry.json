@@ -2880,7 +2880,7 @@
           "check": "scripts/check-dependencies.sh"
         }
       ],
-      "unverified": "No pre-commit hooks are installed; checks run in CI."
+      "unverified": "No pre-commit hook: GitHub Actions checks each pushed branch, so a finding, a secret included, is already on GitHub when it is reported (DEC-009)."
     },
     {
       "id": "devops-and-delivery/progressive-delivery",

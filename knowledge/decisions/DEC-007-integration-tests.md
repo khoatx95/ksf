@@ -15,7 +15,7 @@ evidence, when the tests run, and the static rules for integration test code.
 - Decision maker: repository owner (user), in the session that requested the tooling
 - Supersedes / superseded by: none; builds on [DEC-001](DEC-001-principle-verification-tooling.md).
   [DEC-009](DEC-009-local-verification-hooks.md) narrows the Q4 CI stage to pull requests and
-  pushes to `main`; the `pre-commit` hook runs the tests for other branches
+  pushes to `main`; the `pre-commit` hook runs the tests for other branches (amended 2026-12-24: CI runs on every pushed branch and the hook is gone)
   (report-only coverage) and [DEC-004](DEC-004-standards-enforcement.md) Q2 (`*IT` classes
   run by Failsafe)
 

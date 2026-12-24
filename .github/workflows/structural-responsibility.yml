@@ -1,11 +1,11 @@
 name: Structural responsibility
 
 on:
-  # Local Git hooks verify daily work on other branches (DEC-009); CI gates main.
+  # GitHub verifies every pushed branch; no pre-commit hook runs locally (DEC-009). '**' leaves out tags.
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: ['**']
   workflow_dispatch:
 
 permissions:

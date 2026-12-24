@@ -30,7 +30,7 @@ a required rule without a passing test blocks the change.
 | Service declaration | `services/<name>/integration-tests.json` ([schema](../../config/schemas/integration-tests.schema.json)) |
 | Evidence gate: required rules against Failsafe reports | `scripts/check-integration-tests.py` |
 | Static rules: declaration, Failsafe, test code | [integration.rego](../../config/conftest/policy/integration.rego) over `scripts/services-inventory.py` |
-| CI | `.github/workflows/integration-verification.yml` (pull requests and pushes to `main`, blocking); locally the `pre-commit` hook ([DEC-009](../decisions/DEC-009-local-verification-hooks.md)) |
+| CI | `.github/workflows/integration-verification.yml` (pull requests to `main` and every pushed branch, blocking; [DEC-009](../decisions/DEC-009-local-verification-hooks.md)) |
 
 Tests stay in the canonical test layout of the
 [code architecture](../architecture/01-code-architecture.md#source-structure): adapter

@@ -97,18 +97,16 @@ An `enforced` entry may still be partial. The catalog's coverage class (`direct`
 do not establish, for example whether names express domain meaning, or whether
 problem-details responses are correct at run time.
 
-### CI and local hooks
+### CI and the local hook
 
-The workflows run on pull requests and pushes to `main`, and by hand on any branch.
-Other branches are verified by the local Git hooks
-([DEC-009](../decisions/DEC-009-local-verification-hooks.md)), which run the same checks:
-`pre-commit` runs every check the staged paths select, the slow ones only after the fast ones
-pass, and `commit-msg` checks Conventional Commits. Nothing runs on push. The slow checks reuse
-one build per service, and every report they read must come from that build.
+The workflows run on pull requests to `main`, on every pushed branch, and by hand. No
+pre-commit hook runs them locally ([DEC-009](../decisions/DEC-009-local-verification-hooks.md));
+`scripts/verify-local.py` runs them by hand, and the `commit-msg` hook checks Conventional
+Commits.
 
-A hook can be skipped with `--no-verify` and is not installed by cloning, so `enforced`
-keeps meaning "fails CI". Hook verifiers (`git-hooks`) never gate. `scripts/test-hooks.py`
-fails when CI runs a check that no hook stage runs.
+`enforced` keeps meaning "fails CI". Hook verifiers (`git-hooks`) never gate.
+`scripts/test-hooks.py` fails when CI and the runner do not run the same checks, or when a
+workflow does not run on every pushed branch.
 
 ### Coverage
 

@@ -17,7 +17,9 @@ GitHub Actions stays as a backstop.
 - Supersedes / superseded by: blocking suspended by
   [DEC-012](DEC-012-verification-warning-mode.md) while `config/verification/mode.json` says
   `"warn"`; narrows the CI trigger of [DEC-007](DEC-007-integration-tests.md)
-  Q4 and [DEC-004](DEC-004-standards-enforcement.md) to `main`
+  Q4 and [DEC-004](DEC-004-standards-enforcement.md) to `main`. Amended 2026-12-24: the
+  pre-commit hook is removed and CI runs on every pushed branch (see
+  [the amendment](#amendment-2026-12-24-no-pre-commit-hook))
 
 ## Why
 
@@ -187,9 +189,35 @@ run and to "prevent it from happening in the future". `scripts/resource_guard.py
 A check that is not run or is stopped has failed, so it is a warning in warning mode (DEC-012) and
 never a pass. The numbers are defaults chosen with this change, not measured limits.
 
+### Amendment (2026-12-24): no pre-commit hook
+
+On 2026-12-24 the user said "Do not run pre commit on local any more, instead run it on github
+as well". This replaces the revised Q1 answer and the Q2 answer:
+
+- `scripts/hooks/pre-commit` is removed. No check runs before a commit or on push, and agents do
+  not run the pre-commit verification locally.
+- The eight workflows run on every pushed branch, besides pull requests to `main` and
+  `workflow_dispatch`. Tag pushes run nothing.
+- To keep what the hook checked: the SonarQube job runs on every pushed branch unless the
+  `SONAR_BRANCH` variable names one; the PRD immutability check compares a push with the commit
+  before it; the SQL job fetches the release tags.
+
+Kept, as choices of this change and not of the user's words: the `commit-msg` hook, which is not
+a pre-commit check; `scripts/verify-local.py` for runs by hand; and the targeted checks
+`AGENTS.md` asks an agent to run for the files it changes. The shared build, reuse of a passing
+run and the disk and time limits above now apply only to runs by hand.
+
+Consequences:
+
+- A finding is reported after the push. A committed secret is already on GitHub when the scan
+  sees it; rotate it.
+- GitHub runs all eight workflows on each push, which uses more runner minutes.
+- A check needs its secrets on GitHub: SonarQube needs `SONAR_HOST_URL` and `SONAR_TOKEN`; a
+  local Keychain token is not used there.
+
 ## Trade-offs
 
-Hooks give feedback before a push and save GitHub runner time. They can be skipped, are not
+As decided on 2026-12-04 (the amendment of 2026-12-24 gives up the local feedback): hooks give feedback before a push and save GitHub runner time. They can be skipped, are not
 installed by cloning, and slow down each commit; with every check in `pre-commit`, a service
 change takes many minutes to commit. CI on `main` keeps one gate that cannot
 be skipped, but feedback for `dev` comes only from the hooks.
@@ -201,6 +229,10 @@ be skipped, but feedback for `dev` comes only from the hooks.
 - Hooks that pass when Docker or a scanner is missing; a missing tool fails the hook, as in CI.
 
 ## Verification
+
+Since the amendment of 2026-12-24, `scripts/test-hooks.py` checks that only the `commit-msg` hook
+exists, that every workflow runs on every pushed branch, and that CI and the runner run the same
+checks. The points and evidence below record the decision of 2026-12-04.
 
 After implementation:
 

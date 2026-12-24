@@ -102,8 +102,7 @@ skip), `4` means unapproved violations or inline-suppressed findings, and `5`
 means a parsing, analysis, or exception-audit error. Other nonzero statuses also
 fail the command. Processing errors always fail, even when findings are approved.
 The GitHub Actions workflow verifies the runner and then checks applications on
-pull requests and pushes to `main`; the `pre-commit` hook runs the same check locally
-(DEC-009). Findings and analysis errors fail the job.
+pull requests to `main` and every pushed branch (DEC-009). Findings and analysis errors fail the job.
 
 The focused rules can run without compiling applications. If PMD warns about
 unresolved types, provide compiled classes and dependencies through

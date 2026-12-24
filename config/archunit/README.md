@@ -220,8 +220,8 @@ missing configuration/output, partial compilation, stale output reuse, failed
 builds, and paths containing spaces. Java tests also exercise file/network I/O,
 method references, permitted value types, and source-to-bytecode coverage.
 
-GitHub Actions runs both commands on pull requests and pushes to `main` and uploads the
-reports; the `pre-commit` hook runs them locally (DEC-009). Its JDK 21 runner must be extended when an application needs another
+GitHub Actions runs both commands on pull requests to `main` and every pushed branch and
+uploads the reports (DEC-009). Its JDK 21 runner must be extended when an application needs another
 toolchain or build prerequisite. Intentional failing fixtures are confined to
 temporary directories; no sample application is added to `services/`.
 

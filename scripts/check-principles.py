@@ -187,8 +187,8 @@ def rule_exists(repo, tool, rule):
     if tool == "asvs-matrix":
         return rule == "requirement-coverage" and (repo / "config/standards/asvs.json").is_file()
     if tool == "git-hooks":
-        # Local verification hooks (DEC-009); they never gate in CI.
-        return rule in ("pre-commit", "commit-msg") and (repo / "scripts/hooks" / rule).is_file()
+        # The local commit-msg hook (DEC-009); it never gates in CI.
+        return rule == "commit-msg" and (repo / "scripts/hooks" / rule).is_file()
     if tool == "test-quality":
         return rule == "service-build" and (repo / "scripts/check-test-quality.py").is_file()
     if tool == "vale":

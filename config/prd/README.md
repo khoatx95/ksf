@@ -1,8 +1,8 @@
 # Markdown PRD verification
 
 `python3 scripts/check-prd.py` runs deterministic verification across Markdown Product Requirements
-Documents (`docs/prd/PRD-*.md`, `services/*/PRD.md`, and `services/*/prd/PRD-*.md`). It runs on
-every `pre-commit` hook (`scripts/verify-local.py`) and in the `Standards verification` CI workflow.
+Documents (`docs/prd/PRD-*.md`, `services/*/PRD.md`, and `services/*/prd/PRD-*.md`). It runs in
+the `Standards verification` CI workflow, and by hand through `scripts/verify-local.py`.
 
 ## Verification layers
 

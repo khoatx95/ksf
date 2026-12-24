@@ -3,18 +3,18 @@
 [mode.json](mode.json) says how the verification runners treat a failed check
 ([DEC-012](../../knowledge/decisions/DEC-012-verification-warning-mode.md)):
 
-| Mode | Git hooks (`scripts/verify-local.py`) | CI workflows | Local delivery (`scripts/deliver-local.py`) |
+| Mode | `commit-msg` hook and `scripts/verify-local.py` | CI workflows | Local delivery (`scripts/deliver-local.py`) |
 |---|---|---|---|
-| `block` | A failed check stops the commit; the slow tier waits for the fast one | A failed step fails the workflow | A failed image check, deployed test or signature check stops the delivery |
-| `warn` (current) | Every selected check runs; failures are warnings and the commit goes on | Steps pass and annotate the failure as a warning | The delivery goes on; an unhealthy deployment is still rolled back |
+| `block` | A bad commit message stops the commit; a run by hand fails, and its slow tier waits for the fast one | A failed step fails the workflow | A failed image check, deployed test or signature check stops the delivery |
+| `warn` (current) | A bad commit message only warns; a run by hand runs every selected check and reports failures as warnings | Steps pass and annotate the failure as a warning | The delivery goes on; an unhealthy deployment is still rolled back |
 
 The check scripts themselves always exit non-zero on a finding, in both modes. Registry entries
 keep their states: `enforced` means the check runs and is evaluated; while the mode is `warn`, its
 gate only warns (DEC-012 Q3). The staged secret scan warns too (DEC-012 Q1): do not commit
 secrets because nothing stops it.
 
-No history of results is kept (DEC-012, amended 2026-12-16): a warning appears in the hook's
-output, as a GitHub Actions annotation and in the delivery output, and nowhere else.
+No history of results is kept (DEC-012, amended 2026-12-16): a warning appears in the hook's or
+runner's output, as a GitHub Actions annotation and in the delivery output, and nowhere else.
 
 ## Switching back
 

@@ -3188,18 +3188,12 @@
         },
         {
           "tool": "git-hooks",
-          "rule": "pre-commit",
-          "gate": false,
-          "check": "scripts/verify-local.py"
-        },
-        {
-          "tool": "git-hooks",
           "rule": "commit-msg",
           "gate": false,
           "check": "scripts/verify-local.py"
         }
       ],
-      "manualReview": "Whether these workflows are required status checks for merging; branch protection is a GitHub setting outside the repository files. The workflows run on pull requests and pushes to main; other branches rely on the local Git hooks, which each clone installs with scripts/install-hooks.sh and which --no-verify skips (DEC-009)."
+      "manualReview": "Whether these workflows are required status checks for merging; branch protection is a GitHub setting outside the repository files. The workflows run on pull requests to main and on every pushed branch; no check runs before a commit, so a finding is seen only after the push (DEC-009)."
     },
     {
       "id": "STD-DEP-09",

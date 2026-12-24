@@ -14,6 +14,6 @@ The [AI Software Factory roadmap](ROADMAP.md) lists the milestone PRDs and their
    and `approved`).
 3. Keep the nine canonical second-level sections in order, assign unique `FR-###`, `NFR-###`, and
    `AC-###` identifiers, and link every `FR-###` to at least one `AC-###`.
-4. Run `python3 scripts/check-prd.py` (or let the `pre-commit` hook run it automatically).
+4. Run `python3 scripts/check-prd.py` (GitHub Actions also runs it on every pushed branch).
 
 See [config/prd/README.md](../../config/prd/README.md) for the full list of deterministic checks.

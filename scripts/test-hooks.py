@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
-"""Verify the local verification hooks (scripts/verify-local.py, scripts/hooks, DEC-009).
+"""Verify the commit-msg hook and the check runner (scripts/verify-local.py, scripts/hooks, DEC-009).
 
-- Parity: every check and self-test that a CI workflow runs is in the pre-commit hook.
+- Parity: CI and the runner run the same checks and self-tests, and every workflow runs on every
+  pushed branch, because no pre-commit hook exists.
 - References: every script a hook check runs or names as a trigger exists.
 - Selection: staged paths select the expected fast and slow checks.
-- Running: a failing check fails the hook and shows its output; a failing fast check skips the
+- Running: a failing check fails the run and shows its output; a failing fast check skips the
   slow checks.
 - Git's hook environment is not passed to the checks.
 - Resource guard (scripts/resource_guard.py): a Docker check does not start on a nearly full disk
   or with a Docker that does not answer; a check is stopped, with everything it started, after the
   time limit or when free space runs low.
-- The commit-msg hook checks Conventional Commits; no pre-push hook exists.
+- The commit-msg hook checks Conventional Commits; no pre-commit or pre-push hook exists.
 - The installer sets core.hooksPath.
 - Warning mode (DEC-012): with "warn", failed checks are reported as warnings, the slow tier still
-  runs and the hook passes; no history of results is written.
-- The SonarQube publishing job defaults to main, the branch CI runs on; the hook runs the full
-  SonarQube check only with a complete connection (an organization for SonarQube Cloud) and a
+  runs and the run passes; no history of results is written.
+- The SonarQube publishing job runs on every pushed branch unless SONAR_BRANCH names one; the
+  runner runs the full SonarQube check only with a complete connection (an organization for SonarQube Cloud) and a
   checked-out branch, under whose name the analysis is published (DEC-013 K18 Q2).
 """
 import contextlib
@@ -58,22 +59,25 @@ commands = {part for check in all_checks for part in check.command if part.start
 workflows = "\n".join(p.read_text(encoding="utf-8") for p in (REPO / ".github/workflows").glob("*.yml"))
 ci_scripts = set(re.findall(r"scripts/(?:check|test)-[\w-]+\.(?:py|sh)|scripts/follow-ups\.py", workflows))
 missing = sorted(ci_scripts - commands - {"scripts/check-commits.py", "scripts/test-hooks.py"})
-expect(not missing, f"CI runs checks that the pre-commit hook does not run: {missing}")
+expect(not missing, f"CI runs checks that the runner does not run: {missing}")
+unverified = sorted(commands - ci_scripts)
+expect(not unverified, f"No workflow runs: {unverified}")
 expect("scripts/test-hooks.py" in workflows, "CI must run this self-test")
-# CI runs for main only, so the SonarQube publishing job must default to main, or it is skipped silently.
+# GitHub replaces the pre-commit hook, so every workflow must run on every pushed branch.
+for workflow in (REPO / ".github/workflows").glob("*.yml"):
+    expect("  push:\n    branches: ['**']\n" in workflow.read_text(encoding="utf-8"),
+           f"{workflow.name} must run on every pushed branch")
 quality = (REPO / ".github/workflows/centralized-quality.yml").read_text(encoding="utf-8")
-default = re.search(r"vars\.SONAR_BRANCH \|\| '([^']+)'", quality)
-expect(default and default.group(1) == "main", "The SonarQube job must default to main, the branch CI runs on")
-expect("branches: [main]" in quality, "centralized-quality.yml must run on main")
+expect("(!vars.SONAR_BRANCH || github.ref_name == vars.SONAR_BRANCH)" in quality,
+       "The SonarQube job must run on every pushed branch unless SONAR_BRANCH names one")
 for check in all_checks:
     for part in [p for p in check.command if p.startswith("scripts/")] + \
             [t for t in check.triggers if "*" not in t and "?" not in t]:
         expect((REPO / part).is_file(), f"{check.name}: {part} does not exist")
-for hook in ("pre-commit", "commit-msg"):
-    path = REPO / "scripts/hooks" / hook
-    expect(os.access(path, os.X_OK) and f"verify-local.py\" {hook}" in path.read_text(), f"{hook} hook wiring")
-expect(sorted(p.name for p in (REPO / "scripts/hooks").iterdir()) == ["commit-msg", "pre-commit"],
-       "Only pre-commit and commit-msg hooks exist; nothing runs on push")
+path = REPO / "scripts/hooks/commit-msg"
+expect(os.access(path, os.X_OK) and "verify-local.py\" commit-msg" in path.read_text(), "commit-msg hook wiring")
+expect([p.name for p in (REPO / "scripts/hooks").iterdir()] == ["commit-msg"],
+       "Only the commit-msg hook exists; no checks run before a commit or on push")
 
 # Selection.
 always = {c.name for c in hooks.FAST if c.triggers == hooks.ALWAYS}
@@ -372,6 +376,6 @@ with tempfile.TemporaryDirectory(prefix="kbi hooks ") as temporary:
     subprocess.run([str(clone / "scripts/install-hooks.sh"), "--uninstall"], check=True, capture_output=True)
     expect(subprocess.run(["git", "-C", str(clone), "config", "core.hooksPath"]).returncode == 1, "uninstall")
 
-print("Hook checks passed: warning mode without a history (DEC-012), CI parity, references, path selection, failure reporting, fast and slow tiers, "
-      "the shared service build, recorded PMD and ArchUnit results, reuse of a clean run only for the same content, hook environment removal, commit-msg, no push hook, the installer, and the "
-      "SonarQube publishing branch.")
+print("Hook checks passed: warning mode without a history (DEC-012), CI parity on every branch, references, path selection, failure reporting, fast and slow tiers, "
+      "the shared service build, recorded PMD and ArchUnit results, reuse of a clean run only for the same content, hook environment removal, commit-msg, no pre-commit or push hook, the installer, and the "
+      "SonarQube publishing branches.")

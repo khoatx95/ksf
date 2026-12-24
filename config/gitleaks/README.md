@@ -15,7 +15,8 @@ Scope and limits:
 
 - **History, not the working tree.** Untracked local files, such as a developer's
   gitignored credentials, are not scanned. To stop a secret before it is committed,
-  run `gitleaks git --staged` from a pre-commit hook.
+  run `scripts/check-secrets.sh --staged`
+  before committing; no hook does it here ([DEC-009](../../knowledge/decisions/DEC-009-local-verification-hooks.md)).
 - **Deleted secrets still count.** Removing a secret in a later commit does not
   remove it from history. Rotate the secret, then rewrite history if it must go.
 - **Approved exceptions are single findings.** [.gitleaksignore](.gitleaksignore) lists

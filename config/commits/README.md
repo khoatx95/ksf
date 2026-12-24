@@ -29,7 +29,7 @@ checks each new message. It ignores comment lines, skips a merge in progress, an
 `fixup!`, `squash!` and `amend!` subjects through. The range check in CI rejects them, so fold
 them into a conforming commit before they reach `main`.
 
-In CI (job `commits`, on `main`), a pull request checks its own commits. A push checks
+In CI (job `commits`, on every pushed branch), a pull request checks its own commits. A push checks
 `BEFORE..AFTER`. A push that creates a branch, or whose `BEFORE` commit is no longer
 present after a force push, checks the commits not on the base branch.
 
