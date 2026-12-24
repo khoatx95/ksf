@@ -6,12 +6,14 @@ import com.kbi.factory.application.model.result.ProjectFile;
 import com.kbi.factory.application.port.in.ReadProjectFilesUseCase;
 import com.kbi.factory.application.port.out.CodingRules;
 import com.kbi.factory.application.port.out.InputStore;
+import com.kbi.factory.application.port.out.ScaffoldStore;
 import com.kbi.factory.application.port.out.SubmissionChecker;
 import com.kbi.factory.application.port.out.SubmissionReader;
 import com.kbi.factory.application.service.ports.AccessPorts;
 import com.kbi.factory.domain.exception.ProjectFileNotFoundException;
 import com.kbi.factory.domain.model.ProjectFilePath;
 import com.kbi.factory.domain.model.ProjectId;
+import com.kbi.factory.domain.model.ScaffoldFile;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -28,6 +30,7 @@ public final class ProjectFileService implements ReadProjectFilesUseCase {
   private final CodingRules rules;
   private final @Nullable SubmissionChecker checker;
   private final ProjectAccess access;
+  private final ScaffoldStore scaffolds;
 
   /**
    * Reads inputs, specs and designs from their stores and the rules from the factory; without a
@@ -38,7 +41,9 @@ public final class ProjectFileService implements ReadProjectFilesUseCase {
       SubmissionReader submissions,
       CodingRules rules,
       @Nullable SubmissionChecker checker,
-      AccessPorts accessPorts) {
+      AccessPorts accessPorts,
+      ScaffoldStore scaffolds) {
+    this.scaffolds = scaffolds;
     this.inputs = inputs;
     this.submissions = submissions;
     this.rules = rules;
@@ -68,6 +73,10 @@ public final class ProjectFileService implements ReadProjectFilesUseCase {
           "text/plain",
           found(submissions.findDesignFile(projectId, file.version(), file.file())));
     }
+    Optional<ProjectFilePath.ScaffoldPath> scaffolded = ProjectFilePath.scaffoldFile(path);
+    if (scaffolded.isPresent()) {
+      return new ProjectFile(path, "text/plain", scaffoldText(projectId, scaffolded.get()));
+    }
     OptionalInt version = ProjectFilePath.inputVersion(path);
     if (version.isEmpty()) {
       throw new ProjectFileNotFoundException();
@@ -76,6 +85,14 @@ public final class ProjectFileService implements ReadProjectFilesUseCase {
         inputs.find(projectId, version.getAsInt()).orElseThrow(ProjectFileNotFoundException::new);
     return new ProjectFile(
         path, "text/plain", new String(input.content().toByteArray(), StandardCharsets.UTF_8));
+  }
+
+  private String scaffoldText(ProjectId projectId, ProjectFilePath.ScaffoldPath path) {
+    return found(
+        scaffolds
+            .find(projectId, path.runId())
+            .flatMap(scaffold -> scaffold.file(path.file()))
+            .map(ScaffoldFile::text));
   }
 
   private static String found(Optional<String> text) {

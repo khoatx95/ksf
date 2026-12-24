@@ -1,0 +1,55 @@
+# Settings shared by every environment; environments differ only through environment variables
+# (SPRING_DATASOURCE_*, APP_SECURITY_*).
+spring:
+  application:
+    name: app
+  datasource:
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 5000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+  mvc:
+    problemdetails:
+      enabled: true
+  web:
+    resources:
+      add-mappings: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # The sign-on provider whose access tokens this service accepts.
+          issuer-uri: ${APP_SECURITY_ISSUER}
+          jwk-set-uri: ${APP_SECURITY_JWK_SET_URI}
+          audiences: ${APP_SECURITY_AUDIENCE}
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+server:
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+
+logging:
+  structured:
+    format:
+      console: ecs

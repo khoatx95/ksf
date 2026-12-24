@@ -24,6 +24,8 @@ jobs:
         run: python3 scripts/verification_mode.py run --name "Verify PMD rules and runner" -- python3 scripts/test-pmd.py
       - name: Check application structure
         run: python3 scripts/verification_mode.py run --name "Check application structure" -- ./scripts/check-structure.sh
+      - name: Check the structure of the starters (PRD-007 FR-006)
+        run: python3 scripts/verification_mode.py run --name "Check the structure of the starters" -- env PMD_REPORT_FILE=build/reports/pmd/starters.txt ./scripts/check-structure.sh starters
       - name: Upload application report
         if: always()
         uses: actions/upload-artifact@v4

@@ -56,6 +56,7 @@ class JobServiceTest {
     return new JobService(
         new RunPorts(queue, queue, queue, new InMemoryStorage(), queue),
         executor,
+        run -> StepOutcome.passed(RunEvent.NEEDS_AGENT),
         new AuditPorts(published::add, () -> "trace", Clock.fixed(NOW, ZoneOffset.UTC)),
         new JobSettings(3, Duration.ofSeconds(60), Duration.ofMinutes(20), Duration.ofSeconds(2)));
   }

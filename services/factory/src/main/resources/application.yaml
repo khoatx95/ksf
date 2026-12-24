@@ -108,6 +108,7 @@ factory:
     mcp: false
     design-stages: false
     console: false
+    scaffolding: false
   runs:
     # Only an operator changes these two limits (DEC-019): FACTORY_RUNS_MAX_ATTEMPTS, _MAX_ACTIVE.
     max-attempts: 3

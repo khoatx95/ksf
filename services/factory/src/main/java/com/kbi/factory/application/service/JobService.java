@@ -13,6 +13,7 @@ import com.kbi.factory.application.service.ports.RunPorts;
 import com.kbi.factory.domain.exception.ConcurrentRunChangeException;
 import com.kbi.factory.domain.model.AuditAction;
 import com.kbi.factory.domain.model.AuditEvent;
+import com.kbi.factory.domain.model.FactoryStep;
 import com.kbi.factory.domain.model.Run;
 import com.kbi.factory.domain.model.RunEvent;
 import com.kbi.factory.domain.model.RunState;
@@ -38,12 +39,18 @@ public final class JobService implements RunDueJobsUseCase, RenewJobLeasesUseCas
 
   private final RunPorts ports;
   private final StepExecutor executor;
+  private final ScaffoldWork scaffolding;
   private final AuditTrail audit;
   private final JobSettings settings;
 
   /** Wires the worker to its ports and limits. */
   public JobService(
-      RunPorts ports, StepExecutor executor, AuditPorts auditPorts, JobSettings settings) {
+      RunPorts ports,
+      StepExecutor executor,
+      ScaffoldWork scaffolding,
+      AuditPorts auditPorts,
+      JobSettings settings) {
+    this.scaffolding = scaffolding;
     this.ports = ports;
     this.executor = executor;
     this.audit = new AuditTrail(auditPorts);
@@ -94,7 +101,10 @@ public final class JobService implements RunDueJobsUseCase, RenewJobLeasesUseCas
     }
     StepOutcome outcome;
     try {
-      outcome = executor.execute(run, job.step());
+      outcome =
+          job.step() == FactoryStep.SCAFFOLD
+              ? scaffolding.scaffold(run)
+              : executor.execute(run, job.step());
     } catch (RuntimeException e) {
       LOG.atWarn()
           .addKeyValue("run.id", job.runId().value())

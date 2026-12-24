@@ -229,7 +229,37 @@
   </dependencies>
 
   <build>
+    <resources>
+      <resource>
+        <directory>src/main/resources</directory>
+      </resource>
+      <!-- The approved starters, which only a release publishes (PRD-007 FR-001). -->
+      <resource>
+        <directory>../../starters</directory>
+        <targetPath>starters</targetPath>
+        <excludes>
+          <exclude>**/target/**</exclude>
+          <exclude>**/.DS_Store</exclude>
+        </excludes>
+      </resource>
+    </resources>
     <plugins>
+      <!-- A starter's .gitignore is one of its files; copying and packaging would both leave it
+           out by default. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-resources-plugin</artifactId>
+        <configuration>
+          <addDefaultExcludes>false</addDefaultExcludes>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <configuration>
+          <addDefaultExcludes>false</addDefaultExcludes>
+        </configuration>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-enforcer-plugin</artifactId>

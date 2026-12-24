@@ -1,0 +1,8 @@
+# Send only what the image build needs.
+*
+!pom.xml
+!mvnw
+!.mvn/
+!quality/
+!src/
+!api/

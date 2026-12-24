@@ -9,5 +9,13 @@ These rules apply to the code an agent writes for a factory project.
 5. Cover every business rule with a test.
 6. Leave no placeholder, commented-out code or unused file.
 
-A later release adds the rules of the generated project's template and the list of files the
-factory locks.
+## A scaffolded project
+
+Once the design is approved, the factory creates the project from a starter. `get_task` then lists
+its files and a locked list, and the project's `AGENTS.md` holds its own rules.
+
+1. Read the locked list before writing: a change to a locked path is refused, and a path that ends
+   with a slash locks everything in it.
+2. The locked files define how the product is judged: the build, the Dockerfile, the CI workflow,
+   the quality rules, the contract, the approved migrations, the API tests and the architecture
+   test. If one of them is wrong, call `report_problem`.

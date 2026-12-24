@@ -81,6 +81,9 @@ public final class SpecSubmissionService implements SubmitSpecUseCase {
     if (content.size() > maxBytes) {
       throw new ContentTooLargeException();
     }
+    if (ports.scaffolds().exists(run.id())) {
+      return requests.rejected(SubmissionKind.SPEC, List.of(SubmissionRequests.APPROVED));
+    }
     Checked spec = checked(command.spec());
     if (!spec.errors().isEmpty()) {
       return requests.rejected(SubmissionKind.SPEC, spec.errors());

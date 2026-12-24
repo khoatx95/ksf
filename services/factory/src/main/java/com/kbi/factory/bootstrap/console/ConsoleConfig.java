@@ -22,6 +22,7 @@ import com.kbi.factory.application.service.ports.DecisionPorts;
 import com.kbi.factory.application.service.ports.PasskeyPorts;
 import com.kbi.factory.application.service.ports.RunPorts;
 import com.kbi.factory.bootstrap.properties.FeatureProperties;
+import com.kbi.factory.domain.model.FactoryStep;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Clock;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
@@ -74,8 +75,15 @@ class ConsoleConfig {
       DecisionPorts ports,
       PasskeyPorts passkeys,
       AccessPorts access,
-      AuditPorts audit) {
-    return new DecisionService(runs, ports, passkeys, access, audit);
+      AuditPorts audit,
+      FeatureProperties features) {
+    return new DecisionService(
+        runs,
+        ports,
+        passkeys,
+        access,
+        audit,
+        features.scaffolding() ? FactoryStep.SCAFFOLD : FactoryStep.DELIVER);
   }
 
   @Bean

@@ -90,6 +90,9 @@ public final class DesignSubmissionService implements SubmitDesignUseCase {
     if (size(command.design()) > maxBytes) {
       throw new ContentTooLargeException();
     }
+    if (ports.scaffolds().exists(run.id())) {
+      return requests.rejected(SubmissionKind.DESIGN, List.of(SubmissionRequests.APPROVED));
+    }
     List<SubmissionError> errors = errors(command);
     return errors.isEmpty()
         ? append(new NewSubmissionCommand(agent.projectId(), request, now), command, run)

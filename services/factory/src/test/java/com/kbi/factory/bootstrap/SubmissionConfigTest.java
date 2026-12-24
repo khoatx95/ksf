@@ -10,8 +10,9 @@ class SubmissionConfigTest {
   @Test
   void refusesDesignStagesWithoutAgentAccess() {
     assertThatIllegalStateException()
-        .isThrownBy(
-            () -> new SubmissionConfig(new FeatureProperties(true, true, true, false, true, false)))
+        .isThrownBy(() ->
+            new SubmissionConfig(
+                new FeatureProperties(true, true, true, false, true, false, false)))
         .withMessageContaining("factory.features.mcp");
   }
 }

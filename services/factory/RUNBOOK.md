@@ -144,6 +144,7 @@ print(json.dumps(client).replace("${KEYCLOAK_FACTORY_CONSOLE_URL}", "http://loca
 | A run is `PAUSED` | A step used up its 3 attempts; `GET .../history` shows when. Stop the run and start another. |
 | 404 on `/mcp/...` and `.../agent-access` | `FACTORY_FEATURES_MCP` is not `true`. |
 | An agent finds no `submit_spec` or `submit_design` tool | `FACTORY_FEATURES_DESIGN_STAGES` is not `true`. |
+| An approved run completes without a project | `FACTORY_FEATURES_SCAFFOLDING` is not `true`. |
 | 503 `AGENT_ACCESS_UNAVAILABLE` | `factory` cannot use Keycloak's admin API: Keycloak is down, the client `factory-provisioner` is missing or lacks `manage-clients`, or its secret differs from the Keychain item. The log message `identity provider failed to prepare agent access` has the cause. |
 | 401 from the MCP server | The token is expired, is not an agent token (audience `factory-mcp`) or names no single project. |
 | 403 from the MCP server | The token is for another project, or the person is no member of it. |
@@ -217,6 +218,9 @@ Delivery rolls back by itself when the new version is unhealthy, keeping the dat
 `FACTORY_IMAGE=<digest> docker compose -f deploy/local/compose.yaml up -d --wait factory`, with the
 other variables set as `scripts/deliver-local.py` sets them. The previous release is tested against
 the new schema before every deployment, so the data stays.
+
+To stop scaffolding without a rollback, set `FACTORY_FEATURES_SCAFFOLDING=false`: designs approved
+from then on complete their run, and existing projects stay readable.
 
 ## Secrets and keys
 

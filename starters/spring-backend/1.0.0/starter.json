@@ -1,0 +1,161 @@
+{
+  "id": "spring-backend",
+  "version": "1.0.0",
+  "files": [
+    ".dockerignore",
+    ".github/workflows/pull-request.yml",
+    ".gitignore",
+    ".mvn/jvm.config",
+    ".mvn/wrapper/maven-wrapper.properties",
+    "AGENTS.md",
+    "Dockerfile",
+    "README.md",
+    "api-tests/pom.xml",
+    "api-tests/src/test/java/apitests/ContractApiTest.java",
+    "api-tests/src/test/java/apitests/Operation.java",
+    "api-tests/src/test/java/apitests/Product.java",
+    "api-tests/src/test/java/apitests/TestIdentity.java",
+    "api-tests/src/test/java/apitests/package-info.java",
+    "mvnw",
+    "mvnw.cmd",
+    "pom.xml",
+    "quality/checkstyle-suppressions.xml",
+    "quality/checkstyle.xml",
+    "quality/ci-checks.sh",
+    "quality/conftest/config.rego",
+    "quality/conftest/dockerfile.rego",
+    "quality/conftest/springsettings.rego",
+    "quality/enforcer-rules.xml",
+    "quality/gitleaks.toml",
+    "quality/license_gate.py",
+    "quality/pmd-principles.xml",
+    "quality/pmd-standards.xml",
+    "quality/pmd-structure.xml",
+    "quality/semgrep/config-hardcoded-secret.yaml",
+    "quality/semgrep/config-security.yaml",
+    "quality/semgrep/java-hardcoded-secret.yaml",
+    "quality/semgrep/java-mapstruct-policy.yaml",
+    "quality/semgrep/java-security.yaml",
+    "quality/semgrep/java-sensitive-log.yaml",
+    "src/main/java/app/Application.java",
+    "src/main/java/app/adapter/in/web/package-info.java",
+    "src/main/java/app/adapter/out/persistence/package-info.java",
+    "src/main/java/app/application/package-info.java",
+    "src/main/java/app/bootstrap/CsrfProtection.java",
+    "src/main/java/app/bootstrap/SecurityConfig.java",
+    "src/main/java/app/bootstrap/package-info.java",
+    "src/main/java/app/domain/package-info.java",
+    "src/main/java/app/package-info.java",
+    "src/main/resources/application.yaml",
+    "src/test/java/app/ArchitectureTest.java"
+  ],
+  "locked": [
+    ".dockerignore",
+    ".github/",
+    ".gitignore",
+    ".mvn/",
+    "AGENTS.md",
+    "Dockerfile",
+    "api-tests/",
+    "api/",
+    "mvnw",
+    "mvnw.cmd",
+    "pom.xml",
+    "quality/",
+    "src/main/resources/db/migration/",
+    "src/test/java/app/ArchitectureTest.java"
+  ],
+  "checks": [
+    {
+      "id": "compile",
+      "tool": "javac -Werror, Error Prone, NullAway",
+      "runs": [
+        "sandbox",
+        "ci"
+      ]
+    },
+    {
+      "id": "format",
+      "tool": "google-java-format",
+      "runs": [
+        "sandbox",
+        "ci"
+      ]
+    },
+    {
+      "id": "style",
+      "tool": "Checkstyle google_checks",
+      "runs": [
+        "sandbox",
+        "ci"
+      ]
+    },
+    {
+      "id": "static-analysis",
+      "tool": "PMD and CPD",
+      "runs": [
+        "sandbox",
+        "ci"
+      ]
+    },
+    {
+      "id": "build-rules",
+      "tool": "Maven Enforcer",
+      "runs": [
+        "sandbox",
+        "ci"
+      ]
+    },
+    {
+      "id": "unit-and-architecture-tests",
+      "tool": "JUnit, ArchUnit",
+      "runs": [
+        "sandbox",
+        "ci"
+      ]
+    },
+    {
+      "id": "api-tests",
+      "tool": "api-tests module with a throwaway PostgreSQL",
+      "runs": [
+        "sandbox",
+        "ci"
+      ]
+    },
+    {
+      "id": "secrets",
+      "tool": "gitleaks",
+      "runs": [
+        "ci"
+      ]
+    },
+    {
+      "id": "security-rules",
+      "tool": "Semgrep",
+      "runs": [
+        "ci"
+      ]
+    },
+    {
+      "id": "dependencies",
+      "tool": "Trivy vulnerabilities and licenses",
+      "runs": [
+        "ci"
+      ]
+    },
+    {
+      "id": "image",
+      "tool": "docker build and Trivy image",
+      "runs": [
+        "ci"
+      ]
+    },
+    {
+      "id": "policies",
+      "tool": "Conftest Dockerfile and configuration",
+      "runs": [
+        "ci"
+      ]
+    }
+  ]
+}

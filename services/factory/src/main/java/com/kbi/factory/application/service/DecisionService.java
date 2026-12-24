@@ -62,14 +62,20 @@ public final class DecisionService
   private final ProjectAccess access;
   private final AuditTrail audit;
   private final DesignReviews designs;
+  private final FactoryStep afterApproval;
 
-  /** Wires the use cases to their ports. */
+  /**
+   * Wires the use cases to their ports; an approved run goes on with the step {@code
+   * afterApproval}.
+   */
   public DecisionService(
       RunPorts runs,
       DecisionPorts ports,
       PasskeyPorts passkeys,
       AccessPorts accessPorts,
-      AuditPorts auditPorts) {
+      AuditPorts auditPorts,
+      FactoryStep afterApproval) {
+    this.afterApproval = afterApproval;
     this.runs = runs;
     this.ports = ports;
     this.passkeys = passkeys;
@@ -120,7 +126,7 @@ public final class DecisionService
                     decision,
                     project.approvers(),
                     required,
-                    change(run, RunEvent.APPROVE, approved, completed, FactoryStep.DELIVER, null),
+                    change(run, RunEvent.APPROVE, approved, completed, afterApproval, null),
                     partial));
     if (tally.approvals() < required) {
       if (tally.recorded()) {

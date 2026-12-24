@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<!DOCTYPE suppressions PUBLIC
+    "-//Checkstyle//DTD SuppressionFilter Configuration 1.2//EN"
+    "https://checkstyle.org/dtds/suppressions_1_2.dtd">
+<!--
+  Scoped exceptions to google_checks.xml, each approved by a decision record. Loaded by
+  scripts/check-style.sh through org.checkstyle.google.suppressionfilter.config.
+
+  DEC-013 K10 (STC-063): integration test classes are named *IT (DEC-004 Q2), which
+  AbbreviationAsWordInName rejects. Only that rule, only in *IT.java files under src/test/java,
+  and only for a capitalized name whose last letters are a lowercase letter or digit followed by
+  IT (UserApiIT; not UserAPIIT).
+-->
+<suppressions>
+  <suppress checks="AbbreviationAsWordInName"
+            files="[\\/]src[\\/]test[\\/]java[\\/].*[a-z0-9]IT\.java$"
+            message="^Abbreviation in name '[A-Z][A-Za-z0-9]*[a-z0-9]IT' must"/>
+</suppressions>

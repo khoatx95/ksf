@@ -1,0 +1,6 @@
+# Gitleaks configuration: the pinned release's default rules (config/tools/tools.json).
+# Allowlist entries need a scoped decision record (knowledge/decisions); none are approved.
+title = "kbi-software-factory secrets"
+
+[extend]
+useDefault = true

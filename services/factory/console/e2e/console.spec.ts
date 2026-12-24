@@ -232,4 +232,10 @@ test('a person follows a run and approves its design with a passkey', async ({ p
   await page.getByRole('button', { name: 'Approve with passkey' }).click();
   await expect(page.getByText('This run does not wait for a decision.')).toBeVisible();
   await expect(page.getByText('Approvals: 1 of 1')).toBeVisible();
+
+  // PRD-007: the factory scaffolds the approved design and hands the run back to the agent.
+  await expect(async () => {
+    const next = await call('get_task', { runId: run });
+    expect(next['locked']).toContain('pom.xml');
+  }).toPass({ timeout: 60_000 });
 });

@@ -23,6 +23,11 @@ import org.jspecify.annotations.Nullable;
  */
 final class SubmissionRequests {
 
+  /** Why a spec or design is refused once the run has its project. */
+  static final SubmissionError APPROVED =
+      new SubmissionError(
+          "runId", "The design of this run is approved and its project exists: write the code");
+
   private final SubmissionStore submissions;
   private final SubmissionMetrics metrics;
   private final AuditTrail audit;

@@ -10,6 +10,7 @@ import com.kbi.factory.application.port.out.AgentScopes;
 import com.kbi.factory.application.port.out.AuditStore;
 import com.kbi.factory.application.port.out.CodingRules;
 import com.kbi.factory.application.port.out.InputStore;
+import com.kbi.factory.application.port.out.ScaffoldStore;
 import com.kbi.factory.application.port.out.SubmissionChecker;
 import com.kbi.factory.application.port.out.SubmissionReader;
 import com.kbi.factory.application.service.AgentAccessService;
@@ -87,8 +88,10 @@ class McpConfig {
       SubmissionReader submissions,
       CodingRules rules,
       ObjectProvider<SubmissionChecker> checker,
-      AccessPorts access) {
-    return new ProjectFileService(inputs, submissions, rules, checker.getIfAvailable(), access);
+      AccessPorts access,
+      ScaffoldStore scaffolds) {
+    return new ProjectFileService(
+        inputs, submissions, rules, checker.getIfAvailable(), access, scaffolds);
   }
 
   @Bean

@@ -13,6 +13,8 @@ WORKDIR /repo
 COPY config/maven/ config/maven/
 COPY deploy/container/ deploy/container/
 COPY services/factory/ services/factory/
+# The approved starters that the build packages (PRD-007).
+COPY starters/ starters/
 COPY --from=console /console/dist/ services/factory/src/main/resources/console/
 WORKDIR /repo/services/factory
 # Tests run before delivery (scripts/verify-local.py and CI), not inside the image build.

@@ -7,6 +7,7 @@ import com.kbi.factory.adapter.out.persistence.adapter.InputStoreAdapter;
 import com.kbi.factory.adapter.out.persistence.adapter.JobStoreAdapter;
 import com.kbi.factory.adapter.out.persistence.adapter.ProjectStoreAdapter;
 import com.kbi.factory.adapter.out.persistence.adapter.RunStoreAdapter;
+import com.kbi.factory.adapter.out.persistence.adapter.ScaffoldStoreAdapter;
 import com.kbi.factory.adapter.out.persistence.adapter.SubmissionReaderAdapter;
 import com.kbi.factory.adapter.out.persistence.adapter.SubmissionStoreAdapter;
 import com.kbi.factory.adapter.out.persistence.repository.ArtifactRepository;
@@ -19,8 +20,10 @@ import com.kbi.factory.adapter.out.persistence.repository.ProjectRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunClaimRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunJobRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunRepository;
+import com.kbi.factory.adapter.out.persistence.repository.RunScaffoldRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunStepRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunTransitionRepository;
+import com.kbi.factory.adapter.out.persistence.repository.ScaffoldFileRepository;
 import com.kbi.factory.adapter.out.persistence.repository.SpecVersionRepository;
 import com.kbi.factory.adapter.out.persistence.repository.SubmissionRequestRepository;
 import com.kbi.factory.application.port.out.RunStore;
@@ -126,5 +129,13 @@ class PersistenceConfig {
   AuditStoreAdapter auditStore(
       AuditEventRepository events, PlatformTransactionManager transactionManager) {
     return new AuditStoreAdapter(events, new TransactionTemplate(transactionManager));
+  }
+
+  @Bean
+  ScaffoldStoreAdapter scaffoldStore(
+      RunScaffoldRepository scaffolds,
+      ScaffoldFileRepository files,
+      PlatformTransactionManager transactionManager) {
+    return new ScaffoldStoreAdapter(scaffolds, files, new TransactionTemplate(transactionManager));
   }
 }

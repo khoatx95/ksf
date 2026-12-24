@@ -60,6 +60,6 @@ class StartupIT extends ApiTest {
       assertThat(connection.getMetaData().getUserName()).isEqualTo(Database.RUNTIME);
     }
     assertThat(database.count("select count(*) from flyway_schema_history where success"))
-        .isEqualTo(8);
+        .isEqualTo(9);
   }
 }

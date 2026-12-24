@@ -153,6 +153,27 @@ runs, release claims and decide on designs.
 - Adding or removing a passkey needs a sign-in of the last 5 minutes. A person keeps at most 10.
 - With the flag off nothing approves a run.
 
+## Scaffolding
+
+With `factory.features.scaffolding` on, which needs the console, an approved design becomes a
+project before the run goes back to the agent:
+
+- The starter comes from [starters/](../../starters) of the release: a hexagonal Spring Boot
+  backend with its build, checks, Dockerfile and pull request workflow, which reads no secret.
+- The factory adds the approved contract as `api/openapi.yaml`, the approved migrations, and one
+  API test per operation of the contract (`api-tests/`), which calls the packaged product from
+  outside. The test data is derived from the contract alone, so it is the same every time.
+- `get_task` lists the files as `scaffold/<run>/<path>` and the locked list: the build, the CI
+  workflow, the Dockerfile, the quality rules, the contract, the migrations, the API tests and the
+  architecture test. The agent reads them with `read_files`.
+- A run keeps the files it got, also after a release with another starter. Its spec and design can
+  no longer change.
+- The starter lists every check and whether it runs in the factory sandbox or in the product's CI.
+
+`python3 scripts/check-starter.py` proves the starter on a sample design (Java 21 and Docker): the
+scaffold builds, its API tests fail until the behavior exists, and a violation fails the build. A
+new starter version is a new directory under `starters/<id>/`, listed in `starters/index.json`.
+
 ## Artifacts and retention
 
 Artifacts (build logs and code, up to 64 MiB) have no endpoint yet: later milestones store them
@@ -194,6 +215,7 @@ storing, replacing, naming or deleting an artifact write one too.
 | `FACTORY_FEATURES_MCP` | Whether the MCP server and the agent endpoints exist; needs `FACTORY_FEATURES_RUNS` | `false` (`true` in the local deployment) |
 | `FACTORY_FEATURES_DESIGN_STAGES` | Whether agents can submit specs and designs; needs `FACTORY_FEATURES_MCP` | `false` (`true` in the local deployment) |
 | `FACTORY_FEATURES_CONSOLE` | Whether the console, the review, decisions and passkeys exist; needs `FACTORY_FEATURES_DESIGN_STAGES` | `false` (`true` in the local deployment) |
+| `FACTORY_FEATURES_SCAFFOLDING` | Whether an approved design becomes a project; needs `FACTORY_FEATURES_CONSOLE` | `false` (`true` in the local deployment) |
 | `FACTORY_CONSOLE_PUBLIC_URL` | Where people open the service; passkeys are bound to its host name, which cannot be an IP address | none (needed with the console) |
 | `FACTORY_CONSOLE_CLIENT_ID` | The provider's client of the console | `factory-console` |
 | `FACTORY_SUBMISSIONS_MAX_BYTES` | Largest spec, or contract with its migrations, at most 4 MiB | 1048576 |

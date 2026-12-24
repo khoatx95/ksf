@@ -1,29 +1,46 @@
 package com.kbi.factory.bootstrap;
 
 import com.kbi.factory.adapter.out.pipeline.StubStepExecutor;
+import com.kbi.factory.adapter.out.scaffold.ClasspathStarterLibrary;
+import com.kbi.factory.adapter.out.scaffold.ContractOperationTests;
 import com.kbi.factory.application.port.out.ClaimStore;
 import com.kbi.factory.application.port.out.InputStore;
 import com.kbi.factory.application.port.out.JobStore;
 import com.kbi.factory.application.port.out.RunMetrics;
 import com.kbi.factory.application.port.out.RunStore;
+import com.kbi.factory.application.port.out.ScaffoldMetrics;
+import com.kbi.factory.application.port.out.ScaffoldStore;
 import com.kbi.factory.application.port.out.StepExecutor;
 import com.kbi.factory.application.port.out.SubmissionReader;
 import com.kbi.factory.application.service.ClaimService;
 import com.kbi.factory.application.service.ClaimUpkeepService;
 import com.kbi.factory.application.service.JobService;
 import com.kbi.factory.application.service.RunService;
+import com.kbi.factory.application.service.ScaffoldStep;
+import com.kbi.factory.application.service.ScaffoldWork;
+import com.kbi.factory.application.service.TaskFiles;
 import com.kbi.factory.application.service.ports.AccessPorts;
 import com.kbi.factory.application.service.ports.AuditPorts;
 import com.kbi.factory.application.service.ports.JobSettings;
 import com.kbi.factory.application.service.ports.RunPorts;
+import com.kbi.factory.application.service.ports.ScaffoldPorts;
 import com.kbi.factory.bootstrap.properties.FeatureProperties;
 import com.kbi.factory.bootstrap.properties.RunProperties;
+import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /** The use cases of runs, their claims and their jobs. */
 @Configuration(proxyBeanMethods = false)
 class RunConfig {
+
+  RunConfig(FeatureProperties features) {
+    // Only an approval in the console leads to a scaffold.
+    if (features.scaffolding() && !features.console()) {
+      throw new IllegalStateException(
+          "factory.features.scaffolding needs factory.features.console");
+    }
+  }
 
   @Bean
   RunPorts runPorts(
@@ -43,9 +60,14 @@ class RunConfig {
       AuditPorts audit,
       RunProperties runs,
       SubmissionReader submissions,
+      ScaffoldStore scaffolds,
       FeatureProperties features) {
     return new ClaimService(
-        ports, access, audit, runs.claimTtl(), submissions, features.designStages());
+        ports,
+        access,
+        audit,
+        runs.claimTtl(),
+        new TaskFiles(submissions, scaffolds, features.designStages()));
   }
 
   @Bean
@@ -56,10 +78,15 @@ class RunConfig {
 
   @Bean
   JobService jobService(
-      RunPorts ports, StepExecutor executor, AuditPorts audit, RunProperties runs) {
+      RunPorts ports,
+      StepExecutor executor,
+      ScaffoldWork scaffolding,
+      AuditPorts audit,
+      RunProperties runs) {
     return new JobService(
         ports,
         executor,
+        scaffolding,
         audit,
         new JobSettings(
             runs.maxAttempts(), runs.lease(), runs.maxStepDuration(), runs.retryDelay()));
@@ -68,5 +95,22 @@ class RunConfig {
   @Bean
   StubStepExecutor stepExecutor() {
     return new StubStepExecutor();
+  }
+
+  @Bean
+  ScaffoldStep scaffoldStep(ScaffoldPorts scaffolds, Clock clock) {
+    // Present with the flag off too: a job queued before it was turned off still runs.
+    return new ScaffoldStep(scaffolds, clock);
+  }
+
+  @Bean
+  ScaffoldPorts scaffoldPorts(
+      SubmissionReader submissions, ScaffoldStore scaffolds, ScaffoldMetrics metrics) {
+    return new ScaffoldPorts(
+        new ClasspathStarterLibrary(),
+        new ContractOperationTests(),
+        submissions,
+        scaffolds,
+        metrics);
   }
 }

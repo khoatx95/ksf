@@ -104,6 +104,22 @@ Each entry gives the choice and what else was possible.
 | 006-11 | The console's browser test runs with the deployed tests in the installed Chrome with a virtual authenticator; an agent in the same test submits the design over MCP | Test the console against a mocked API only |
 | 006-12 | The console's address is `http://localhost:<port>` locally, since passkeys need a host name; the Keycloak client `factory-console` is in the realm file, which an existing realm does not import again (see the runbook) | Change the realm of an existing deployment from the delivery script |
 
+### PRD-007: template library and project scaffolding
+
+| ID | Choice | Alternatives |
+|---|---|---|
+| 007-1 | Starters live in `starters/<id>/<version>/` at the repository root, each a real project that the repository's style, structure and Semgrep checks scan; the factory's jar carries them. `.github/CODEOWNERS` names the owner for them; requiring that review on `main` is a repository setting the owner makes | Under `services/factory`, where the service checks would treat them as part of that service |
+| 007-2 | A run's starter version is fixed when the run is scaffolded, its first use, by storing every file with the run; later steps never read the library for that run | Fix the version at the start of the run and keep every released version in the jar |
+| 007-3 | The API tests are a locked harness in the starter plus `operations.json`, one request per operation, which the factory derives from the contract: nothing of the agent-submitted contract becomes Java source | Generate a Java test class per operation |
+| 007-4 | A test requires that a route serves the operation, that the status and body are declared by the contract, and that a call without a token is refused; only a read that names no resource must also succeed (403 and 404 are accepted). A generated sample can break a business rule, and a locked test the agent cannot satisfy would block the run | Require success of every operation |
+| 007-5 | The API tests run the packaged jar as its own process against a throwaway PostgreSQL, with a token issuer of their own | `@SpringBootTest` in the product, which lets test-source components replace behavior |
+| 007-6 | The approved migrations lock their whole directory: a schema change is a design change. The starter locks `.github/`, `.mvn/`, `quality/`, `api/` and `api-tests/` as directories | Lock files one by one, which lets an agent add a workflow |
+| 007-7 | Once a run has its project, a new spec or design of that run is refused | Accept it and ask for a second approval (returning to design is PRD-011) |
+| 007-8 | Of the full set of this repository (DEC-022 Q1) the product's CI leaves out: SonarQube (a product has no server or token; the owner connects one with the published repository), and SQLFluff, the schema conventions and Spectral, which would judge design files the product cannot change. Runtime checks (ZAP, performance, SLO) are not checks of code or build. Follow-up: run the Spectral ruleset and the migration conventions on design submissions | Keep them in the product's CI, where they could fail with no allowed fix |
+
+DEC-022's condition is met: `scripts/check-starter.py` shows PIT 1.30.2 with its JUnit 5 plugin
+1.2.3 killing mutants with JUnit 6 on the starter, filtered by a rule's `@Tag`.
+
 ## Trade-offs
 
 Going on without asking finishes the milestones sooner; a choice the owner rejects later has to be

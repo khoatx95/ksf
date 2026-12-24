@@ -2,6 +2,7 @@ package com.kbi.factory.domain.model;
 
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -17,6 +18,8 @@ public final class ProjectFilePath {
   private static final Pattern INPUT = Pattern.compile("input/([1-9][0-9]{0,8})");
   private static final Pattern SPEC = Pattern.compile("spec/([1-9][0-9]{0,8})");
   private static final Pattern DESIGN_FILE = Pattern.compile("design/([1-9][0-9]{0,8})/(.+)");
+  private static final Pattern SCAFFOLD_FILE =
+      Pattern.compile("scaffold/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})/(.+)");
 
   private ProjectFilePath() {}
 
@@ -33,6 +36,20 @@ public final class ProjectFilePath {
   /** The path of a file of a design version. */
   public static String design(int version, String file) {
     return "design/" + version + "/" + file;
+  }
+
+  /** The path of a file of the project scaffolded for a run. */
+  public static String scaffold(RunId runId, String file) {
+    return "scaffold/" + runId.value() + "/" + file;
+  }
+
+  /** The run and file the path names in a scaffolded project; empty when it names none. */
+  public static Optional<ScaffoldPath> scaffoldFile(String path) {
+    Matcher matcher = SCAFFOLD_FILE.matcher(path);
+    return matcher.matches()
+        ? Optional.of(
+            new ScaffoldPath(new RunId(UUID.fromString(matcher.group(1))), matcher.group(2)))
+        : Optional.empty();
   }
 
   /** The input version the path names; empty when it names none. */
@@ -62,4 +79,7 @@ public final class ProjectFilePath {
 
   /** A file of a design version, by its path within the design. */
   public record DesignFile(int version, String file) {}
+
+  /** A file of the project scaffolded for a run. */
+  public record ScaffoldPath(RunId runId, String file) {}
 }

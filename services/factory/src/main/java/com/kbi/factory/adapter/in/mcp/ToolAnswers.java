@@ -10,13 +10,24 @@ import org.jspecify.annotations.Nullable;
 /** What the tools answer, as JSON objects. */
 final class ToolAnswers {
 
+  private static final String SCAFFOLDED =
+      "The design is approved and the project is scaffolded: its files are the ones under"
+          + " scaffold/. Read the locked list before writing code, for a change to a locked path is"
+          + " refused; a path that ends with a slash locks everything in it. This factory version"
+          + " accepts no code yet: if something stops you, call report_problem.";
+
   private ToolAnswers() {}
 
   static Map<String, Object> task(AgentTask task, boolean designStages) {
     Map<String, Object> answer = summary(task.run());
     answer.put("claimId", task.claim().claimId().value());
     answer.put("claimExpiresAt", task.claim().expiresAt().toString());
-    answer.put("task", instructions(task.specVersion(), designStages));
+    if (task.locked().isEmpty()) {
+      answer.put("task", instructions(task.specVersion(), designStages));
+    } else {
+      answer.put("task", SCAFFOLDED);
+      answer.put("locked", task.locked());
+    }
     String rejection = task.rejection();
     if (rejection != null) {
       // What the approver wrote: their answers and what to change (PRD-006 FR-007, FR-008).

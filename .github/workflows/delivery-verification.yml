@@ -47,6 +47,23 @@ jobs:
               bash -c 'cd "$1" && npm ci --no-audit --no-fund && npm run check' _ "$directory"
           done
 
+  # The approved starter on a sample design (PRD-007): the scaffold builds, its API tests fail without
+  # behavior and pass with it, a violation fails, PIT works, and the product's own CI checks pass.
+  starter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: |
+            services/factory/pom.xml
+            starters/**/pom.xml
+      - name: Check the starter with a sample project
+        run: python3 scripts/verification_mode.py run --name "Check the starter with a sample project" -- python3 scripts/check-starter.py --ci
+
   image:
     runs-on: ubuntu-latest
     steps:

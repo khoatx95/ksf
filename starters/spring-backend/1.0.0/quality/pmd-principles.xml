@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ruleset name="Code implementation principles"
+         xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.github.io/schema/ruleset_2_0_0.xsd">
+    <description>
+        Measurable aspects of the KISS, YAGNI and Resource Lifecycle Management principles
+        (config/principles/registry.json). Thresholds are PMD 7.30.0 defaults, made explicit for
+        review. Findings are signals: they do not decide whether a design is simple enough,
+        whether code is needed, or whether every resource is released on every path.
+    </description>
+
+    <!-- KISS: complexity a reader must hold in mind. -->
+    <rule ref="category/java/design.xml/CognitiveComplexity">
+        <properties>
+            <property name="reportLevel" value="15"/>
+        </properties>
+    </rule>
+    <rule ref="category/java/design.xml/CyclomaticComplexity">
+        <properties>
+            <property name="methodReportLevel" value="10"/>
+            <property name="classReportLevel" value="80"/>
+        </properties>
+    </rule>
+
+    <!-- YAGNI: code nothing uses. -->
+    <rule ref="category/java/bestpractices.xml/UnusedPrivateField"/>
+    <rule ref="category/java/bestpractices.xml/UnusedPrivateMethod"/>
+    <rule ref="category/java/bestpractices.xml/UnusedLocalVariable"/>
+    <rule ref="category/java/bestpractices.xml/UnusedFormalParameter"/>
+
+    <!-- Resource Lifecycle Management: AutoCloseable resources not closed. -->
+    <rule ref="category/java/errorprone.xml/CloseResource"/>
+</ruleset>

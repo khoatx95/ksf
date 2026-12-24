@@ -1,0 +1,27 @@
+rules:
+  - id: kbi.java.sensitive-data-in-logs
+    message: >-
+      A credential-like value is passed to a log call. Mask or omit it (security and observability
+      standards: data masking).
+    severity: ERROR
+    languages: [java]
+    metadata:
+      principles: [security/sensitive-data-protection, observability/sensitive-data-protection]
+    patterns:
+      - pattern: $LOG.$METHOD(..., $ARG, ...)
+      - metavariable-regex:
+          metavariable: $LOG
+          regex: (?i)^(log|logger)$
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^(trace|debug|info|warn|error)$
+      # A literal is text the author wrote ("Password reset for {}"), not a sensitive value.
+      - metavariable-pattern:
+          metavariable: $ARG
+          patterns:
+            - pattern: $EXPR
+            - pattern-not: |
+                "..."
+      - metavariable-regex:
+          metavariable: $ARG
+          regex: (?i)^.*(password|passwd|secret|token|apikey|api_key|credential).*$

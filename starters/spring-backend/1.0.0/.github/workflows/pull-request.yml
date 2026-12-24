@@ -1,0 +1,44 @@
+# Locked by the factory. The checks of a pull request read no secret: the code they run is not yet
+# approved. Do not add a secret or a deployment here.
+name: Pull request checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+        env:
+          # A throwaway database of this job only, so it needs no password.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Format, style, static analysis, architecture and unit tests
+        run: sh ./mvnw --batch-mode --no-transfer-progress verify
+      - name: API tests of the approved contract
+        env:
+          SPRING_DATASOURCE_URL: jdbc:postgresql://127.0.0.1:5432/postgres
+          SPRING_DATASOURCE_USERNAME: postgres
+        run: sh ./mvnw --batch-mode --no-transfer-progress -f api-tests/pom.xml verify
+      - name: Secrets, security rules, dependencies, settings and image
+        run: sh quality/ci-checks.sh

@@ -18,6 +18,7 @@ public final class StubStepExecutor implements StepExecutor {
         switch (step) {
           case CHECK_SUBMISSION -> RunEvent.NEEDS_APPROVAL;
           case DELIVER -> RunEvent.COMPLETE;
+          case SCAFFOLD -> throw new IllegalStateException("The scaffold step is not a stub");
         });
   }
 }
