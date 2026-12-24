@@ -5,6 +5,7 @@ import com.kbi.factory.adapter.in.web.error.ProblemWriter;
 import com.kbi.factory.application.model.identity.AgentCaller;
 import com.kbi.factory.application.model.identity.Caller;
 import com.kbi.factory.application.port.in.GetProjectUseCase;
+import com.kbi.factory.bootstrap.CsrfProtection;
 import com.kbi.factory.bootstrap.TokenDecoders;
 import com.kbi.factory.bootstrap.properties.SecurityProperties;
 import com.kbi.factory.domain.exception.ProjectNotFoundException;
@@ -63,9 +64,9 @@ class McpSecurityConfig {
       ProblemWriter problems)
       throws Exception {
     McpChallenge challenge = new McpChallenge(mcp.publicUrl(), problems);
-    // Bearer tokens only: no cookie or session authenticates a request, so CSRF does not apply.
+    // Bearer tokens only: no cookie or session authenticates a request; see CsrfProtection.
     http.securityMatcher("/mcp/**", "/.well-known/oauth-protected-resource/**")
-        .csrf(AbstractHttpConfigurer::disable)
+        .csrf(CsrfProtection::forBearerTokens)
         .sessionManagement(
             sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .logout(AbstractHttpConfigurer::disable)

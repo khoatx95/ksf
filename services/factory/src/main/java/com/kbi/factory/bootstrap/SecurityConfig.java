@@ -25,8 +25,8 @@ class SecurityConfig {
   @Order
   SecurityFilterChain apiSecurity(HttpSecurity http, ProblemWriter problems) throws Exception {
     ProblemAuthenticationEntryPoint unauthenticated = new ProblemAuthenticationEntryPoint(problems);
-    // Bearer tokens only: no cookie or session authenticates a request, so CSRF does not apply.
-    http.csrf(AbstractHttpConfigurer::disable)
+    // Bearer tokens only: no cookie or session authenticates a request; see CsrfProtection.
+    http.csrf(CsrfProtection::forBearerTokens)
         .sessionManagement(
             sessions -> sessions.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .logout(AbstractHttpConfigurer::disable)

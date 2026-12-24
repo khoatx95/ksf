@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -18,6 +19,7 @@ import com.kbi.factory.domain.model.ProjectId;
 import com.kbi.factory.support.ApiTest;
 import com.kbi.factory.support.Contract;
 import com.kbi.factory.support.TokenIssuer;
+import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.HashMap;
@@ -299,5 +301,26 @@ class AuthorizationIT extends ApiTest {
     assertThat(result.getRequest().getSession(false)).isNull();
     // With no cookie, a state-changing request needs no CSRF token, only the bearer token.
     createProject(unique("admin"));
+  }
+
+  @Test
+  @Tag("CONFIG-04")
+  void refusesStateChangingRequestsThatRideOnCookies() throws Exception {
+    mvc.perform(
+            post("/v1/projects")
+                .cookie(new Cookie("session", "ambient"))
+                .contentType("application/json")
+                .content("{\"name\":\"" + unique("project") + "\"}"))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  @Tag("CONFIG-04")
+  void answersStateChangingRequestsWithoutCredentialsAsUnauthenticated() throws Exception {
+    mvc.perform(
+            post("/v1/projects")
+                .contentType("application/json")
+                .content("{\"name\":\"" + unique("project") + "\"}"))
+        .andExpect(status().isUnauthorized());
   }
 }
