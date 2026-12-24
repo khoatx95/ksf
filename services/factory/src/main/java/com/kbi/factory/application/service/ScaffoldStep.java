@@ -6,7 +6,7 @@ import com.kbi.factory.domain.model.DesignDocument;
 import com.kbi.factory.domain.model.Run;
 import com.kbi.factory.domain.model.RunEvent;
 import com.kbi.factory.domain.model.Scaffold;
-import com.kbi.factory.domain.model.ScaffoldFile;
+import com.kbi.factory.domain.model.SourceFile;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -47,17 +47,17 @@ public final class ScaffoldStep implements ScaffoldWork {
             .submissions()
             .latestDesign(run.id())
             .orElseThrow(() -> new IllegalStateException("The approved run has no design"));
-    List<ScaffoldFile> files = new ArrayList<>(starter.files());
+    List<SourceFile> files = new ArrayList<>(starter.files());
     for (String path : ports.submissions().designFiles(run.projectId(), design)) {
       String text = designFile(run, design, path);
       if (DesignDocument.CONTRACT_PATH.equals(path)) {
-        files.add(new ScaffoldFile(CONTRACT, text));
+        files.add(new SourceFile(CONTRACT, text));
         files.add(ports.tests().tests(text));
       } else {
-        files.add(new ScaffoldFile("src/main/resources/" + path, text));
+        files.add(new SourceFile("src/main/resources/" + path, text));
       }
     }
-    files.sort(Comparator.comparing(ScaffoldFile::path));
+    files.sort(Comparator.comparing(SourceFile::path));
     return new Scaffold(starter.starter(), files, starter.locked());
   }
 

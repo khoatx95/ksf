@@ -1,7 +1,7 @@
 package com.kbi.factory.adapter.out.scaffold;
 
 import com.kbi.factory.application.port.out.ApiTestGenerator;
-import com.kbi.factory.domain.model.ScaffoldFile;
+import com.kbi.factory.domain.model.SourceFile;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -34,7 +34,7 @@ public final class ContractOperationTests implements ApiTestGenerator {
   private final JsonMapper json = JsonMapper.builder().build();
 
   @Override
-  public ScaffoldFile tests(String openApi) {
+  public SourceFile tests(String openApi) {
     JsonNode contract = yaml.readTree(openApi);
     ContractSamples samples = new ContractSamples(json, contract);
     String base = basePath(contract);
@@ -51,7 +51,7 @@ public final class ContractOperationTests implements ApiTestGenerator {
         json.writer()
             .with(new DefaultPrettyPrinter().withObjectIndenter(indent).withArrayIndenter(indent))
             .writeValueAsString(tests);
-    return new ScaffoldFile(PATH, text + "\n");
+    return new SourceFile(PATH, text + "\n");
   }
 
   private Test test(ContractSamples samples, JsonNode contract, Target target) {

@@ -1,0 +1,181 @@
+package com.kbi.factory.adapter.out.persistence.adapter;
+
+import com.kbi.factory.adapter.out.persistence.entity.CodeFileEntity;
+import com.kbi.factory.adapter.out.persistence.entity.CodeFileKey;
+import com.kbi.factory.adapter.out.persistence.entity.CodeVersionEntity;
+import com.kbi.factory.adapter.out.persistence.entity.VersionKey;
+import com.kbi.factory.adapter.out.persistence.mapping.ProjectMapper;
+import com.kbi.factory.adapter.out.persistence.repository.AuditEventRepository;
+import com.kbi.factory.adapter.out.persistence.repository.CodeFileRepository;
+import com.kbi.factory.adapter.out.persistence.repository.CodeVersionRepository;
+import com.kbi.factory.adapter.out.persistence.repository.RunRepository;
+import com.kbi.factory.adapter.out.persistence.repository.SubmissionRequestRepository;
+import com.kbi.factory.application.model.command.NewCodeVersionCommand;
+import com.kbi.factory.application.model.command.NewSubmissionCommand;
+import com.kbi.factory.application.model.result.SubmissionRecord;
+import com.kbi.factory.application.port.out.CodeStore;
+import com.kbi.factory.application.port.out.SubmissionStore;
+import com.kbi.factory.domain.exception.ConcurrentRunChangeException;
+import com.kbi.factory.domain.model.AuditEvent;
+import com.kbi.factory.domain.model.CodeVersion;
+import com.kbi.factory.domain.model.ContentDigest;
+import com.kbi.factory.domain.model.FileChange;
+import com.kbi.factory.domain.model.ProjectId;
+import com.kbi.factory.domain.model.Run;
+import com.kbi.factory.domain.model.RunId;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.function.IntFunction;
+import org.springframework.data.domain.Limit;
+import org.springframework.transaction.support.TransactionOperations;
+
+/**
+ * Stores code versions in PostgreSQL. A version, its files, the record of its request and its audit
+ * event share one transaction.
+ */
+public final class CodeStoreAdapter implements CodeStore {
+
+  /** Far more files than a project has: the query stays bounded, and reaching it fails. */
+  private static final Limit MOST = Limit.of(100_000);
+
+  private final SubmissionRequestRepository requests;
+  private final SubmissionStore submissions;
+  private final CodeVersionRepository versions;
+  private final CodeFileRepository files;
+  private final RunRepository runs;
+  private final AuditEventRepository events;
+  private final TransactionOperations transactions;
+
+  /** Stores code, recording its requests as {@code submissions} reads them. */
+  public CodeStoreAdapter(
+      SubmissionRequestRepository requests,
+      SubmissionStore submissions,
+      CodeVersionRepository versions,
+      CodeFileRepository files,
+      RunRepository runs,
+      AuditEventRepository events,
+      TransactionOperations transactions) {
+    this.requests = requests;
+    this.submissions = submissions;
+    this.versions = versions;
+    this.files = files;
+    this.runs = runs;
+    this.events = events;
+    this.transactions = transactions;
+  }
+
+  @Override
+  public int latestVersion(RunId runId) {
+    return versions.latestNumber(runId.value());
+  }
+
+  @Override
+  public Optional<CodeVersion> find(ProjectId projectId, int number) {
+    return versions
+        .findById(new VersionKey(projectId.value(), number))
+        .map(row ->
+            new CodeVersion(
+                number,
+                new RunId(row.getRunId()),
+                row.getBaseVersion(),
+                new ContentDigest(row.getTreeSha256()),
+                row.getLibraries().lines().toList(),
+                row.getRules().lines().toList()));
+  }
+
+  @Override
+  public List<FileChange> changes(RunId runId) {
+    List<CodeFileEntity> found = files.of(runId.value(), MOST);
+    if (found.size() >= MOST.max()) {
+      // A cut list would give a wrong project.
+      throw new IllegalStateException("The run's code touches too many files");
+    }
+    return found.stream().map(CodeStoreAdapter::change).toList();
+  }
+
+  @Override
+  public Optional<FileChange> latestChange(RunId runId, int upToVersion, String path) {
+    return files
+        .findFirstByRunIdAndIdFilePathAndIdVersionNumberLessThanEqualOrderByIdVersionNumberDesc(
+            runId.value(), path, upToVersion)
+        .map(CodeStoreAdapter::change);
+  }
+
+  @Override
+  public SubmissionRecord append(
+      NewSubmissionCommand submission,
+      Run run,
+      NewCodeVersionCommand version,
+      IntFunction<AuditEvent> audit) {
+    SubmissionRecord request = submission.request();
+    return Objects.requireNonNull(
+        transactions.execute(status -> {
+          int number =
+              requests.nextNumber(
+                  submission.projectId().value(),
+                  request.kind().name(),
+                  submission.at(),
+                  request.holder());
+          if (!record(submission, number)) {
+            status.setRollbackOnly();
+            return submissions
+                .findRequest(submission.projectId(), request.requestId())
+                .orElseThrow();
+          }
+          // The number locks the project's code submissions, so the latest version stands now.
+          if (runs.lockIfUnchanged(run.id().value(), run.version()) == 0
+              || latestVersion(run.id()) != version.baseVersion()) {
+            throw new ConcurrentRunChangeException();
+          }
+          save(submission, number, version);
+          events.save(ProjectMapper.toEntity(audit.apply(number)));
+          return request.stored(number);
+        }));
+  }
+
+  /** False when the request ID has a record already. */
+  private boolean record(NewSubmissionCommand submission, int number) {
+    SubmissionRecord request = submission.request();
+    return requests.insertIfNew(
+            submission.projectId().value(),
+            request.requestId(),
+            request.kind().name(),
+            request.runId().value(),
+            request.claimId().value(),
+            request.digest().value(),
+            number,
+            submission.at(),
+            request.holder())
+        == 1;
+  }
+
+  private void save(NewSubmissionCommand submission, int number, NewCodeVersionCommand version) {
+    SubmissionRecord request = submission.request();
+    String actor = request.holder();
+    versions.save(
+        new CodeVersionEntity(
+            new VersionKey(submission.projectId().value(), number),
+            request.runId().value(),
+            version.baseVersion(),
+            version.treeDigest().value(),
+            String.join("\n", version.libraries()),
+            String.join("\n", version.rules()),
+            submission.at(),
+            actor));
+    files.saveAll(
+        version.changes().stream()
+            .map(change ->
+                new CodeFileEntity(
+                    new CodeFileKey(submission.projectId().value(), number, change.path()),
+                    request.runId().value(),
+                    change.text(),
+                    submission.at(),
+                    actor))
+            .toList());
+  }
+
+  private static FileChange change(CodeFileEntity row) {
+    return new FileChange(row.getId().filePath(), row.getFileText());
+  }
+}

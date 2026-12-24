@@ -29,6 +29,11 @@ final class ToolArguments {
     throw new InvalidToolArgumentException(name + " is required and must be a positive integer");
   }
 
+  /** The argument as it came; null when the call has none of that name. */
+  @Nullable Object value(String name) {
+    return values.get(name);
+  }
+
   UUID id(String name) {
     return parse(name, text(name));
   }
@@ -67,7 +72,7 @@ final class ToolArguments {
     throw new InvalidToolArgumentException(name + " must be a list of 1 to " + max + " objects");
   }
 
-  private static Map<String, Object> members(Map<?, ?> object) {
+  static Map<String, Object> members(Map<?, ?> object) {
     Map<String, Object> members = new HashMap<>();
     object.forEach((key, value) -> {
       if (value != null) {

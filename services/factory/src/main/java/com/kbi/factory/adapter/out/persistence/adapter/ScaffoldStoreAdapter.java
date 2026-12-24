@@ -9,7 +9,7 @@ import com.kbi.factory.application.port.out.ScaffoldStore;
 import com.kbi.factory.domain.model.ProjectId;
 import com.kbi.factory.domain.model.RunId;
 import com.kbi.factory.domain.model.Scaffold;
-import com.kbi.factory.domain.model.ScaffoldFile;
+import com.kbi.factory.domain.model.SourceFile;
 import com.kbi.factory.domain.model.StarterRef;
 import java.time.Instant;
 import java.util.Objects;
@@ -71,7 +71,7 @@ public final class ScaffoldStoreAdapter implements ScaffoldStore {
             new Scaffold(
                 new StarterRef(found.getStarterId(), found.getStarterVersion()),
                 files.of(runId.value(), MOST).stream()
-                    .map(file -> new ScaffoldFile(file.getId().filePath(), file.getFileText()))
+                    .map(file -> new SourceFile(file.getId().filePath(), file.getFileText()))
                     .toList(),
                 found.getLockedPaths().lines().toList()));
   }

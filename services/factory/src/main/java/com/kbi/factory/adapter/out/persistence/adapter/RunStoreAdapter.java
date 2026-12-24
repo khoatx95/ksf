@@ -6,6 +6,7 @@ import com.kbi.factory.adapter.out.persistence.mapping.RunMapper;
 import com.kbi.factory.adapter.out.persistence.repository.AuditEventRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunClaimRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunJobRepository;
+import com.kbi.factory.adapter.out.persistence.repository.RunLateClaimRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunStepRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunTransitionRepository;
@@ -46,6 +47,7 @@ public final class RunStoreAdapter implements RunStore {
   private final RunJobRepository jobs;
   private final RunStepRepository steps;
   private final RunClaimRepository claims;
+  private final RunLateClaimRepository lateClaims;
   private final AuditEventRepository events;
   private final TransactionOperations transactions;
 
@@ -56,6 +58,7 @@ public final class RunStoreAdapter implements RunStore {
       RunJobRepository jobs,
       RunStepRepository steps,
       RunClaimRepository claims,
+      RunLateClaimRepository lateClaims,
       AuditEventRepository events,
       TransactionOperations transactions) {
     this.runs = runs;
@@ -63,6 +66,7 @@ public final class RunStoreAdapter implements RunStore {
     this.jobs = jobs;
     this.steps = steps;
     this.claims = claims;
+    this.lateClaims = lateClaims;
     this.events = events;
     this.transactions = transactions;
   }
@@ -163,6 +167,8 @@ public final class RunStoreAdapter implements RunStore {
     RunClaim grant = change.grant();
     if (grant != null) {
       claims.save(RunMapper.toEntity(grant));
+      lateClaims.rememberLatest(
+          grant.runId().value(), grant.claimId().value(), grant.holder(), grant.claimedAt());
       return;
     }
     RunTransition transition = change.transition();
@@ -172,6 +178,8 @@ public final class RunStoreAdapter implements RunStore {
     UUID runId = change.after().id().value();
     if (!change.onlyIfClaimExpired()) {
       claims.deleteClaim(runId);
+      // Ended by what happened to the run, not by time: nothing may follow late.
+      lateClaims.forgetLatest(runId);
       return;
     }
     // The delete waits for a renewal in progress and then leaves the renewed claim.

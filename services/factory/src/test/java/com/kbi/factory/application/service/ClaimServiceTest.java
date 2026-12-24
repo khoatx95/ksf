@@ -77,7 +77,7 @@ class ClaimServiceTest {
           new AccessPorts(fakes, fakes),
           new AuditPorts(fakes.published::add, () -> "trace", fakes.clock),
           TTL,
-          new TaskFiles(new InMemorySubmissions(), new InMemoryScaffolds(), false));
+          new TaskFiles(new InMemorySubmissions(), new InMemoryScaffolds(), false, null));
   private final ClaimUpkeepService upkeep =
       new ClaimUpkeepService(
           new RunPorts(fakes, fakes, new NoJobs(), new InMemoryStorage(), fakes),
@@ -382,6 +382,11 @@ class ClaimServiceTest {
                       || claim.claimId().equals(renewal.claimId()))
               ? claim.renewedUntil(renewal.until())
               : claim);
+    }
+
+    @Override
+    public boolean maySendLate(RunId runId, ClaimId claimId, String holder) {
+      return false;
     }
 
     @Override

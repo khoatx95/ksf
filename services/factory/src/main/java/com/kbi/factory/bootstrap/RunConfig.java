@@ -4,6 +4,7 @@ import com.kbi.factory.adapter.out.pipeline.StubStepExecutor;
 import com.kbi.factory.adapter.out.scaffold.ClasspathStarterLibrary;
 import com.kbi.factory.adapter.out.scaffold.ContractOperationTests;
 import com.kbi.factory.application.port.out.ClaimStore;
+import com.kbi.factory.application.port.out.CodeStore;
 import com.kbi.factory.application.port.out.InputStore;
 import com.kbi.factory.application.port.out.JobStore;
 import com.kbi.factory.application.port.out.RunMetrics;
@@ -61,13 +62,18 @@ class RunConfig {
       RunProperties runs,
       SubmissionReader submissions,
       ScaffoldStore scaffolds,
+      CodeStore code,
       FeatureProperties features) {
     return new ClaimService(
         ports,
         access,
         audit,
         runs.claimTtl(),
-        new TaskFiles(submissions, scaffolds, features.designStages()));
+        new TaskFiles(
+            submissions,
+            scaffolds,
+            features.designStages(),
+            features.codeSubmission() ? code : null));
   }
 
   @Bean

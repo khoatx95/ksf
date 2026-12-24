@@ -4,6 +4,7 @@ import com.kbi.factory.application.model.identity.Caller;
 import com.kbi.factory.application.model.result.InputContent;
 import com.kbi.factory.application.model.result.ProjectFile;
 import com.kbi.factory.application.port.in.ReadProjectFilesUseCase;
+import com.kbi.factory.application.port.out.CodeStore;
 import com.kbi.factory.application.port.out.CodingRules;
 import com.kbi.factory.application.port.out.InputStore;
 import com.kbi.factory.application.port.out.ScaffoldStore;
@@ -11,9 +12,11 @@ import com.kbi.factory.application.port.out.SubmissionChecker;
 import com.kbi.factory.application.port.out.SubmissionReader;
 import com.kbi.factory.application.service.ports.AccessPorts;
 import com.kbi.factory.domain.exception.ProjectFileNotFoundException;
+import com.kbi.factory.domain.model.CodeFilePath;
+import com.kbi.factory.domain.model.FileChange;
 import com.kbi.factory.domain.model.ProjectFilePath;
 import com.kbi.factory.domain.model.ProjectId;
-import com.kbi.factory.domain.model.ScaffoldFile;
+import com.kbi.factory.domain.model.SourceFile;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -31,6 +34,7 @@ public final class ProjectFileService implements ReadProjectFilesUseCase {
   private final @Nullable SubmissionChecker checker;
   private final ProjectAccess access;
   private final ScaffoldStore scaffolds;
+  private final CodeStore code;
 
   /**
    * Reads inputs, specs and designs from their stores and the rules from the factory; without a
@@ -42,8 +46,10 @@ public final class ProjectFileService implements ReadProjectFilesUseCase {
       CodingRules rules,
       @Nullable SubmissionChecker checker,
       AccessPorts accessPorts,
-      ScaffoldStore scaffolds) {
+      ScaffoldStore scaffolds,
+      CodeStore code) {
     this.scaffolds = scaffolds;
+    this.code = code;
     this.inputs = inputs;
     this.submissions = submissions;
     this.rules = rules;
@@ -54,11 +60,9 @@ public final class ProjectFileService implements ReadProjectFilesUseCase {
   @Override
   public ProjectFile read(Caller caller, ProjectId projectId, String path) {
     access.requireMember(caller, projectId);
-    if (ProjectFilePath.CODING_RULES.equals(path)) {
-      return new ProjectFile(path, "text/markdown", rules.markdown());
-    }
-    if (checker != null && ProjectFilePath.SPEC_SCHEMA.equals(path)) {
-      return new ProjectFile(path, "application/schema+json", checker.specSchema());
+    Optional<ProjectFile> ofFactory = ofFactory(path);
+    if (ofFactory.isPresent()) {
+      return ofFactory.get();
     }
     OptionalInt spec = ProjectFilePath.specVersion(path);
     if (spec.isPresent()) {
@@ -77,6 +81,10 @@ public final class ProjectFileService implements ReadProjectFilesUseCase {
     if (scaffolded.isPresent()) {
       return new ProjectFile(path, "text/plain", scaffoldText(projectId, scaffolded.get()));
     }
+    Optional<CodeFilePath> written = CodeFilePath.parse(path);
+    if (written.isPresent()) {
+      return new ProjectFile(path, "text/plain", codeText(projectId, written.get()));
+    }
     OptionalInt version = ProjectFilePath.inputVersion(path);
     if (version.isEmpty()) {
       throw new ProjectFileNotFoundException();
@@ -87,12 +95,30 @@ public final class ProjectFileService implements ReadProjectFilesUseCase {
         path, "text/plain", new String(input.content().toByteArray(), StandardCharsets.UTF_8));
   }
 
+  /** What the factory itself holds, the same for every project. */
+  private Optional<ProjectFile> ofFactory(String path) {
+    if (ProjectFilePath.CODING_RULES.equals(path)) {
+      return Optional.of(new ProjectFile(path, "text/markdown", rules.markdown()));
+    }
+    if (checker != null && ProjectFilePath.SPEC_SCHEMA.equals(path)) {
+      return Optional.of(new ProjectFile(path, "application/schema+json", checker.specSchema()));
+    }
+    return Optional.empty();
+  }
+
   private String scaffoldText(ProjectId projectId, ProjectFilePath.ScaffoldPath path) {
     return found(
         scaffolds
             .find(projectId, path.runId())
             .flatMap(scaffold -> scaffold.file(path.file()))
-            .map(ScaffoldFile::text));
+            .map(SourceFile::text));
+  }
+
+  private String codeText(ProjectId projectId, CodeFilePath file) {
+    return found(
+        code.find(projectId, file.version())
+            .flatMap(version -> code.latestChange(version.runId(), version.number(), file.file()))
+            .map(FileChange::text));
   }
 
   private static String found(Optional<String> text) {

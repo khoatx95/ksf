@@ -3,7 +3,7 @@ package com.kbi.factory.adapter.out.scaffold;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.kbi.factory.domain.model.Scaffold;
-import com.kbi.factory.domain.model.ScaffoldFile;
+import com.kbi.factory.domain.model.SourceFile;
 import com.kbi.factory.domain.model.StarterRef;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -38,7 +38,7 @@ class ClasspathStarterLibraryTest {
               .filter(file -> !"starter.json".equals(file))
               .toList();
 
-      assertThat(starter.files().stream().map(ScaffoldFile::path))
+      assertThat(starter.files().stream().map(SourceFile::path))
           .containsExactlyInAnyOrderElementsOf(files);
     }
     assertThat(starter.starter()).isEqualTo(new StarterRef("spring-backend", "1.0.0"));

@@ -11,7 +11,7 @@ import com.kbi.factory.domain.model.ProjectId;
 import com.kbi.factory.domain.model.Run;
 import com.kbi.factory.domain.model.RunId;
 import com.kbi.factory.domain.model.Scaffold;
-import com.kbi.factory.domain.model.ScaffoldFile;
+import com.kbi.factory.domain.model.SourceFile;
 import com.kbi.factory.support.Submissions;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -63,7 +63,7 @@ class ScaffoldSampleTest implements SubmissionReader, ScaffoldStore {
             Clock.systemUTC())
         .scaffold(run);
 
-    for (ScaffoldFile file : Objects.requireNonNull(stored.get()).files()) {
+    for (SourceFile file : Objects.requireNonNull(stored.get()).files()) {
       Path target = SAMPLE.resolve(file.path());
       Files.createDirectories(target.getParent());
       Files.writeString(target, file.text());

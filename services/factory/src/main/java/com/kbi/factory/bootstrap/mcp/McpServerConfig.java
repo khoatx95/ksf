@@ -1,5 +1,6 @@
 package com.kbi.factory.bootstrap.mcp;
 
+import com.kbi.factory.adapter.in.mcp.CodeTools;
 import com.kbi.factory.adapter.in.mcp.FactoryResources;
 import com.kbi.factory.adapter.in.mcp.FactoryTools;
 import com.kbi.factory.adapter.in.mcp.FactoryUseCases;
@@ -14,6 +15,7 @@ import com.kbi.factory.application.port.in.ReadRunHistoryUseCase;
 import com.kbi.factory.application.port.in.RenewClaimsUseCase;
 import com.kbi.factory.application.port.in.ReportProblemUseCase;
 import com.kbi.factory.application.port.in.StartRunUseCase;
+import com.kbi.factory.application.port.in.SubmitCodeUseCase;
 import com.kbi.factory.application.port.in.SubmitDesignUseCase;
 import com.kbi.factory.application.port.in.SubmitSpecUseCase;
 import com.kbi.factory.bootstrap.properties.FeatureProperties;
@@ -98,15 +100,27 @@ class McpServerConfig {
   }
 
   @Bean
+  @ConditionalOnBooleanProperty("factory.features.code-submission")
+  CodeTools codeTools(
+      SubmitCodeUseCase submitCode,
+      RenewClaimsUseCase renewClaims,
+      McpCallContext calls,
+      JsonMapper mapper) {
+    return new CodeTools(submitCode, renewClaims, calls, mapper);
+  }
+
+  @Bean
   List<McpSyncTool> factoryTools(
       FactoryUseCases useCases,
       McpCallContext calls,
       JsonMapper mapper,
       ObjectProvider<SubmissionTools> submissions,
+      ObjectProvider<CodeTools> code,
       FeatureProperties features) {
     List<McpSyncTool> tools =
         new ArrayList<>(new FactoryTools(useCases, calls, mapper, features.designStages()).tools());
     submissions.ifAvailable(found -> tools.addAll(found.tools()));
+    code.ifAvailable(found -> tools.addAll(found.tools()));
     return List.copyOf(tools);
   }
 

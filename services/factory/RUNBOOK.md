@@ -117,7 +117,8 @@ print(json.dumps(client).replace("${KEYCLOAK_FACTORY_CONSOLE_URL}", "http://loca
   counters `kbi.factory.projects.created`, `kbi.factory.access.denied`,
   `kbi.factory.specs.versions`, `kbi.factory.artifacts.bytes`, `kbi.factory.mcp.calls`,
   `kbi.factory.claims.expired`, `kbi.factory.submissions.accepted` and `.rejected` (by `kind`),
-  `kbi.factory.approvals.granted` and `.rejected`.
+  `kbi.factory.approvals.granted` and `.rejected`, `kbi.factory.scaffolds.created`,
+  `kbi.factory.code.submissions` and `.refused`.
 - Retention: the log message `deleted expired artifact content` counts what a run deleted;
   `expired artifact content not deleted; the next run retries` names what it could not.
 - Who changed a project (there is no API for it yet):
@@ -145,6 +146,8 @@ print(json.dumps(client).replace("${KEYCLOAK_FACTORY_CONSOLE_URL}", "http://loca
 | 404 on `/mcp/...` and `.../agent-access` | `FACTORY_FEATURES_MCP` is not `true`. |
 | An agent finds no `submit_spec` or `submit_design` tool | `FACTORY_FEATURES_DESIGN_STAGES` is not `true`. |
 | An approved run completes without a project | `FACTORY_FEATURES_SCAFFOLDING` is not `true`. |
+| An agent finds no `submit_code` tool | `FACTORY_FEATURES_CODE_SUBMISSION` is not `true`. |
+| `submit_code` refuses the `baseVersion` | Another submission of the run made a newer code version: the agent calls `get_task` and submits against the version it names. |
 | 503 `AGENT_ACCESS_UNAVAILABLE` | `factory` cannot use Keycloak's admin API: Keycloak is down, the client `factory-provisioner` is missing or lacks `manage-clients`, or its secret differs from the Keychain item. The log message `identity provider failed to prepare agent access` has the cause. |
 | 401 from the MCP server | The token is expired, is not an agent token (audience `factory-mcp`) or names no single project. |
 | 403 from the MCP server | The token is for another project, or the person is no member of it. |
@@ -221,6 +224,9 @@ the new schema before every deployment, so the data stays.
 
 To stop scaffolding without a rollback, set `FACTORY_FEATURES_SCAFFOLDING=false`: designs approved
 from then on complete their run, and existing projects stay readable.
+
+To stop taking code, set `FACTORY_FEATURES_CODE_SUBMISSION=false`: stored code versions stay
+readable and incomplete uploads are still discarded.
 
 ## Secrets and keys
 

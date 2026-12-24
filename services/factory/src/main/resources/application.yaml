@@ -52,9 +52,9 @@ spring:
     timeout-per-shutdown-phase: 20s
   task:
     scheduling:
-      # The purge, one running job, the renewal of its lease and claim expiry each need a thread.
+      # The purges, one running job, the renewal of its lease and claim expiry each need a thread.
       pool:
-        size: 4
+        size: 5
       # A step in progress is finished before the service stops.
       shutdown:
         await-termination: true
@@ -109,6 +109,7 @@ factory:
     design-stages: false
     console: false
     scaffolding: false
+    code-submission: false
   runs:
     # Only an operator changes these two limits (DEC-019): FACTORY_RUNS_MAX_ATTEMPTS, _MAX_ACTIVE.
     max-attempts: 3
@@ -125,6 +126,8 @@ factory:
   submissions:
     # A spec, or a contract with its migrations (PRD-005 NFR-001).
     max-bytes: 1048576
+    # How often incomplete code uploads older than 60 minutes are looked for (PRD-008 NFR-002).
+    upload-purge-interval: 1m
   storage:
     # Endpoint and keys come from FACTORY_STORAGE_* (DEC-017).
     region: us-east-1

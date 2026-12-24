@@ -277,6 +277,11 @@ class JobServiceTest {
     }
 
     @Override
+    public boolean maySendLate(RunId runId, ClaimId claimId, String holder) {
+      return false;
+    }
+
+    @Override
     public List<RunClaim> expired(Instant now, int limit) {
       return List.of();
     }

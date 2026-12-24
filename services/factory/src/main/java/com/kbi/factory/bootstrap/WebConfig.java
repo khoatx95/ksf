@@ -37,6 +37,9 @@ class WebConfig {
   /** No request of this API comes near this size, except the submission of an input. */
   private static final int MAX_REQUEST_BYTES = 64 * 1024;
 
+  /** One part of a code submission (PRD-008 NFR-001). */
+  private static final int MAX_CODE_PART_BYTES = 1024 * 1024;
+
   private static final Pattern INPUT_SUBMISSION = Pattern.compile("/v1/projects/[^/]+/inputs");
 
   @Bean
@@ -98,10 +101,11 @@ class WebConfig {
       FeatureProperties features) {
     int maxInputBytes = storage.maxInputBytes();
     // A submission travels as JSON strings, whose escapes can double its size.
-    int maxMcpBytes =
-        features.designStages()
-            ? 2 * submissions.maxBytes() + MAX_REQUEST_BYTES
-            : MAX_REQUEST_BYTES;
+    int largestSubmission =
+        Math.max(
+            features.designStages() ? submissions.maxBytes() : 0,
+            features.codeSubmission() ? MAX_CODE_PART_BYTES : 0);
+    int maxMcpBytes = 2 * largestSubmission + MAX_REQUEST_BYTES;
     return new FilterRegistrationBean<>(
         new RequestSizeLimitFilter(
             request -> {

@@ -14,7 +14,7 @@ import com.kbi.factory.domain.model.DesignDocument;
 import com.kbi.factory.domain.model.ProjectId;
 import com.kbi.factory.domain.model.RunId;
 import com.kbi.factory.domain.model.Scaffold;
-import com.kbi.factory.domain.model.ScaffoldFile;
+import com.kbi.factory.domain.model.SourceFile;
 import com.kbi.factory.domain.model.StarterRef;
 import com.kbi.factory.support.SoftwareAuthenticator;
 import com.kbi.factory.support.Submissions;
@@ -108,7 +108,7 @@ class ScaffoldingIT extends ConsoleApiTest {
             runId,
             new Scaffold(
                 new StarterRef("spring-backend", "9.0.0"),
-                List.of(new ScaffoldFile("pom.xml", "<project/>")),
+                List.of(new SourceFile("pom.xml", "<project/>")),
                 List.of()),
             Instant.now());
 

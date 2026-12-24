@@ -11,7 +11,8 @@ class ConsoleConfigTest {
   void refusesTheConsoleWithoutDesignStages() {
     assertThatIllegalStateException()
         .isThrownBy(() ->
-            new ConsoleConfig(new FeatureProperties(true, true, true, false, false, true, false)))
+            new ConsoleConfig(
+                new FeatureProperties(true, true, true, false, false, true, false, false)))
         .withMessageContaining("factory.features.design-stages");
   }
 }

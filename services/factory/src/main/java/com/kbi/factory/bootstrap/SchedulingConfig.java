@@ -2,7 +2,9 @@ package com.kbi.factory.bootstrap;
 
 import com.kbi.factory.adapter.in.scheduling.ArtifactPurgeScheduler;
 import com.kbi.factory.adapter.in.scheduling.ClaimExpiryScheduler;
+import com.kbi.factory.adapter.in.scheduling.CodeUploadPurgeScheduler;
 import com.kbi.factory.adapter.in.scheduling.JobScheduler;
+import com.kbi.factory.application.port.in.DiscardCodeUploadsUseCase;
 import com.kbi.factory.application.port.in.ExpireClaimsUseCase;
 import com.kbi.factory.application.port.in.PurgeExpiredArtifactsUseCase;
 import com.kbi.factory.application.port.in.RenewJobLeasesUseCase;
@@ -23,6 +25,12 @@ class SchedulingConfig {
   @Bean
   ArtifactPurgeScheduler artifactPurgeScheduler(PurgeExpiredArtifactsUseCase purge) {
     return new ArtifactPurgeScheduler(purge);
+  }
+
+  /** Also with the flag off: uploads begun before it was turned off are still discarded. */
+  @Bean
+  CodeUploadPurgeScheduler codeUploadPurgeScheduler(DiscardCodeUploadsUseCase uploads) {
+    return new CodeUploadPurgeScheduler(uploads);
   }
 
   /**

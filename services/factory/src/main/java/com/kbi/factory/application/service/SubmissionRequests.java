@@ -42,11 +42,11 @@ final class SubmissionRequests {
    * Stores at most once per request ID. A resend answers from the record, also when it lost a race
    * with the first one and finds the run changed or the claim gone.
    */
-  SubmissionOutcome once(
+  <T> T once(
       ProjectId projectId,
       SubmissionRecord request,
-      Function<SubmissionRecord, SubmissionOutcome> replay,
-      Supplier<SubmissionOutcome> store) {
+      Function<SubmissionRecord, T> replay,
+      Supplier<T> store) {
     Optional<SubmissionRecord> first = first(projectId, request);
     if (first.isPresent()) {
       return replay.apply(first.get());

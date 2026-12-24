@@ -19,6 +19,7 @@ import com.kbi.factory.adapter.out.persistence.repository.ProjectMemberRepositor
 import com.kbi.factory.adapter.out.persistence.repository.ProjectRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunClaimRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunJobRepository;
+import com.kbi.factory.adapter.out.persistence.repository.RunLateClaimRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunScaffoldRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunStepRepository;
@@ -72,6 +73,7 @@ class PersistenceConfig {
       RunJobRepository jobs,
       RunStepRepository steps,
       RunClaimRepository claims,
+      RunLateClaimRepository lateClaims,
       AuditEventRepository events,
       PlatformTransactionManager transactionManager) {
     return new RunStoreAdapter(
@@ -80,6 +82,7 @@ class PersistenceConfig {
         jobs,
         steps,
         claims,
+        lateClaims,
         events,
         new TransactionTemplate(transactionManager));
   }
@@ -121,8 +124,10 @@ class PersistenceConfig {
 
   @Bean
   ClaimStoreAdapter claimStore(
-      RunClaimRepository claims, PlatformTransactionManager transactionManager) {
-    return new ClaimStoreAdapter(claims, new TransactionTemplate(transactionManager));
+      RunClaimRepository claims,
+      RunLateClaimRepository lateClaims,
+      PlatformTransactionManager transactionManager) {
+    return new ClaimStoreAdapter(claims, lateClaims, new TransactionTemplate(transactionManager));
   }
 
   @Bean

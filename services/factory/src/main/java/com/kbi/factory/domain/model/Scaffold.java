@@ -8,7 +8,7 @@ import java.util.Optional;
  * approved design. A locked entry names a file, or with a trailing slash a directory with
  * everything in it.
  */
-public record Scaffold(StarterRef starter, List<ScaffoldFile> files, List<String> locked) {
+public record Scaffold(StarterRef starter, List<SourceFile> files, List<String> locked) {
 
   /** Keeps its own copies. */
   public Scaffold {
@@ -17,7 +17,7 @@ public record Scaffold(StarterRef starter, List<ScaffoldFile> files, List<String
   }
 
   /** The file at the path; empty when the project has none. */
-  public Optional<ScaffoldFile> file(String path) {
+  public Optional<SourceFile> file(String path) {
     return files.stream().filter(file -> file.path().equals(path)).findFirst();
   }
 

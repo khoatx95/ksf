@@ -11,7 +11,8 @@ class McpConfigTest {
   void refusesAgentsWithoutRuns() {
     assertThatIllegalStateException()
         .isThrownBy(() ->
-            new McpConfig(new FeatureProperties(true, false, false, true, false, false, false)))
+            new McpConfig(
+                new FeatureProperties(true, false, false, true, false, false, false, false)))
         .withMessageContaining("factory.features.runs");
   }
 }

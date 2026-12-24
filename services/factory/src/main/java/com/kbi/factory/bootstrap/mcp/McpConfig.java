@@ -8,6 +8,7 @@ import com.kbi.factory.application.port.in.GrantAgentAccessUseCase;
 import com.kbi.factory.application.port.in.ReleaseClaimUseCase;
 import com.kbi.factory.application.port.out.AgentScopes;
 import com.kbi.factory.application.port.out.AuditStore;
+import com.kbi.factory.application.port.out.CodeStore;
 import com.kbi.factory.application.port.out.CodingRules;
 import com.kbi.factory.application.port.out.InputStore;
 import com.kbi.factory.application.port.out.ScaffoldStore;
@@ -89,9 +90,10 @@ class McpConfig {
       CodingRules rules,
       ObjectProvider<SubmissionChecker> checker,
       AccessPorts access,
-      ScaffoldStore scaffolds) {
+      ScaffoldStore scaffolds,
+      CodeStore code) {
     return new ProjectFileService(
-        inputs, submissions, rules, checker.getIfAvailable(), access, scaffolds);
+        inputs, submissions, rules, checker.getIfAvailable(), access, scaffolds, code);
   }
 
   @Bean

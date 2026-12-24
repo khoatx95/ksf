@@ -11,10 +11,12 @@ import org.jspecify.annotations.Nullable;
 final class ToolAnswers {
 
   private static final String SCAFFOLDED =
-      "The design is approved and the project is scaffolded: its files are the ones under"
-          + " scaffold/. Read the locked list before writing code, for a change to a locked path is"
-          + " refused; a path that ends with a slash locks everything in it. This factory version"
-          + " accepts no code yet: if something stops you, call report_problem.";
+      "The design is approved and the project is scaffolded. Read the locked list before writing"
+          + " code, for a change to a locked path is refused; a path that ends with a slash locks"
+          + " everything in it.";
+
+  private static final String NO_CODE =
+      " This factory version accepts no code yet: if something stops you, call report_problem.";
 
   private ToolAnswers() {}
 
@@ -25,8 +27,12 @@ final class ToolAnswers {
     if (task.locked().isEmpty()) {
       answer.put("task", instructions(task.specVersion(), designStages));
     } else {
-      answer.put("task", SCAFFOLDED);
+      answer.put("task", SCAFFOLDED + codeInstructions(task.codeVersion()));
       answer.put("locked", task.locked());
+      Integer codeVersion = task.codeVersion();
+      if (codeVersion != null) {
+        answer.put("baseVersion", codeVersion);
+      }
     }
     String rejection = task.rejection();
     if (rejection != null) {
@@ -36,6 +42,17 @@ final class ToolAnswers {
     answer.put("files", task.files());
     answer.put("resources", task.files().stream().map(FactoryResources::uri).toList());
     return answer;
+  }
+
+  private static String codeInstructions(@Nullable Integer codeVersion) {
+    if (codeVersion == null) {
+      return NO_CODE;
+    }
+    return " The files under scaffold/ and code/ are the project as it stands. Write the code and"
+        + " its tests and call submit_code with baseVersion "
+        + codeVersion
+        + ". Name the numbered rule that each test covers with a JUnit tag, for example"
+        + " @Tag(\"BR-001\"). If something stops you, call report_problem.";
   }
 
   private static String instructions(@Nullable Integer specVersion, boolean designStages) {

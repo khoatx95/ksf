@@ -11,6 +11,8 @@ import org.jspecify.annotations.Nullable;
  * @param specVersion the latest spec of the run; null while it has none
  * @param rejection what the approver wrote when they last rejected the run's design; null if never
  * @param locked what the agent may not change in the scaffolded project; empty before that
+ * @param codeVersion the code version to submit against, 0 before the first; null while the run
+ *     takes no code
  */
 public record AgentTask(
     Run run,
@@ -18,7 +20,8 @@ public record AgentTask(
     List<String> files,
     @Nullable Integer specVersion,
     @Nullable String rejection,
-    List<String> locked) {
+    List<String> locked,
+    @Nullable Integer codeVersion) {
 
   /** Keeps its own copies. */
   public AgentTask {

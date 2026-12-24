@@ -120,6 +120,20 @@ Each entry gives the choice and what else was possible.
 DEC-022's condition is met: `scripts/check-starter.py` shows PIT 1.30.2 with its JUnit 5 plugin
 1.2.3 killing mutants with JUnit 6 on the starter, filtered by a rule's `@Tag`.
 
+### PRD-008: code submission
+
+| ID | Choice | Alternatives |
+|---|---|---|
+| 008-1 | Code versions are numbered per project, as specs and designs are. A version stores what it changed; the project at a version is the scaffold with the run's changes up to it, and its digest covers every file and the wanted libraries | Store the whole project with each version, up to the size of the project times its versions |
+| 008-2 | One tool, `submit_code`, takes a change whole or in parts. The parts are one JSON document cut into strings, with the digest of the whole; at most 100 parts. A call that is whole counts as one part and carries at most 1 MiB | A second tool for parts; one part per file, which cannot send a file above 1 MiB |
+| 008-3 | A run has one incomplete upload: a new request ID replaces it, which bounds what a claim holder can park at 32 MiB per run. It is discarded 60 minutes after its first part | Any number of uploads, each expiring on its own |
+| 008-4 | `libraries` is the complete list wanted beyond the starter's; leaving it out keeps the base version's. They are recorded as coordinates only: nothing resolves them until the build of PRD-009 and the review of PRD-010 | Added and removed libraries per version |
+| 008-5 | For late work, the run's latest claim may still deliver while nothing but time has ended it: a release, a reported problem, a rejection or a stop ends that. The holder gets the claim back and the version is stored | Store it and leave the run waiting, so another agent could claim it just after |
+| 008-6 | A path uses ASCII letters, digits and `._@+$-`; names beginning `.git` are refused except `.gitkeep`; a path differing from a locked one only in case is locked too | Any path the file system takes |
+| 008-7 | Starter 1.0.0, not yet released, also locks the settings files of ArchUnit and JUnit in both resource directories, which could switch checks off. Suppression comments in submitted code are not refused here; the review of PRD-010 covers them | Leave them to the review |
+| 008-8 | A code version leaves the run with the agent; handing it to the build is PRD-009 | Move the run to the factory with no step to run |
+| 008-9 | A version records every `@Tag("BR-nnn")` under `src/test/`. The task requires the tag on each test; the factory does not refuse a test without one, as it cannot tell which classes are rule tests | Refuse untagged test classes |
+
 ## Trade-offs
 
 Going on without asking finishes the milestones sooner; a choice the owner rejects later has to be

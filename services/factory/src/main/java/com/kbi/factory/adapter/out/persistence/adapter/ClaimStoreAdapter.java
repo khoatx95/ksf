@@ -2,6 +2,7 @@ package com.kbi.factory.adapter.out.persistence.adapter;
 
 import com.kbi.factory.adapter.out.persistence.mapping.RunMapper;
 import com.kbi.factory.adapter.out.persistence.repository.RunClaimRepository;
+import com.kbi.factory.adapter.out.persistence.repository.RunLateClaimRepository;
 import com.kbi.factory.application.model.command.ClaimRenewalCommand;
 import com.kbi.factory.application.port.out.ClaimStore;
 import com.kbi.factory.domain.model.ClaimId;
@@ -18,10 +19,15 @@ import org.springframework.transaction.support.TransactionOperations;
 public final class ClaimStoreAdapter implements ClaimStore {
 
   private final RunClaimRepository claims;
+  private final RunLateClaimRepository lateClaims;
   private final TransactionOperations transactions;
 
   /** Reads claims from the repository. */
-  public ClaimStoreAdapter(RunClaimRepository claims, TransactionOperations transactions) {
+  public ClaimStoreAdapter(
+      RunClaimRepository claims,
+      RunLateClaimRepository lateClaims,
+      TransactionOperations transactions) {
+    this.lateClaims = lateClaims;
     this.claims = claims;
     this.transactions = transactions;
   }
@@ -49,6 +55,11 @@ public final class ClaimStoreAdapter implements ClaimStore {
             claimId == null ? null : claimId.value(),
             renewal.now(),
             renewal.until()));
+  }
+
+  @Override
+  public boolean maySendLate(RunId runId, ClaimId claimId, String holder) {
+    return lateClaims.countLatest(runId.value(), claimId.value(), holder) > 0;
   }
 
   @Override

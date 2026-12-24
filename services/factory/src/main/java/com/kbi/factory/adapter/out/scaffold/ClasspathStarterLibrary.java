@@ -2,7 +2,7 @@ package com.kbi.factory.adapter.out.scaffold;
 
 import com.kbi.factory.application.port.out.StarterLibrary;
 import com.kbi.factory.domain.model.Scaffold;
-import com.kbi.factory.domain.model.ScaffoldFile;
+import com.kbi.factory.domain.model.SourceFile;
 import com.kbi.factory.domain.model.StarterRef;
 import java.io.IOException;
 import java.io.InputStream;
@@ -28,9 +28,9 @@ public final class ClasspathStarterLibrary implements StarterLibrary {
     StarterRef starter = json.readValue(text("index.json"), Index[].class)[0].ref();
     String directory = starter.id() + "/" + starter.version() + "/";
     Manifest manifest = json.readValue(text(directory + "starter.json"), Manifest.class);
-    List<ScaffoldFile> files =
+    List<SourceFile> files =
         manifest.files().stream()
-            .map(path -> new ScaffoldFile(path, text(directory + path)))
+            .map(path -> new SourceFile(path, text(directory + path)))
             .toList();
     this.latest = new Scaffold(starter, files, manifest.locked());
   }

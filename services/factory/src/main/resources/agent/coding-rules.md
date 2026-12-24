@@ -17,5 +17,9 @@ its files and a locked list, and the project's `AGENTS.md` holds its own rules.
 1. Read the locked list before writing: a change to a locked path is refused, and a path that ends
    with a slash locks everything in it.
 2. The locked files define how the product is judged: the build, the Dockerfile, the CI workflow,
-   the quality rules, the contract, the approved migrations, the API tests and the architecture
-   test. If one of them is wrong, call `report_problem`.
+   the quality rules, the contract, the approved migrations, the API tests, the architecture test
+   and the settings of the test tools. If one of them is wrong, call `report_problem`.
+3. Deliver with `submit_code`: whole files, the paths to delete, and the libraries the project wants
+   beyond the starter's. `baseVersion` is the one `get_task` names.
+4. In each test, name the numbered rule that it covers with a JUnit `@Tag`, for example
+   `@Tag("BR-001")`.

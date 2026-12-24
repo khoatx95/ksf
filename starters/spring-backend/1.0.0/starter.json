@@ -63,6 +63,12 @@
     "pom.xml",
     "quality/",
     "src/main/resources/db/migration/",
+    "src/main/resources/archunit.properties",
+    "src/main/resources/archunit_ignore_patterns.txt",
+    "src/main/resources/junit-platform.properties",
+    "src/test/resources/archunit.properties",
+    "src/test/resources/archunit_ignore_patterns.txt",
+    "src/test/resources/junit-platform.properties",
     "src/test/java/app/ArchitectureTest.java"
   ],
   "checks": [

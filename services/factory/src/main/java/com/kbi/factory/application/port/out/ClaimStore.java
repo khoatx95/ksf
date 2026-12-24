@@ -21,6 +21,12 @@ public interface ClaimStore {
   /** Extends the claims the call renews. */
   void renew(ClaimRenewalCommand renewal);
 
+  /**
+   * Whether this claim may still deliver the work it was granted for: it was the run's latest one
+   * and nothing but time has ended it (PRD-008 FR-005).
+   */
+  boolean maySendLate(RunId runId, ClaimId claimId, String holder);
+
   /** At most {@code limit} claims that expired by now, the longest expired first. */
   List<RunClaim> expired(Instant now, int limit);
 }

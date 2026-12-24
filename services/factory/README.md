@@ -174,6 +174,30 @@ project before the run goes back to the agent:
 scaffold builds, its API tests fail until the behavior exists, and a violation fails the build. A
 new starter version is a new directory under `starters/<id>/`, listed in `starters/index.json`.
 
+## Code submission
+
+With `factory.features.code-submission` on, which needs scaffolding, the agent that holds a
+scaffolded run delivers code and tests with the tool `submit_code` (PRD-008):
+
+- One call carries whole files, paths to delete and the libraries the project wants beyond the
+  starter's, against the code version the agent started from (`baseVersion`, 0 for the scaffold). It
+  becomes one immutable code version, or nothing of it is stored.
+- A locked path, in any case of its letters, a path outside the project, Git's own files, two paths
+  that differ only in case, or content that is not text refuses the whole call. A path uses letters,
+  digits and `._@+$-`.
+- A call carries at most 1 MiB. A larger change is one JSON document of `files`, `deletions` and
+  `libraries`, sent in parts of at most 1 MiB under one request ID, with the SHA-256 digest of the
+  whole document; at most 32 MiB in 100 parts. It takes effect when the last part arrives. A run has
+  one upload at a time, discarded 60 minutes after its first part.
+- A repeated request ID answers with the version it made.
+- Work that arrives after the claim expired is accepted while nobody else has claimed the run since
+  and the base version is still the latest; the agent holds the run again.
+- `get_task` lists the project as it stands: unchanged files as `scaffold/<run>/<path>`, written ones
+  as `code/<version>/<path>`. Each version records the rules that the tests name with `@Tag`.
+
+Code is stored as text in the database and kept with the project; it is not scanned for malware
+(DEC-018). The factory does not compile or test it yet.
+
 ## Artifacts and retention
 
 Artifacts (build logs and code, up to 64 MiB) have no endpoint yet: later milestones store them
@@ -216,6 +240,7 @@ storing, replacing, naming or deleting an artifact write one too.
 | `FACTORY_FEATURES_DESIGN_STAGES` | Whether agents can submit specs and designs; needs `FACTORY_FEATURES_MCP` | `false` (`true` in the local deployment) |
 | `FACTORY_FEATURES_CONSOLE` | Whether the console, the review, decisions and passkeys exist; needs `FACTORY_FEATURES_DESIGN_STAGES` | `false` (`true` in the local deployment) |
 | `FACTORY_FEATURES_SCAFFOLDING` | Whether an approved design becomes a project; needs `FACTORY_FEATURES_CONSOLE` | `false` (`true` in the local deployment) |
+| `FACTORY_FEATURES_CODE_SUBMISSION` | Whether agents can submit code; needs `FACTORY_FEATURES_SCAFFOLDING` | `false` (`true` in the local deployment) |
 | `FACTORY_CONSOLE_PUBLIC_URL` | Where people open the service; passkeys are bound to its host name, which cannot be an IP address | none (needed with the console) |
 | `FACTORY_CONSOLE_CLIENT_ID` | The provider's client of the console | `factory-console` |
 | `FACTORY_SUBMISSIONS_MAX_BYTES` | Largest spec, or contract with its migrations, at most 4 MiB | 1048576 |
