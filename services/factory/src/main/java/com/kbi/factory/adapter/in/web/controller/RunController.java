@@ -9,7 +9,6 @@ import com.kbi.factory.adapter.in.web.security.CallerResolver;
 import com.kbi.factory.application.model.command.StartRunCommand;
 import com.kbi.factory.application.model.query.ListRunsQuery;
 import com.kbi.factory.application.model.query.RunHistoryQuery;
-import com.kbi.factory.application.port.in.ApproveRunUseCase;
 import com.kbi.factory.application.port.in.GetRunUseCase;
 import com.kbi.factory.application.port.in.ListRunsUseCase;
 import com.kbi.factory.application.port.in.ReadRunHistoryUseCase;
@@ -49,7 +48,6 @@ public class RunController {
   private final ListRunsUseCase listRuns;
   private final ReadRunHistoryUseCase readHistory;
   private final StopRunUseCase stopRun;
-  private final ApproveRunUseCase approveRun;
 
   /** Serves the run API with the use cases. */
   public RunController(
@@ -57,14 +55,12 @@ public class RunController {
       GetRunUseCase getRun,
       ListRunsUseCase listRuns,
       ReadRunHistoryUseCase readHistory,
-      StopRunUseCase stopRun,
-      ApproveRunUseCase approveRun) {
+      StopRunUseCase stopRun) {
     this.startRun = startRun;
     this.getRun = getRun;
     this.listRuns = listRuns;
     this.readHistory = readHistory;
     this.stopRun = stopRun;
-    this.approveRun = approveRun;
   }
 
   /** POST /v1/projects/{projectId}/runs. */
@@ -134,15 +130,6 @@ public class RunController {
       Authentication authentication, @PathVariable UUID projectId, @PathVariable UUID runId) {
     return RunWebMapper.toResponse(
         stopRun.stop(
-            CallerResolver.resolve(authentication), new ProjectId(projectId), new RunId(runId)));
-  }
-
-  /** POST /v1/projects/{projectId}/runs/{runId}/approval. */
-  @PostMapping("/{runId}/approval")
-  public RunResponse approve(
-      Authentication authentication, @PathVariable UUID projectId, @PathVariable UUID runId) {
-    return RunWebMapper.toResponse(
-        approveRun.approve(
             CallerResolver.resolve(authentication), new ProjectId(projectId), new RunId(runId)));
   }
 

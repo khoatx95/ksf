@@ -12,6 +12,9 @@ public interface DesignVersionRepository extends Repository<DesignVersionEntity,
   /** Inserts the version. */
   void save(DesignVersionEntity version);
 
+  /** The version with this number. */
+  Optional<DesignVersionEntity> findById(VersionKey id);
+
   /** The latest version written for a run. */
   Optional<DesignVersionEntity> findFirstByRunIdOrderByIdVersionNumberDesc(UUID runId);
 }

@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * A project with its members. It keeps at least one administrator, lists each member once and has
@@ -39,6 +40,19 @@ public record Project(
       ProjectId id, ProjectName name, boolean requiresSecondApprover, String creatorSubject) {
     Member creator = new Member(creatorSubject, Set.of(ProjectRole.ADMINISTRATOR));
     return new Project(id, name, requiresSecondApprover, List.of(creator), 0);
+  }
+
+  /** How many different people have to approve a version (PRD-006 FR-006). */
+  public int requiredApprovals() {
+    return requiresSecondApprover ? 2 : 1;
+  }
+
+  /** The members who may approve. */
+  public Set<String> approvers() {
+    return members.stream()
+        .filter(Member::isApprover)
+        .map(Member::subject)
+        .collect(Collectors.toUnmodifiableSet());
   }
 
   /** The member with this subject, if they belong to the project. */

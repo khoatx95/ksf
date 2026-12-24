@@ -17,6 +17,11 @@ final class ToolAnswers {
     answer.put("claimId", task.claim().claimId().value());
     answer.put("claimExpiresAt", task.claim().expiresAt().toString());
     answer.put("task", instructions(task.specVersion(), designStages));
+    String rejection = task.rejection();
+    if (rejection != null) {
+      // What the approver wrote: their answers and what to change (PRD-006 FR-007, FR-008).
+      answer.put("rejection", UntrustedContent.mark("approver rejection", rejection));
+    }
     answer.put("files", task.files());
     answer.put("resources", task.files().stream().map(FactoryResources::uri).toList());
     return answer;

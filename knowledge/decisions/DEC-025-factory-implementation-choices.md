@@ -9,7 +9,7 @@ each entry is in force until the owner changes it.
 - Status: decided
 - Conflict / relationship IDs: none unless an entry names one
 - Opened: 2026-12-22
-- Decided: 2026-12-22
+- Decided: 2026-12-22; entries from PRD-006 on: 2026-12-24 and later
 - Decision maker: Claude, under the repository owner's instruction of 2026-12-22 below; **awaiting the
   owner's review**
 - Supersedes / superseded by: none
@@ -20,7 +20,11 @@ The repository asks for the owner's decision before an unresolved choice is impl
 instructed on 2026-12-22: "Implement for all prds. Once each prd implementation is done, commit and
 push. Go ahead with your suggestions then record for my review afterward".
 
-The instruction covers choices of design and scope. It does not cover spending, publishing outside
+For PRD-006 to PRD-014 the owner instructed on 2026-12-24: "Implement turn by turn for prd 006-014.
+Commit and push once each prd is done. Go ahead with your suggestion and record decisions along the
+way".
+
+Both instructions cover choices of design and scope. They do not cover spending, publishing outside
 this repository, using an account or credential, or deleting anything that is not the session's own.
 
 ## Where
@@ -41,7 +45,7 @@ Each entry gives the choice and what else was possible.
 | ID | Choice | Alternatives |
 |---|---|---|
 | 003-1 | The steps are stubs that pass: checking a submission leads to approval, delivery completes the run. An agent's claim and submission exist as use cases without endpoints until PRD-004 and PRD-005 | A debugging endpoint that fires any event |
-| 003-2 | `POST .../runs/{run}/approval` asks only for the `APPROVER` role until PRD-006 adds the passkey confirmation; the feature is off by default | No approval endpoint until PRD-006, leaving PRD-003 AC-001 untested over HTTP |
+| 003-2 | `POST .../runs/{run}/approval` asks only for the `APPROVER` role until PRD-006 adds the passkey confirmation; the feature is off by default. Replaced by 006-2 | No approval endpoint until PRD-006, leaving PRD-003 AC-001 untested over HTTP |
 | 003-3 | Developers start runs; developers and administrators stop them; approvers approve; members read | Administrators only for stopping |
 | 003-4 | A failed attempt of a step is an error, a worker that stopped responding, or work sent back to the agent; a person's rejection is none | Count only errors and dead workers |
 | 003-5 | Lease 60 s renewed every 15 s for at most 20 minutes of one step, idle poll 1 s, retry after 2 s; `factory.runs.worker` turns the worker off on an instance | A database-side lock held for the whole step |
@@ -82,6 +86,23 @@ Each entry gives the choice and what else was possible.
 | 005-7 | Specs and designs are immutable rows in PostgreSQL, numbered per project like inputs | Object storage, as for artifacts |
 | 005-8 | Agents read submissions through `read_files`; REST endpoints for people come with the console of PRD-006 | Add the endpoints now |
 | 005-9 | A refused submission uses none of the 3 attempts of a step: nothing was handed to the factory | Count it, and pause a run whose agent keeps failing |
+
+### PRD-006: web console and design approval
+
+| ID | Choice | Alternatives |
+|---|---|---|
+| 006-1 | Passkey registrations and assertions are verified with WebAuthn4J (`webauthn4j-core`, Apache-2.0); `com.webauthn4j` is added to the approved dependency groups | Spring Security's passkey support, which needs its own login session (DEC-021 keeps none); own verification code |
+| 006-2 | The approval endpoint of PRD-003 (003-2) is replaced: a run is approved only with a passkey, so only while `factory.features.console` is on. With the flag off a waiting run stays waiting | Keep the role-only approval beside it, which would bypass FR-004 |
+| 006-3 | A decision's challenge is a random nonce followed by SHA-256 of nonce, run, decision and design digest, so the signature itself names what was decided; the signed data is kept with the decision | A random challenge bound to the content only in the database |
+| 006-4 | Deciding and every passkey operation accept only tokens whose `azp` is the console's client | Accept any REST token of the audience, which lets a script use a stolen command-line token |
+| 006-5 | "An authentication at most 5 minutes old" is the token's `auth_time` | Ask the provider with each request |
+| 006-6 | A confirmation requires user verification; attestation is not asked for; at most 10 passkeys per person; a removed passkey stays as a row | Require attestation and a list of allowed authenticators |
+| 006-7 | Approvals count only from people who are approvers at the time of the deciding one | Count every recorded approval |
+| 006-8 | "Previously approved" is the project's latest design that completed an approval; "since your last review" is the latest design the reviewer approved or rejected | Record every opening of the review page |
+| 006-9 | Breaking changes are found by the factory's own comparison of operations, parameters, bodies and schemas, and of changed migrations; the review also shows the whole difference | Run openapi-diff, a Node or Java tool with its own parser, inside the service |
+| 006-10 | The console is React with `oidc-client-ts` (tokens in memory only) and `diff`, built by Vite, kept in `services/factory/console` and served by `factory` itself under `/console/` with a strict Content-Security-Policy. It has no member management: the API does that | A separate service or web server for the console |
+| 006-11 | The console's browser test runs with the deployed tests in the installed Chrome with a virtual authenticator; an agent in the same test submits the design over MCP | Test the console against a mocked API only |
+| 006-12 | The console's address is `http://localhost:<port>` locally, since passkeys need a host name; the Keycloak client `factory-console` is in the realm file, which an existing realm does not import again (see the runbook) | Change the realm of an existing deployment from the delivery script |
 
 ## Trade-offs
 

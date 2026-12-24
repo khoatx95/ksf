@@ -7,7 +7,6 @@ import com.kbi.factory.application.model.query.ListRunsQuery;
 import com.kbi.factory.application.model.query.RunHistoryQuery;
 import com.kbi.factory.application.model.result.RunHistoryPage;
 import com.kbi.factory.application.model.result.RunPage;
-import com.kbi.factory.application.port.in.ApproveRunUseCase;
 import com.kbi.factory.application.port.in.GetRunUseCase;
 import com.kbi.factory.application.port.in.ListRunsUseCase;
 import com.kbi.factory.application.port.in.ReadRunHistoryUseCase;
@@ -21,7 +20,6 @@ import com.kbi.factory.domain.exception.InputVersionNotFoundException;
 import com.kbi.factory.domain.exception.RunNotFoundException;
 import com.kbi.factory.domain.model.AuditAction;
 import com.kbi.factory.domain.model.AuditEvent;
-import com.kbi.factory.domain.model.FactoryStep;
 import com.kbi.factory.domain.model.ProjectId;
 import com.kbi.factory.domain.model.Run;
 import com.kbi.factory.domain.model.RunEvent;
@@ -36,8 +34,7 @@ public final class RunService
         GetRunUseCase,
         ListRunsUseCase,
         ReadRunHistoryUseCase,
-        StopRunUseCase,
-        ApproveRunUseCase {
+        StopRunUseCase {
 
   /** A stop that meets a concurrent change reads the run again this often. */
   private static final int STOP_ATTEMPTS = 5;
@@ -135,18 +132,6 @@ public final class RunService
       }
     }
     throw last;
-  }
-
-  @Override
-  public Run approve(Caller caller, ProjectId projectId, RunId runId) {
-    access.requireApprover(caller, projectId);
-    return changes.apply(
-        RunChanges.Change.of(
-                require(projectId, runId),
-                RunEvent.APPROVE,
-                caller.subject(),
-                AuditAction.RUN_APPROVED)
-            .queueing(FactoryStep.DELIVER));
   }
 
   private Run require(ProjectId projectId, RunId runId) {

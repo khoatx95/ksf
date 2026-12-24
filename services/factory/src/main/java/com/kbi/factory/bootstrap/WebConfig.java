@@ -8,7 +8,6 @@ import com.kbi.factory.adapter.in.web.error.InputExceptionHandler;
 import com.kbi.factory.adapter.in.web.error.ProblemWriter;
 import com.kbi.factory.adapter.in.web.error.RunExceptionHandler;
 import com.kbi.factory.adapter.in.web.filter.RequestSizeLimitFilter;
-import com.kbi.factory.application.port.in.ApproveRunUseCase;
 import com.kbi.factory.application.port.in.CreateProjectUseCase;
 import com.kbi.factory.application.port.in.GetProjectUseCase;
 import com.kbi.factory.application.port.in.GetRunUseCase;
@@ -66,9 +65,8 @@ class WebConfig {
       GetRunUseCase getRun,
       ListRunsUseCase listRuns,
       ReadRunHistoryUseCase readHistory,
-      StopRunUseCase stopRun,
-      ApproveRunUseCase approveRun) {
-    return new RunController(startRun, getRun, listRuns, readHistory, stopRun, approveRun);
+      StopRunUseCase stopRun) {
+    return new RunController(startRun, getRun, listRuns, readHistory, stopRun);
   }
 
   @Bean

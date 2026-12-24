@@ -147,6 +147,39 @@ def identity_clients(sh, env, project, identity):
     return created
 
 
+def identity_users(sh, env, project, identity):
+    """Creates the people of the browser tests in the throwaway stack's Keycloak, after
+    identity_clients signed in, and returns their passwords by name. The passwords travel on
+    stdin."""
+    created = {}
+    for name in identity.get("users", []):
+        created[name] = secrets.token_urlsafe(32)
+        user = {"username": name, "enabled": True, "emailVerified": True, "email": f"{name}@example.test",
+                "firstName": "End", "lastName": "To end",
+                "credentials": [{"type": "password", "value": created[name], "temporary": False}]}
+        script = (f"/opt/keycloak/bin/kcadm.sh create users -r {identity['realm']} -f - "
+                  "--config /tmp/kcadm.config")
+        deliver.compose(sh, env, "exec", "-T", identity["container"], "bash", "-c", script,
+                        input=json.dumps(user), project=project)
+    return created
+
+
+def console_tests(service, users, env):
+    """The browser tests of a service's web console (services/<name>/console), in the installed
+    Chrome with a virtual authenticator. The console is opened by the name "localhost": passkeys
+    need a host name."""
+    console = REPO / "services" / service / "console"
+    if not (console / "e2e").is_dir() or not users:
+        return []
+    name, password = next(iter(users.items()))
+    env = {**env, "CONSOLE_E2E_URL": f"http://localhost:{settings(service)['port']}",
+           "CONSOLE_E2E_USER": name, "CONSOLE_E2E_PASSWORD": password}
+    for command in (["npm", "ci", "--no-audit", "--no-fund"], ["npx", "--no-install", "playwright", "test"]):
+        if run(command, env=env, cwd=console).returncode != 0:
+            return ["console tests"]
+    return []
+
+
 def access_token(identity, clients):
     """A token of the first test caller, for the suites that send one header with every request."""
     name = next(iter(identity["clients"]))
@@ -309,7 +342,9 @@ def test_service(service, image, everything, keep, previous=None):
                 caller = name.removeprefix("e2e-").upper().replace("-", "_")
                 e2e[f"{prefix}_{caller}_CLIENT_ID"] = name
                 e2e[f"{prefix}_{caller}_CLIENT_SECRET"] = secret
+        users = identity_users(sh, env, project, identity) if identity else {}
         failed += end_to_end(service, e2e)
+        failed += console_tests(service, users, e2e)
         # Fuzzing and the scan send arbitrary requests, so they run after the workflows.
         if everything:
             token = access_token(identity, clients) if identity else None

@@ -1,10 +1,14 @@
 # Settings shared by every environment; environments differ only through environment variables
 # (SPRING_DATASOURCE_*, SPRING_FLYWAY_*, FACTORY_SECURITY_*, FACTORY_FEATURES_*, FACTORY_STORAGE_*,
-# FACTORY_RUNS_*, FACTORY_SUBMISSIONS_*, FACTORY_MCP_*, FACTORY_IDENTITY_*)
+# FACTORY_RUNS_*, FACTORY_SUBMISSIONS_*, FACTORY_MCP_*, FACTORY_IDENTITY_*, FACTORY_CONSOLE_*)
 # (DEC-013 K11 Q13c).
 spring:
   application:
     name: factory
+  web:
+    resources:
+      # Only the console's files are served, and only with its flag (ConsoleConfig).
+      add-mappings: false
   ai:
     mcp:
       server:
@@ -103,6 +107,7 @@ factory:
     runs: false
     mcp: false
     design-stages: false
+    console: false
   runs:
     # Only an operator changes these two limits (DEC-019): FACTORY_RUNS_MAX_ATTEMPTS, _MAX_ACTIVE.
     max-attempts: 3

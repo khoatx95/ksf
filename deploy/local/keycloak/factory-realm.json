@@ -36,6 +36,36 @@
       ]
     },
     {
+      "clientId": "factory-console",
+      "name": "factory web console",
+      "description": "People sign in with the authorization code flow and PKCE (PRD-006, DEC-021).",
+      "enabled": true,
+      "publicClient": true,
+      "consentRequired": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "redirectUris": ["${KEYCLOAK_FACTORY_CONSOLE_URL}/console/"],
+      "webOrigins": ["${KEYCLOAK_FACTORY_CONSOLE_URL}"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${KEYCLOAK_FACTORY_CONSOLE_URL}/console/"
+      },
+      "protocolMappers": [
+        {
+          "name": "factory-api audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "factory-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
       "clientId": "factory-agent",
       "name": "factory agents",
       "description": "The pre-registered public client of agents: authorization code with PKCE (DEC-020).",

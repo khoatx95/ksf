@@ -241,6 +241,11 @@ class JobServiceTest {
     }
 
     @Override
+    public Optional<RunTransition> latest(RunId runId, RunEvent event) {
+      return Optional.empty();
+    }
+
+    @Override
     public void runStarted() {
       throw new UnsupportedOperationException("the worker starts no run");
     }

@@ -8,6 +8,7 @@ import com.kbi.factory.application.port.out.SubmissionStore;
 import com.kbi.factory.domain.model.AuditEvent;
 import com.kbi.factory.domain.model.Content;
 import com.kbi.factory.domain.model.DesignDocument;
+import com.kbi.factory.domain.model.DesignRevision;
 import com.kbi.factory.domain.model.ProjectId;
 import com.kbi.factory.domain.model.Run;
 import com.kbi.factory.domain.model.RunId;
@@ -66,6 +67,11 @@ final class InMemorySubmissions implements SubmissionStore, SubmissionReader {
   @Override
   public OptionalInt latestDesign(RunId runId) {
     return OptionalInt.empty();
+  }
+
+  @Override
+  public Optional<DesignRevision> findDesign(ProjectId projectId, int version) {
+    return Optional.empty();
   }
 
   @Override

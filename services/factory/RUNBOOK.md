@@ -47,6 +47,15 @@ docker start kbi-local-keycloak-db-1 kbi-local-factory-db-1 kbi-local-factory-st
 The realm is imported only when it does not exist: a change to
 `deploy/local/keycloak/factory-realm.json` does not change a running installation.
 
+### Open the web console
+
+Open `http://localhost:18100/console/` (not `127.0.0.1`: passkeys need a host name) and sign in as a
+user of the realm `factory`. Before the first approval, add a passkey on the page Passkeys; if the
+sign-in is older than 5 minutes the page asks to sign in again.
+
+A person who lost every passkey signs in again and adds a new one. To take away a lost passkey's
+use, remove it on the same page.
+
 ### Connect an agent
 
 1. A project member with the role `DEVELOPER` or `ADMINISTRATOR` asks for access:
@@ -82,6 +91,22 @@ kc add-roles -r factory --uusername service-account-factory-provisioner \
   --cclientid realm-management --rolename manage-clients
 ```
 
+### Upgrade a realm created before the console
+
+A realm imported before PRD-006 lacks the client `factory-console`. Create it once, from the
+repository root:
+
+```sh
+kc() { docker exec -i kbi-local-keycloak-1 /opt/keycloak/bin/kcadm.sh "$@" --config /tmp/kcadm.config; }
+docker exec kbi-local-keycloak-1 sh -c 'KC_CLI_PASSWORD="$KEYCLOAK_ADMIN_PASSWORD" /opt/keycloak/bin/kcadm.sh \
+  config credentials --server http://127.0.0.1:8080 --realm master --user admin --config /tmp/kcadm.config'
+python3 -c 'import json
+realm = json.load(open("deploy/local/keycloak/factory-realm.json"))
+client = next(c for c in realm["clients"] if c["clientId"] == "factory-console")
+print(json.dumps(client).replace("${KEYCLOAK_FACTORY_CONSOLE_URL}", "http://localhost:18100"))' \
+  | kc create clients -r factory -f -
+```
+
 ## Health and diagnostics
 
 - Health: `curl http://127.0.0.1:18100/actuator/health` (only health is exposed).
@@ -91,7 +116,8 @@ kc add-roles -r factory --uusername service-account-factory-provisioner \
 - Metrics and SLO alerts: Prometheus at `http://127.0.0.1:19090`, job `kbi/factory`; business
   counters `kbi.factory.projects.created`, `kbi.factory.access.denied`,
   `kbi.factory.specs.versions`, `kbi.factory.artifacts.bytes`, `kbi.factory.mcp.calls`,
-  `kbi.factory.claims.expired` and `kbi.factory.submissions.accepted` and `.rejected` (by `kind`).
+  `kbi.factory.claims.expired`, `kbi.factory.submissions.accepted` and `.rejected` (by `kind`),
+  `kbi.factory.approvals.granted` and `.rejected`.
 - Retention: the log message `deleted expired artifact content` counts what a run deleted;
   `expired artifact content not deleted; the next run retries` names what it could not.
 - Who changed a project (there is no API for it yet):
@@ -107,6 +133,8 @@ kc add-roles -r factory --uusername service-account-factory-provisioner \
 | Symptom | Cause and remedy |
 |---|---|
 | Every request answers 401 | The token is expired (5 minutes), or its issuer is not `http://127.0.0.1:18180/realms/factory`: ask for a new token from that address, not from `localhost`. |
+| The console's sign-in ends at Keycloak with "Invalid parameter: redirect_uri" | The realm lacks the console's client, or the console was opened at another address than `http://localhost:18100`. |
+| "Passkey was not accepted" | The challenge is older than 5 minutes or already used, the passkey was removed, or the console was opened at another address than the configured one: try again. |
 | 401 only after Keycloak was reinstalled | New signing keys: restart `factory`. |
 | 404 for a project that exists | The caller is not a member of it. |
 | 404 on every `/v1/projects` request | `FACTORY_FEATURES_PROJECTS` is not `true`. |

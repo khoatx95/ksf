@@ -24,6 +24,7 @@ import com.kbi.factory.domain.model.RunClaim;
 import com.kbi.factory.domain.model.RunEvent;
 import com.kbi.factory.domain.model.RunId;
 import com.kbi.factory.domain.model.RunState;
+import com.kbi.factory.domain.model.RunTransition;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -180,6 +181,8 @@ public final class ClaimService
                   .designFiles(run.projectId(), version)
                   .forEach(file -> files.add(ProjectFilePath.design(version, file))));
     }
-    return new AgentTask(run, claim, files, specVersion);
+    String rejection =
+        ports.runs().latest(run.id(), RunEvent.REJECT).map(RunTransition::note).orElse(null);
+    return new AgentTask(run, claim, files, specVersion, rejection);
   }
 }

@@ -132,6 +132,13 @@ public final class RunStoreAdapter implements RunStore {
   }
 
   @Override
+  public Optional<RunTransition> latest(RunId runId, RunEvent event) {
+    return transitions
+        .findFirstByIdRunIdAndEventNameOrderByIdTransitionNumberDesc(runId.value(), event.name())
+        .map(RunMapper::toTransition);
+  }
+
+  @Override
   public List<Run> list(ProjectId projectId, int beforeNumber, int limit) {
     return runs
         .findByProjectIdAndRunNumberLessThanOrderByRunNumberDesc(

@@ -1,10 +1,19 @@
 # Built from the repository root: docker build -f services/factory/Dockerfile .
 # (DEC-013 K24 Q1, K34: a distroless base with a Java 21 runtime that jlink builds.)
+# The web console (PRD-006), which the application serves from its class path.
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS console
+WORKDIR /console
+COPY services/factory/console/package.json services/factory/console/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY services/factory/console/ ./
+RUN npm run build
+
 FROM eclipse-temurin:21-jdk@sha256:a23dfdaf46f0fed2a5332565fe504fc02cfe0149ca68f6a58722ab96020cf68d AS build
 WORKDIR /repo
 COPY config/maven/ config/maven/
 COPY deploy/container/ deploy/container/
 COPY services/factory/ services/factory/
+COPY --from=console /console/dist/ services/factory/src/main/resources/console/
 WORKDIR /repo/services/factory
 # Tests run before delivery (scripts/verify-local.py and CI), not inside the image build.
 RUN ./mvnw --batch-mode --no-transfer-progress package -DskipTests \

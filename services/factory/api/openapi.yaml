@@ -1,17 +1,18 @@
 openapi: 3.0.3
 info:
   title: factory API
-  version: 1.3.0
+  version: 1.4.0
   description: >-
     Projects of the AI Software Factory (PRD-001), the versioned inputs of a project (PRD-002),
     the runs that turn an input into software (PRD-003) and what people do about the agents that work
-    on those runs (PRD-004). The agents themselves use the MCP server, which this contract does not
-    describe.
+    on those runs (PRD-004), and the review and approval of designs in the web console (PRD-006).
+    The agents themselves use the MCP server, which this contract does not describe.
     Every request needs an access token from the single sign-on provider. A project the caller does
     not belong to answers exactly like a missing one. The project endpoints exist only while
     factory.features.projects is on, the input endpoints only while factory.features.specs is on, the
     run endpoints only while factory.features.runs is on, the agent endpoints only while
-    factory.features.mcp is on.
+    factory.features.mcp is on, the review, decision and passkey endpoints only while
+    factory.features.console is on. Deciding and passkeys accept only tokens issued to the console.
   contact:
     name: factory maintainers
     url: https://github.com/khoatx95/ksf
@@ -29,6 +30,10 @@ tags:
     description: The pipeline runs of a project.
   - name: agents
     description: The access of agents to a project and their claims on runs.
+  - name: decisions
+    description: What a person reads before deciding on a design, and the decision.
+  - name: passkeys
+    description: The passkeys a person confirms decisions with.
 paths:
   /v1/projects:
     post:
@@ -504,24 +509,59 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
-  /v1/projects/{projectId}/runs/{runId}/approval:
+  /v1/projects/{projectId}/runs/{runId}/review:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [decisions]
+      operationId: reviewDesign
+      summary: Read the design of a run for a decision
+      description: >-
+        Members of the project only. The latest design of the run with its spec, its approvals, and
+        what it breaks of the previously approved design and of the one the caller last decided on.
+      responses:
+        '200':
+          description: The design and what to compare it with.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/projects/{projectId}/runs/{runId}/decision-challenges:
     parameters:
       - $ref: '#/components/parameters/ProjectId'
       - $ref: '#/components/parameters/RunId'
     post:
-      tags: [runs]
-      operationId: approveRun
-      summary: Approve what a run waits on
-      description: Approvers of the project only, while the run waits for approval.
-      x-idempotency: natural-key
-      x-idempotency-reason: 'Only a waiting run is approved: a repeated request answers 409.'
+      tags: [decisions]
+      operationId: startDecision
+      summary: Get the passkey challenge for one decision
+      description: >-
+        Approvers of the project only, with a console token, while the run waits for approval. The
+        challenge is bound to the run, the decision and the digest, works once and expires after five
+        minutes.
+      x-idempotency: repeatable
+      x-idempotency-reason: Every request issues a new challenge and changes no run.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionChallenge'
       responses:
         '200':
-          description: The run, now running in the factory.
+          description: What the browser signs.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Run'
+                $ref: '#/components/schemas/DecisionOptions'
         '400':
           $ref: '#/components/responses/InvalidRequest'
         '401':
@@ -532,6 +572,222 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/projects/{projectId}/runs/{runId}/approval:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/RunId'
+    post:
+      tags: [decisions]
+      operationId: approveRun
+      summary: Approve the design a run waits on
+      description: >-
+        Approvers of the project only, with a console token and a passkey signature over a challenge
+        of this decision. Refused while the spec has an unanswered question. A project that requires
+        a second approver proceeds when two different approvers approved the same digest.
+      x-idempotency: natural-key
+      x-idempotency-reason: 'A challenge works once: a repeated request answers 403 or 409.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Approval'
+      responses:
+        '200':
+          description: The run and its approvals.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Decision'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/projects/{projectId}/runs/{runId}/rejection:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/RunId'
+    post:
+      tags: [decisions]
+      operationId: rejectRun
+      summary: Reject the design a run waits on
+      description: >-
+        Approvers of the project only, with a console token and a passkey signature over a challenge
+        of this decision. The agent gets the reason with its next task.
+      x-idempotency: natural-key
+      x-idempotency-reason: 'Only a waiting run is rejected: a repeated request answers 403 or 409.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Rejection'
+      responses:
+        '200':
+          description: The run, waiting for an agent again.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Decision'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/passkeys:
+    get:
+      tags: [passkeys]
+      operationId: listPasskeys
+      summary: List the caller's passkeys
+      description: With a console token.
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Page size.
+        - name: cursor
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 16
+            pattern: '^[A-Za-z0-9_-]+$'
+          description: The nextCursor of the previous page.
+      responses:
+        '200':
+          description: One page of passkeys, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyPage'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    post:
+      tags: [passkeys]
+      operationId: registerPasskey
+      summary: Add the passkey the browser created
+      description: >-
+        With a console token of a sign-in of the last five minutes. Only the public key and the
+        credential ID are stored.
+      x-idempotency: natural-key
+      x-idempotency-reason: 'A challenge works once, so a repeated request stores nothing.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterPasskey'
+      responses:
+        '201':
+          description: The passkey was added.
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Path of the new passkey.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Passkey'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/passkeys/challenges:
+    post:
+      tags: [passkeys]
+      operationId: startPasskeyRegistration
+      summary: Get the challenge for a new passkey
+      description: With a console token of a sign-in of the last five minutes.
+      x-idempotency: repeatable
+      x-idempotency-reason: Every request issues a new challenge and adds no passkey.
+      responses:
+        '200':
+          description: What the browser creates a passkey from.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyOptions'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/passkeys/{passkeyId}:
+    parameters:
+      - name: passkeyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: Identifier of the passkey.
+    delete:
+      tags: [passkeys]
+      operationId: removePasskey
+      summary: Remove one of the caller's passkeys
+      description: With a console token of a sign-in of the last five minutes.
+      responses:
+        '204':
+          description: The passkey was removed.
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
   /v1/projects/{projectId}/agent-access:
@@ -897,7 +1153,9 @@ components:
         note:
           type: string
           maxLength: 4000
-          description: What an agent wrote when it reported a problem; absent otherwise.
+          description: >-
+            What an agent wrote when it reported a problem, or an approver when they rejected; absent
+            otherwise.
     RunHistory:
       type: object
       required: [items]
@@ -949,3 +1207,269 @@ components:
         traceId:
           type: string
           description: Correlation ID of the request.
+    Review:
+      type: object
+      required: [run, design, unansweredQuestions, approvals, requiredApprovals]
+      properties:
+        run:
+          $ref: '#/components/schemas/Run'
+        design:
+          $ref: '#/components/schemas/Design'
+        unansweredQuestions:
+          type: array
+          items:
+            type: string
+        approvals:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/GivenApproval'
+        requiredApprovals:
+          type: integer
+          format: int32
+          minimum: 1
+        approved:
+          $ref: '#/components/schemas/Comparison'
+        lastReviewed:
+          $ref: '#/components/schemas/Comparison'
+    Design:
+      type: object
+      required: [version, specVersion, digest, spec, contract, migrations]
+      properties:
+        version:
+          type: integer
+          format: int32
+          minimum: 1
+        specVersion:
+          type: integer
+          format: int32
+          minimum: 1
+        digest:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: SHA-256 digest of the design that is decided on.
+        spec:
+          type: object
+          description: The spec as the agent submitted it.
+        contract:
+          type: string
+          description: The OpenAPI document of the design.
+        migrations:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/Migration'
+    Migration:
+      type: object
+      required: [path, sql]
+      properties:
+        path:
+          type: string
+        sql:
+          type: string
+    GivenApproval:
+      type: object
+      required: [approver, approvedAt]
+      properties:
+        approver:
+          type: string
+          maxLength: 255
+        approvedAt:
+          type: string
+          format: date-time
+    Comparison:
+      type: object
+      required: [design, breakingChanges]
+      properties:
+        design:
+          $ref: '#/components/schemas/Design'
+        breakingChanges:
+          type: array
+          maxItems: 1000
+          items:
+            $ref: '#/components/schemas/BreakingChange'
+    BreakingChange:
+      type: object
+      required: [location, description]
+      properties:
+        location:
+          type: string
+        description:
+          type: string
+    DecisionChallenge:
+      type: object
+      additionalProperties: false
+      required: [decision, digest]
+      properties:
+        decision:
+          type: string
+          enum: [APPROVE, REJECT]
+        digest:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: SHA-256 digest of the design that is decided on.
+    DecisionOptions:
+      type: object
+      required: [challengeId, challenge, relyingPartyId, allowedCredentialIds]
+      properties:
+        challengeId:
+          type: string
+          format: uuid
+        challenge:
+          type: string
+        relyingPartyId:
+          type: string
+        allowedCredentialIds:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            maxLength: 1400
+    Assertion:
+      type: object
+      description: An authenticator's signature; the values are base64url.
+      additionalProperties: false
+      required: [credentialId, clientDataJson, authenticatorData, signature]
+      properties:
+        credentialId:
+          type: string
+          minLength: 1
+          maxLength: 1400
+          pattern: '^[A-Za-z0-9_-]+$'
+        clientDataJson:
+          type: string
+          minLength: 1
+          maxLength: 8192
+          pattern: '^[A-Za-z0-9_-]+$'
+        authenticatorData:
+          type: string
+          minLength: 1
+          maxLength: 8192
+          pattern: '^[A-Za-z0-9_-]+$'
+        signature:
+          type: string
+          minLength: 1
+          maxLength: 1400
+          pattern: '^[A-Za-z0-9_-]+$'
+    Approval:
+      type: object
+      additionalProperties: false
+      required: [digest, challengeId, assertion]
+      properties:
+        digest:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: SHA-256 digest of the design that is decided on.
+        challengeId:
+          type: string
+          format: uuid
+        assertion:
+          $ref: '#/components/schemas/Assertion'
+    Rejection:
+      type: object
+      additionalProperties: false
+      required: [digest, reason, challengeId, assertion]
+      properties:
+        digest:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: SHA-256 digest of the design that is decided on.
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 4000
+          pattern: '\S'
+        challengeId:
+          type: string
+          format: uuid
+        assertion:
+          $ref: '#/components/schemas/Assertion'
+    Decision:
+      type: object
+      required: [run, approvals, requiredApprovals]
+      properties:
+        run:
+          $ref: '#/components/schemas/Run'
+        approvals:
+          type: integer
+          format: int32
+          minimum: 0
+        requiredApprovals:
+          type: integer
+          format: int32
+          minimum: 1
+    Passkey:
+      type: object
+      required: [id, name, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 100
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: string
+          format: date-time
+    PasskeyPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Passkey'
+        nextCursor:
+          type: string
+          description: Present when more passkeys follow.
+    PasskeyOptions:
+      type: object
+      required: [challengeId, challenge, relyingPartyId, userId, excludedCredentialIds]
+      properties:
+        challengeId:
+          type: string
+          format: uuid
+        challenge:
+          type: string
+        relyingPartyId:
+          type: string
+        userId:
+          type: string
+        excludedCredentialIds:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            maxLength: 1400
+    RegisterPasskey:
+      type: object
+      additionalProperties: false
+      required: [challengeId, name, credentialId, clientDataJson, attestationObject]
+      properties:
+        challengeId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: '\S'
+        credentialId:
+          type: string
+          minLength: 1
+          maxLength: 1400
+          pattern: '^[A-Za-z0-9_-]+$'
+        clientDataJson:
+          type: string
+          minLength: 1
+          maxLength: 8192
+          pattern: '^[A-Za-z0-9_-]+$'
+        attestationObject:
+          type: string
+          minLength: 1
+          maxLength: 32768
+          pattern: '^[A-Za-z0-9_-]+$'

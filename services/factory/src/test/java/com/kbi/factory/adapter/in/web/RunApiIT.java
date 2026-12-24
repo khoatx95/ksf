@@ -9,7 +9,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.kbi.factory.application.model.identity.Caller;
 import com.kbi.factory.application.port.in.GetTaskUseCase;
-import com.kbi.factory.application.port.in.RunDueJobsUseCase;
 import com.kbi.factory.application.port.in.SubmitRunWorkUseCase;
 import com.kbi.factory.domain.model.ProjectId;
 import com.kbi.factory.domain.model.RunId;
@@ -27,12 +26,11 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
-/** The run API: starting, reading, approving and stopping runs (PRD-003). */
+/** The run API: starting, reading and stopping runs (PRD-003). */
 class RunApiIT extends ApiTest {
 
   @Autowired private GetTaskUseCase tasks;
   @Autowired private SubmitRunWorkUseCase submit;
-  @Autowired private RunDueJobsUseCase jobs;
 
   private final String admin = unique("admin");
   private final String developer = unique("dev");
@@ -144,32 +142,6 @@ class RunApiIT extends ApiTest {
   }
 
   @Test
-  void approvesOnlyWhatWaitsForApproval() throws Exception {
-    String project = project();
-    String run = startRun(project);
-
-    MvcResult early =
-        act(developer, project, run, "approval")
-            .andExpect(status().isConflict())
-            .andExpect(jsonPath("$.code").value("RUN_STATE_CONFLICT"))
-            .andReturn();
-    assertThat(violations(early)).isEmpty();
-
-    submitWork(project, run);
-    jobs.runDueJobs();
-    act(developer, project, run, "approval")
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.state").value("FACTORY_RUNNING"));
-    jobs.runDueJobs();
-
-    perform(get("/v1/projects/{id}/runs/{run}", project, run), issuer.token(developer))
-        .andExpect(jsonPath("$.state").value("COMPLETED"));
-    act(developer, project, run, "stop")
-        .andExpect(status().isConflict())
-        .andExpect(jsonPath("$.code").value("RUN_STATE_CONFLICT"));
-  }
-
-  @Test
   @Tag("AUTHZ-001")
   @Tag("AUTHZ-002")
   @Tag("AUTHZ-004")
@@ -181,7 +153,6 @@ class RunApiIT extends ApiTest {
     String run = startRun(project);
 
     start(admin, project, 1).andExpect(status().isForbidden());
-    act(admin, project, run, "approval").andExpect(status().isForbidden());
 
     String outsider = unique("outsider");
     String other = createProject(outsider);

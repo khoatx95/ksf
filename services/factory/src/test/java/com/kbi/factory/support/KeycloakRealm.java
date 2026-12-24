@@ -50,6 +50,7 @@ public final class KeycloakRealm {
           .withEnv("KC_BOOTSTRAP_ADMIN_USERNAME", "admin")
           .withEnv("KC_BOOTSTRAP_ADMIN_PASSWORD", ADMIN_PASSWORD)
           .withEnv("KEYCLOAK_FACTORY_CLIENT_SECRET", CLIENT_SECRET)
+          .withEnv("KEYCLOAK_FACTORY_CONSOLE_URL", "http://localhost:8080")
           .withEnv("JAVA_OPTS_KC_HEAP", "-Xms128m -Xmx384m")
           .withCopyFileToContainer(
               MountableFile.forHostPath(Path.of("../../deploy/local/keycloak/factory-realm.json")),

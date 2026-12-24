@@ -1,13 +1,12 @@
 package com.kbi.factory.application.port.in;
 
+import com.kbi.factory.application.model.command.ApproveCommand;
 import com.kbi.factory.application.model.identity.Caller;
-import com.kbi.factory.domain.model.ProjectId;
-import com.kbi.factory.domain.model.Run;
-import com.kbi.factory.domain.model.RunId;
+import com.kbi.factory.application.model.result.DecisionResult;
 
-/** Records that a person approved what a run waits on. */
+/** Approves the version that waits, confirmed with a passkey (PRD-006 FR-004 to FR-006). */
 public interface ApproveRunUseCase {
 
-  /** The approved run; the caller must be an approver of the project. */
-  Run approve(Caller caller, ProjectId projectId, RunId runId);
+  /** The run goes on once it has all approvals. */
+  DecisionResult approve(Caller caller, ApproveCommand command);
 }

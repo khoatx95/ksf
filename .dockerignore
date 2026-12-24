@@ -7,3 +7,4 @@
 services/*/target/
 services/*/build/
 **/node_modules/
+services/*/console/dist/

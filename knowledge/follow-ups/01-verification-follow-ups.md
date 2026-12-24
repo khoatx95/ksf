@@ -119,12 +119,11 @@ of the service that will bring those tests back.
 | [A service serves several tenants](#multi-tenancy) | 0 | 0 | 0 | 0 | 0 | 1 |
 | [A service adds a cache](#cache) | 1 | 0 | 0 | 0 | 0 | 11 |
 | [A service introduces a feature flag](#feature-flags) | 0 | 0 | 0 | 1 | 0 | 0 |
-| [A service is an OpenID Connect client, such as a browser login](#identity-federation) | 0 | 0 | 0 | 1 | 0 | 0 |
 | [An environment beyond this machine exists: a cluster, a GitOps controller, several environments or a log platform](#hosted-environment) | 4 | 0 | 0 | 3 | 0 | 0 |
 | [A service runs in an environment where load, benchmarks, metrics and fault injection can run](#load-environment) | 13 | 0 | 0 | 2 | 0 | 2 |
 | [The factory provisions services from templates or collects delivery metrics](#factory-templates) | 4 | 0 | 0 | 0 | 0 | 0 |
 | [A security vulnerability in a service is fixed and needs a regression test](#security-fix) | 0 | 0 | 0 | 0 | 1 | 0 |
-| **Total** | 40 | 3 | 7 | 23 | 1 | 88 |
+| **Total** | 40 | 3 | 7 | 22 | 1 | 88 |
 
 <a id="decision"></a>
 
@@ -341,14 +340,6 @@ of the service that will bring those tests back.
 | ID | State | Principle, constraint, test, standard, gate or pattern | Verify | Candidate tools and next step |
 |---|---|---|---|---|
 | `STD-CFG-06` | not-yet-applicable | Feature flag conventions ([10-configuration-standards.md](../../knowledge/standards/10-configuration-standards.md)) | Known flag keys, safe defaults and both branches tested | JUnit; flag configuration schema. Convention decided (DEC-066 K11 Q13d): boolean @ConfigurationProperties under <service>.features.*, default false, both branches tested (CFG-007). Applies when a service introduces a flag. |
-
-<a id="identity-federation"></a>
-
-#### A service is an OpenID Connect client, such as a browser login
-
-| ID | State | Principle, constraint, test, standard, gate or pattern | Verify | Candidate tools and next step |
-|---|---|---|---|---|
-| `STD-SEC-04` | not-yet-applicable | OpenID Connect ([04-security-standards.md](../../knowledge/standards/04-security-standards.md)) | Verify discovery, ID token validation, nonce/state for applicable flows | OpenID Foundation conformance suite; integration tests. factory is a resource server that validates the access tokens of an OpenID provider (DEC-016). Discovery, ID token and nonce or state checks apply to an OpenID Connect client, which the web console adds (PRD-006). |
 
 <a id="hosted-environment"></a>
 

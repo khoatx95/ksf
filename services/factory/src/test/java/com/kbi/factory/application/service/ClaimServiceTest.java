@@ -365,6 +365,11 @@ class ClaimServiceTest {
     }
 
     @Override
+    public Optional<RunTransition> latest(RunId runId, RunEvent event) {
+      return Optional.empty();
+    }
+
+    @Override
     public Optional<RunClaim> findById(ProjectId projectId, ClaimId claimId) {
       return claims.values().stream().filter(claim -> claim.claimId().equals(claimId)).findFirst();
     }

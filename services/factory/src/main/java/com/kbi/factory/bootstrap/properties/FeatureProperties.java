@@ -10,4 +10,5 @@ public record FeatureProperties(
     @DefaultValue("false") boolean specs,
     @DefaultValue("false") boolean runs,
     @DefaultValue("false") boolean mcp,
-    @DefaultValue("false") boolean designStages) {}
+    @DefaultValue("false") boolean designStages,
+    @DefaultValue("false") boolean console) {}

@@ -11,7 +11,9 @@ import com.kbi.factory.adapter.in.scheduling.ArtifactPurgeScheduler;
 import com.kbi.factory.adapter.in.scheduling.ClaimExpiryScheduler;
 import com.kbi.factory.adapter.in.scheduling.JobScheduler;
 import com.kbi.factory.adapter.in.web.controller.AgentController;
+import com.kbi.factory.adapter.in.web.controller.DecisionController;
 import com.kbi.factory.adapter.in.web.controller.InputController;
+import com.kbi.factory.adapter.in.web.controller.PasskeyController;
 import com.kbi.factory.adapter.in.web.controller.ProjectController;
 import com.kbi.factory.adapter.in.web.controller.RunController;
 import com.kbi.factory.support.Database;
@@ -105,6 +107,25 @@ class FeatureFlagIT {
     mvc.perform(
             delete("/v1/projects/{id}/runs/{run}/claim", id, id)
                 .header("Authorization", "Bearer " + token))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  @Tag("CFG-007")
+  void hasNoConsoleNoPasskeysAndNoApproval() throws Exception {
+    assertThat(context.getBeanNamesForType(DecisionController.class)).isEmpty();
+    assertThat(context.getBeanNamesForType(PasskeyController.class)).isEmpty();
+    String token = TokenIssuer.shared().token("admin");
+    UUID id = UUID.randomUUID();
+    mvc.perform(get("/console/config.json")).andExpect(status().isNotFound());
+    mvc.perform(get("/console/index.html")).andExpect(status().isNotFound());
+    mvc.perform(get("/v1/passkeys").header("Authorization", "Bearer " + token))
+        .andExpect(status().isNotFound());
+    mvc.perform(
+            post("/v1/projects/{id}/runs/{run}/approval", id, id)
+                .header("Authorization", "Bearer " + token)
+                .contentType("application/json")
+                .content("{}"))
         .andExpect(status().isNotFound());
   }
 }

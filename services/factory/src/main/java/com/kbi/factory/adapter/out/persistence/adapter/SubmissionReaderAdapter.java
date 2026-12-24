@@ -6,6 +6,8 @@ import com.kbi.factory.adapter.out.persistence.repository.DesignFileRepository;
 import com.kbi.factory.adapter.out.persistence.repository.DesignVersionRepository;
 import com.kbi.factory.adapter.out.persistence.repository.SpecVersionRepository;
 import com.kbi.factory.application.port.out.SubmissionReader;
+import com.kbi.factory.domain.model.ContentDigest;
+import com.kbi.factory.domain.model.DesignRevision;
 import com.kbi.factory.domain.model.ProjectId;
 import com.kbi.factory.domain.model.RunId;
 import java.nio.charset.StandardCharsets;
@@ -46,6 +48,18 @@ public final class SubmissionReaderAdapter implements SubmissionReader {
         .findFirstByRunIdOrderByIdVersionNumberDesc(runId.value())
         .map(row -> OptionalInt.of(row.getId().versionNumber()))
         .orElseGet(OptionalInt::empty);
+  }
+
+  @Override
+  public Optional<DesignRevision> findDesign(ProjectId projectId, int version) {
+    return designs
+        .findById(new VersionKey(projectId.value(), version))
+        .map(row ->
+            new DesignRevision(
+                version,
+                new RunId(row.getRunId()),
+                row.getSpecVersionNumber(),
+                new ContentDigest(row.getSha256())));
   }
 
   @Override

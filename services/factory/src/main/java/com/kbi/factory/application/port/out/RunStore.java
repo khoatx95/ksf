@@ -5,6 +5,7 @@ import com.kbi.factory.application.model.command.RunChangeCommand;
 import com.kbi.factory.domain.model.AuditEvent;
 import com.kbi.factory.domain.model.ProjectId;
 import com.kbi.factory.domain.model.Run;
+import com.kbi.factory.domain.model.RunEvent;
 import com.kbi.factory.domain.model.RunId;
 import com.kbi.factory.domain.model.RunTransition;
 import java.util.List;
@@ -31,6 +32,9 @@ public interface RunStore {
 
   /** The run of the project that has waited longest for an agent. */
   Optional<Run> oldestWaiting(ProjectId projectId);
+
+  /** The latest history entry of the run with this event. */
+  Optional<RunTransition> latest(RunId runId, RunEvent event);
 
   /** At most {@code limit} runs with a number below {@code beforeNumber}, newest first. */
   List<Run> list(ProjectId projectId, int beforeNumber, int limit);

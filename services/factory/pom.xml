@@ -26,6 +26,7 @@
     <bucket4j.version>8.23.0</bucket4j.version>
     <resilience4j.version>2.4.0</resilience4j.version>
     <wiremock.version>3.13.3</wiremock.version>
+    <webauthn4j.version>0.32.1.RELEASE</webauthn4j.version>
     <!-- The MCP SDK validates tool arguments with 3.x; openapi-request-validator needs 2.x. -->
     <json-schema-validator.version>3.0.8</json-schema-validator.version>
     <json-schema-validator-contract.version>2.0.1</json-schema-validator-contract.version>
@@ -157,6 +158,13 @@
       <groupId>io.github.resilience4j</groupId>
       <artifactId>resilience4j-circuitbreaker</artifactId>
       <version>${resilience4j.version}</version>
+    </dependency>
+
+    <!-- Verifies passkey registrations and assertions (PRD-006 FR-004). -->
+    <dependency>
+      <groupId>com.webauthn4j</groupId>
+      <artifactId>webauthn4j-core</artifactId>
+      <version>${webauthn4j.version}</version>
     </dependency>
 
     <dependency>
@@ -312,8 +320,8 @@
         <executions>
           <!-- Two class paths: the contract validator of the API tests needs another major version
                of json-schema-validator than the MCP SDK and the submission checks. The MCP tests
-               run with the version of production; the others never start the MCP server or turn
-               the design stages on. -->
+               run with the version of production, as do the console's tests, which need the design
+               stages; the others never start the MCP server or turn the design stages on. -->
           <execution>
             <goals>
               <goal>integration-test</goal>
@@ -322,6 +330,7 @@
             <configuration>
               <excludes>
                 <exclude>**/adapter/in/mcp/**</exclude>
+                <exclude>**/adapter/in/web/console/**</exclude>
               </excludes>
               <classpathDependencyExcludes>
                 <classpathDependencyExclude>com.networknt:json-schema-validator</classpathDependencyExclude>
@@ -344,6 +353,7 @@
             <configuration>
               <includes>
                 <include>**/adapter/in/mcp/*IT.java</include>
+                <include>**/adapter/in/web/console/*IT.java</include>
               </includes>
               <summaryFile>${project.build.directory}/failsafe-reports/failsafe-summary-mcp.xml</summaryFile>
             </configuration>

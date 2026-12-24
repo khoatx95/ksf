@@ -94,7 +94,7 @@ SERVICES = {
                     "FACTORY_KEYCLOAK_CLIENT_SECRET": "password"},
         "settings": {"FACTORY_FEATURES_PROJECTS": "true", "FACTORY_FEATURES_SPECS": "true",
                      "FACTORY_FEATURES_RUNS": "true", "FACTORY_FEATURES_MCP": "true",
-                     "FACTORY_FEATURES_DESIGN_STAGES": "true"},
+                     "FACTORY_FEATURES_DESIGN_STAGES": "true", "FACTORY_FEATURES_CONSOLE": "true"},
         "sbom": "/app/META-INF/sbom/application.cdx.json",
         "health": "http://127.0.0.1:18100/actuator/health",
         "smoke": ["http://127.0.0.1:18100/actuator/health/readiness"],
@@ -116,7 +116,9 @@ SERVICES = {
             "port": "28100",
             # Callers the end-to-end tests sign in as, each with its realm roles.
             "identity": {"container": "keycloak", "realm": "factory", "audience": "factory-api",
-                         "clients": {"e2e-admin": [], "e2e-user": []}},
+                         "clients": {"e2e-admin": [], "e2e-user": []},
+                         # People who sign in at the web console in the browser tests.
+                         "users": ["e2e-person"]},
         },
     },
 }

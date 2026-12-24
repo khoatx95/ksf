@@ -9,9 +9,14 @@ import org.jspecify.annotations.Nullable;
  * The work on a run that an agent now holds, with the files it may read for it.
  *
  * @param specVersion the latest spec of the run; null while it has none
+ * @param rejection what the approver wrote when they last rejected the run's design; null if never
  */
 public record AgentTask(
-    Run run, RunClaim claim, List<String> files, @Nullable Integer specVersion) {
+    Run run,
+    RunClaim claim,
+    List<String> files,
+    @Nullable Integer specVersion,
+    @Nullable String rejection) {
 
   /** Keeps its own copy of the files. */
   public AgentTask {

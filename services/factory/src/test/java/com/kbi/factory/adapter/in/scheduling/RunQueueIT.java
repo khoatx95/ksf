@@ -9,7 +9,6 @@ import com.kbi.factory.application.model.command.StartRunCommand;
 import com.kbi.factory.application.model.identity.Caller;
 import com.kbi.factory.application.model.result.ClaimedJob;
 import com.kbi.factory.application.model.result.StepOutcome;
-import com.kbi.factory.application.port.in.ApproveRunUseCase;
 import com.kbi.factory.application.port.in.GetRunUseCase;
 import com.kbi.factory.application.port.in.GetTaskUseCase;
 import com.kbi.factory.application.port.in.RenewJobLeasesUseCase;
@@ -57,7 +56,6 @@ class RunQueueIT extends ApiTest {
   @Autowired private StartRunUseCase start;
   @Autowired private GetTaskUseCase tasks;
   @Autowired private SubmitRunWorkUseCase submit;
-  @Autowired private ApproveRunUseCase approve;
   @Autowired private StopRunUseCase stop;
   @Autowired private GetRunUseCase get;
   @Autowired private RunDueJobsUseCase jobs;
@@ -372,17 +370,5 @@ class RunQueueIT extends ApiTest {
         .isZero();
     RunId id = run.id();
     assertThat(runs.find(new ProjectId(UUID.randomUUID()), id)).isEmpty();
-  }
-
-  @Test
-  void approvalQueuesTheDeliveryWhichCompletesTheRun() {
-    Run run = submitted();
-    jobs.runDueJobs();
-
-    approve.approve(developer, project, run.id());
-    jobs.runDueJobs();
-
-    assertThat(state(run)).isEqualTo(RunState.COMPLETED);
-    assertThat(jobsOf(run, "DONE")).isEqualTo(2);
   }
 }

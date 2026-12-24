@@ -9,7 +9,9 @@ moves through its states, and factory steps run from a job queue in PostgreSQL
 milestones that define them. An agent of a member does the thinking: it takes a run's task through an
 MCP server ([PRD-004](../../docs/prd/PRD-004-mcp-server-and-agent-claims.md)) and submits a
 requirements spec and a design, which are checked on arrival
-([PRD-005](../../docs/prd/PRD-005-requirements-and-design-stages.md)). Later milestones add to this service
+([PRD-005](../../docs/prd/PRD-005-requirements-and-design-stages.md)). A person then reads the design in
+the web console and approves or rejects it with a passkey
+([PRD-006](../../docs/prd/PRD-006-console-and-design-approval.md)). Later milestones add to this service
 ([roadmap](../../docs/prd/ROADMAP.md)).
 
 People sign in at a single sign-on provider over OpenID Connect; factory validates the access token
@@ -32,16 +34,16 @@ Base package `com.kbi.factory`, one Maven module,
 | `adapter.out.pipeline` | The work of the factory steps |
 | `adapter.out.client` | The client scopes of agent access, through Keycloak's admin API |
 | `adapter.out.rules` | The coding rules agents read |
-| `adapter.out.validation` | The checks of submissions; its `grammar` package is generated from `src/main/antlr4` |
+| `adapter.out.validation` | The checks of submissions and the comparison of contracts; its `grammar` package is generated from `src/main/antlr4` |
+| `adapter.out.webauthn` | The verification of passkeys, with WebAuthn4J |
 | `adapter.out.persistence` | JPA entities, repositories, the transactional stores and object storage over the S3 API |
 | `adapter.out.crypto`, `.logging`, `.metrics`, `.tracing` | SHA-256 digests, audit log lines, business counters, the trace ID |
 | `bootstrap` | Entry point, configuration, security and wiring |
 
 Data: PostgreSQL tables `project`, `project_member`, `input_sequence`, `input_version`, `artifact`,
 `run_sequence`, `pipeline_run`, `run_transition`, `run_job`, `run_step`, `run_claim`,
-`submission_sequence`, `submission_request`, `spec_version`, `design_version`, `design_file` and the
-append-only
-`audit_event`, changed only by the Flyway migrations in
+`submission_sequence`, `submission_request`, `spec_version`, `design_version`, `design_file`,
+`passkey`, `passkey_challenge`, `run_decision` and the append-only `audit_event`, changed only by the Flyway migrations in
 `src/main/resources/db/migration`; artifact content in object storage
 ([DEC-017](../../knowledge/decisions/DEC-017-factory-object-storage-and-retention.md)), under
 `projects/<project id>/artifacts/<artifact id>`.
@@ -60,7 +62,9 @@ Contract: [api/openapi.yaml](api/openapi.yaml).
 | `POST /v1/projects/{id}/runs` | Members with the role `DEVELOPER` |
 | `GET /v1/projects/{id}/runs`, `.../runs/{run}`, `.../runs/{run}/history` | Members |
 | `POST .../runs/{run}/stop` | `DEVELOPER` or `ADMINISTRATOR` |
-| `POST .../runs/{run}/approval` | `APPROVER`, while the run waits for approval |
+| `GET .../runs/{run}/review` | Members |
+| `POST .../runs/{run}/decision-challenges`, `.../approval`, `.../rejection` | `APPROVER` in the console, while the run waits for approval |
+| `GET /v1/passkeys`, `POST /v1/passkeys/challenges`, `POST /v1/passkeys`, `DELETE /v1/passkeys/{id}` | The person, in the console |
 | `PUT /v1/projects/{id}/agent-access` | `DEVELOPER` or `ADMINISTRATOR` |
 | `DELETE .../runs/{run}/claim` | `DEVELOPER` or `ADMINISTRATOR`, while an agent holds the run |
 
@@ -132,6 +136,23 @@ for a run it holds:
 - Stored versions never change. Agents read them as `spec/<version>` and
   `design/<version>/<file>`; `get_task` lists the latest ones of the run.
 
+## Console and design approval
+
+With `factory.features.console` on, which needs the design stages, people work at
+`<console public URL>/console/`. They sign in at Keycloak with the client `factory-console`
+(authorization code with PKCE; tokens stay in the browser's memory), submit inputs, follow and stop
+runs, release claims and decide on designs.
+
+- The review shows the spec with its assumptions and open questions, the contract, the migrations,
+  what breaks the previously approved design and what changed since the reviewer's last decision.
+- Approving and rejecting need the role `APPROVER`, a token of the console and a passkey signature
+  over a challenge bound to the run, the decision and the design's digest, which works once and for
+  5 minutes. A rejection needs a reason, which the agent gets with its next task.
+- A design whose spec has an unanswered question cannot be approved. A project that requires a
+  second approver proceeds when two different approvers approved the same digest.
+- Adding or removing a passkey needs a sign-in of the last 5 minutes. A person keeps at most 10.
+- With the flag off nothing approves a run.
+
 ## Artifacts and retention
 
 Artifacts (build logs and code, up to 64 MiB) have no endpoint yet: later milestones store them
@@ -172,6 +193,9 @@ storing, replacing, naming or deleting an artifact write one too.
 | `FACTORY_RUNS_CLAIM_TTL`, `_CLAIM_EXPIRY_INTERVAL` | How long a claim lasts after its holder's last call (at most 15 min); how often expired claims are ended | `15m`, `10s` |
 | `FACTORY_FEATURES_MCP` | Whether the MCP server and the agent endpoints exist; needs `FACTORY_FEATURES_RUNS` | `false` (`true` in the local deployment) |
 | `FACTORY_FEATURES_DESIGN_STAGES` | Whether agents can submit specs and designs; needs `FACTORY_FEATURES_MCP` | `false` (`true` in the local deployment) |
+| `FACTORY_FEATURES_CONSOLE` | Whether the console, the review, decisions and passkeys exist; needs `FACTORY_FEATURES_DESIGN_STAGES` | `false` (`true` in the local deployment) |
+| `FACTORY_CONSOLE_PUBLIC_URL` | Where people open the service; passkeys are bound to its host name, which cannot be an IP address | none (needed with the console) |
+| `FACTORY_CONSOLE_CLIENT_ID` | The provider's client of the console | `factory-console` |
 | `FACTORY_SUBMISSIONS_MAX_BYTES` | Largest spec, or contract with its migrations, at most 4 MiB | 1048576 |
 | `FACTORY_MCP_PUBLIC_URL` | Where agents reach the service | none (needed with MCP) |
 | `FACTORY_MCP_AUDIENCE`, `_AGENT_CLIENT_ID` | Audience of agent tokens; the public client of agents | `factory-mcp`, `factory-agent` |
@@ -194,7 +218,12 @@ Java 21 and Docker (the integration tests use PostgreSQL and SeaweedFS container
 ```sh
 cd services/factory
 ./mvnw clean verify                 # compile with NullAway, unit and integration tests
+cd console && npm ci && npm run check   # lint, types, unit tests and build of the web console
 ```
+
+The image build puts the built console on the class path; a jar built with Maven alone serves none.
+The console's browser test (`console/e2e`) runs with the deployed tests below, in an installed
+Google Chrome.
 
 From the repository root:
 

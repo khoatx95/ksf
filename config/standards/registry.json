@@ -1121,10 +1121,9 @@
         "OpenID Foundation conformance suite",
         "integration tests"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "identity-federation",
+      "state": "manual",
       "verifiers": [],
-      "applicableWhen": "factory is a resource server that validates the access tokens of an OpenID provider (DEC-016). Discovery, ID token and nonce or state checks apply to an OpenID Connect client, which the web console adds (PRD-006)."
+      "manualReview": "The web console of factory is its OpenID Connect client (PRD-006): a public client with the authorization code flow and PKCE through oidc-client-ts, which reads the discovery document and checks state. The ID token comes from the token endpoint directly (OpenID Connect Core 3.1.3.7) and only names the person on screen; the API accepts access tokens, checked by STD-SEC-05. The browser test signs in at the deployed provider (services/factory/console/e2e). No conformance suite is run. Review changes of services/factory/console/src/auth.ts."
     },
     {
       "id": "STD-SEC-05",

@@ -14,3 +14,8 @@ __pycache__/
 /target/
 # Local delivery state: the deployed and previous digest of each service (DEC-013 K24).
 /deploy/local/.state/
+# Web consoles of services: installed packages, build output and browser test results.
+/services/*/console/node_modules/
+/services/*/console/dist/
+/services/*/console/test-results/
+/services/factory/src/main/resources/console/

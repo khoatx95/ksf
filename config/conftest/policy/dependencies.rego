@@ -43,6 +43,8 @@ allowed_groups := {
 	# The ANTLR runtime of the PostgreSQL parser, and Jackson's YAML format (DEC-025 005-1, 005-2).
 	"org.antlr",
 	"tools.jackson.dataformat",
+	# WebAuthn4J verifies passkeys (DEC-025 006-1).
+	"com.webauthn4j",
 }
 
 relational_dependencies := {
