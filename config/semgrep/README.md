@@ -14,7 +14,7 @@ accepting a partial scan.
 | Rule | Principle | Detects |
 |---|---|---|
 | `kbi.java.hardcoded-secret` | Externalized Configuration, Secrets Management | A string literal assigned to a credential-like name (password, secret, token, apiKey, credential) |
-| `kbi.config.hardcoded-secret` | Same | A credential-like YAML key with a literal value rather than a `${...}` placeholder; a nested mapping, such as an OpenAPI schema property, is not a value |
+| `kbi.config.hardcoded-secret` | Same | A credential-like YAML key with a literal value rather than a `${...}` placeholder; neither a nested mapping, such as an OpenAPI schema property, nor `true` or `false` is a value |
 | `kbi.properties.hardcoded-secret` | Same | The same, in `.properties` files |
 | `kbi.java.sensitive-data-in-logs` | Sensitive Data Protection | A credential-like value passed to `log`/`logger` `trace`/`debug`/`info`/`warn`/`error` |
 | `kbi.java.sql-injection` | Input Sanitization ([DEC-008](../../knowledge/decisions/DEC-008-security-quality-gates.md) Q4, INPUT-06) | SQL built by concatenation, `String.format` or `formatted` and passed to `JdbcTemplate`, `JdbcClient`, JPA or JDBC query methods, directly or through a local variable |

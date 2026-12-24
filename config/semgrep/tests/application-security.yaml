@@ -24,3 +24,5 @@ spring:
     user:
       # ruleid: kbi.config.hardcoded-secret
       password: admin
+      # ok: kbi.config.hardcoded-secret
+      persist-credentials: false
