@@ -465,7 +465,9 @@ class McpIT {
         rest("PUT", "/v1/projects/" + project + "/agent-access", developer);
 
     assertThat(response.statusCode()).isEqualTo(503);
-    assertThat(response.body()).contains("AGENT_ACCESS_UNAVAILABLE").doesNotContain("500");
+    assertThat(response.body()).contains("AGENT_ACCESS_UNAVAILABLE");
+    // The trace ID is random hexadecimal, which may hold the digits of the provider's status.
+    assertThat(response.body().replaceFirst("\"traceId\":\"[0-9a-f]+\"", "")).doesNotContain("500");
   }
 
   private int status(URI server, String token) throws Exception {
