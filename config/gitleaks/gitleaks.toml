@@ -1,5 +1,6 @@
 # Gitleaks configuration: the pinned release's default rules (config/tools/tools.json).
-# Allowlist entries need a scoped decision record (knowledge/decisions); none are approved.
+# Allowlist entries need a scoped decision record (knowledge/decisions); this file has none.
+# Approved single findings are in .gitleaksignore.
 title = "kbi-software-factory secrets"
 
 [extend]

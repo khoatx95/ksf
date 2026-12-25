@@ -4,11 +4,11 @@
 
 Decide what to do about one Gitleaks finding that is a false positive and fails CI.
 
-- Status: pending
+- Status: decided
 - Conflict / relationship IDs: none
 - Opened: 2026-12-25
-- Decided: pending
-- Decision maker: pending
+- Decided: 2026-12-25
+- Decision maker: repository owner
 - Supersedes / superseded by: none
 
 ## Why
@@ -51,9 +51,13 @@ The rest of the work does not depend on the answer.
 
 ### User decision
 
-Pending. The owner's instruction to take the recommended option covers choices of design and scope;
-this is an exception to a security check, so it is asked for, as for
-[DEC-027](DEC-027-factory-csrf-finding.md).
+On 2026-12-25 the owner answered the question with **A**: accept the single fingerprint. It is now
+the only entry of `config/gitleaks/.gitleaksignore`. The history is not rewritten.
+
+- Affected requirement: the secret gate fails on any unapproved finding
+  ([security gates](../standards/16-security-gates.md)).
+- Condition: the scope in When applies. Review the entry if the lines it names are found to hold a
+  key, or remove it if the commit leaves the history.
 
 ## Trade-offs
 

@@ -1,2 +1,4 @@
 # Approved gitleaks findings, one fingerprint each (commit:file:rule:line). Every entry needs a
 # decided record in knowledge/decisions; other findings still fail.
+# DEC-028: PEM header and footer text in a test stand-in whose key is generated at run time.
+ab4d0f6e687fdddf1871a2e166f261a7d8abf494:services/factory/src/test/java/com/kbi/factory/support/GitHubStandIn.java:private-key:95

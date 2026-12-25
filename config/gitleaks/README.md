@@ -21,4 +21,5 @@ Scope and limits:
   remove it from history. Rotate the secret, then rewrite history if it must go.
 - **Approved exceptions are single findings.** [.gitleaksignore](.gitleaksignore) lists
   fingerprints (commit, file, rule and line), each with a decided record; nothing else
-  is allowlisted. There is no entry yet.
+  is allowlisted. The one entry is
+  [DEC-028](../../knowledge/decisions/DEC-028-factory-secret-scan-false-positive.md).
