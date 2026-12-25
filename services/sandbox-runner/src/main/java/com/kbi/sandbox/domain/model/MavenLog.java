@@ -19,7 +19,7 @@ public final class MavenLog {
       Pattern.compile(
           "(-> \\[Help \\d+]|\\[Help \\d+]|To see the full stack trace|Re-run Maven"
               + "|For more information|After correcting the problems|mvn <args>"
-              + "|Please (read|refer)|See .*(surefire|failsafe)-reports|See dump files).*");
+              + "|Please (read|refer)|See \\S*(surefire|failsafe)-reports|See dump files)");
 
   private static final List<Pattern> MISSING =
       List.of(
@@ -47,7 +47,7 @@ public final class MavenLog {
         continue;
       }
       String line = raw.substring(at + ERROR.length()).replace("/tmp/work/", "").stripTrailing();
-      if (line.isBlank() || ADVICE.matcher(line.strip()).matches()) {
+      if (line.isBlank() || ADVICE.matcher(line.strip()).lookingAt()) {
         continue;
       }
       inSummary = startsSummary(line) || (inSummary && line.startsWith("   "));

@@ -159,7 +159,15 @@ public final class ContractOperationTests implements ApiTestGenerator {
       return "";
     }
     String path = URI.create(url).getPath();
-    return path == null ? "" : path.replaceAll("/+$", "");
+    return path == null ? "" : withoutTrailingSlashes(path);
+  }
+
+  private static String withoutTrailingSlashes(String path) {
+    int end = path.length();
+    while (end > 0 && path.charAt(end - 1) == '/') {
+      end--;
+    }
+    return path.substring(0, end);
   }
 
   private static String encoded(String value) {

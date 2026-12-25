@@ -18,6 +18,8 @@ class MavenLogTest {
       [ERROR] /tmp/work/src/main/java/app/Order.java:[12,8] cannot find symbol
       [ERROR]
       [ERROR] Please refer to /tmp/work/target/surefire-reports for the individual test results.
+      [ERROR] See /tmp/work/target/failsafe-reports for the individual test results.
+      [ERROR] See dump files (if any exist) [date].dump.
       [ERROR] -> [Help 1]
       [ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
       """;
