@@ -59,6 +59,7 @@ schemas, contracts, or profiles within the same service.
 | [DEC-025](DEC-025-factory-implementation-choices.md) Choices made while implementing PRD-003 to PRD-014, for review | none | `factory`: what the PRDs leave open, decided by Claude under the owner's instruction and awaiting review | decided |
 | [DEC-026](DEC-026-factory-resilience-composition.md) Factory resilience pattern composition | PAT-016, PAT-018, PAT-021 | `factory`: Retry, Circuit Breaker, Rate Limiter and Timeout on its outbound calls, MCP endpoint and job steps | decided |
 | [DEC-027](DEC-027-factory-csrf-finding.md) Accept the SonarQube Cloud CSRF finding in the factory | none | One `java:S4502` finding on `CsrfProtection` in the `factory` service | decided |
+| [DEC-028](DEC-028-factory-secret-scan-false-positive.md) Secret scan finding on the GitHub stand-in of the factory's tests | none | One Gitleaks `private-key` false positive in test support of the `factory` service | pending |
 
 Statuses: `pending` awaits a user decision; `decided` records an explicit answer;
 `superseded` links to a replacement; `withdrawn` explains why the choice is no
