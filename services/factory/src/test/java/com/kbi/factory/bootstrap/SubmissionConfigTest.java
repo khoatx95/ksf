@@ -14,7 +14,7 @@ class SubmissionConfigTest {
             new SubmissionConfig(
                 new FeatureProperties(
                     true, true, true, false, true, false, false, false, false, false, false, false,
-                    false)))
+                    false, false)))
         .withMessageContaining("factory.features.mcp");
   }
 }

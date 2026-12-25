@@ -1,6 +1,7 @@
 package com.kbi.factory.application.service;
 
 import com.kbi.factory.application.port.out.CodeStore;
+import com.kbi.factory.application.port.out.MainStore;
 import com.kbi.factory.application.port.out.ScaffoldStore;
 import com.kbi.factory.application.port.out.SubmissionChecker;
 import com.kbi.factory.application.port.out.SubmissionReader;
@@ -10,6 +11,7 @@ import com.kbi.factory.domain.model.CodeVersion;
 import com.kbi.factory.domain.model.DesignRevision;
 import com.kbi.factory.domain.model.FileChange;
 import com.kbi.factory.domain.model.Finding;
+import com.kbi.factory.domain.model.MainSnapshot;
 import com.kbi.factory.domain.model.ProjectId;
 import com.kbi.factory.domain.model.RuleScore;
 import com.kbi.factory.domain.model.RunId;
@@ -42,13 +44,16 @@ public final class CodeReviewer {
   private final ScaffoldStore scaffolds;
   private final SubmissionReader versions;
   private final SubmissionChecker checker;
+  private final MainStore main;
 
   /** Reads what a review is compared with through the ports. */
   public CodeReviewer(
       CodeStore code,
       ScaffoldStore scaffolds,
       SubmissionReader versions,
-      SubmissionChecker checker) {
+      SubmissionChecker checker,
+      MainStore main) {
+    this.main = main;
     this.code = code;
     this.scaffolds = scaffolds;
     this.versions = versions;
@@ -152,6 +157,27 @@ public final class CodeReviewer {
     List<SourceFile> now = new ArrayList<>();
     tree.forEach((path, text) -> now.add(new SourceFile(path, text)));
     before.removeAll(TestInventory.of(now));
+    before.removeAll(removedOnMain(build));
     return List.copyOf(before);
+  }
+
+  /** The tests that {@code main} lost since the run was scaffolded: the run did not delete them. */
+  private Set<String> removedOnMain(CodeBuild build) {
+    Optional<MainSnapshot> from = main.atScaffold(build.projectId(), build.runId());
+    if (from.isEmpty()) {
+      return Set.of();
+    }
+    Set<String> removed = new TreeSet<>(tests(from.get()));
+    main.latest(build.projectId(), build.runId())
+        .ifPresent(latest -> removed.removeAll(tests(latest)));
+    return removed;
+  }
+
+  private static List<String> tests(MainSnapshot snapshot) {
+    return List.copyOf(
+        TestInventory.of(
+            snapshot.files().stream()
+                .map(file -> new SourceFile(file.path(), file.text()))
+                .toList()));
   }
 }

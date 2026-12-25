@@ -6,6 +6,7 @@ import com.kbi.factory.adapter.in.web.dto.response.PasskeyPageResponse;
 import com.kbi.factory.adapter.in.web.dto.response.PasskeyResponse;
 import com.kbi.factory.adapter.in.web.mapping.CursorCodec;
 import com.kbi.factory.adapter.in.web.mapping.DecisionWebMapper;
+import com.kbi.factory.adapter.in.web.mapping.PasskeyWebMapper;
 import com.kbi.factory.adapter.in.web.security.CallerResolver;
 import com.kbi.factory.adapter.in.web.security.ConsoleCallers;
 import com.kbi.factory.application.model.command.RegisterPasskeyCommand;
@@ -83,7 +84,7 @@ public class PasskeyController {
               .orElseThrow(
                   () -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid cursor"));
     }
-    return DecisionWebMapper.toResponse(
+    return PasskeyWebMapper.toResponse(
         listPasskeys.list(CallerResolver.resolve(authentication)), from, limit);
   }
 
@@ -114,7 +115,7 @@ public class PasskeyController {
                 DecisionWebMapper.toRegistration(request),
                 console.authenticatedAt(authentication)));
     return ResponseEntity.created(URI.create("/v1/passkeys/" + passkey.id().value()))
-        .body(DecisionWebMapper.toResponse(passkey));
+        .body(PasskeyWebMapper.toResponse(passkey));
   }
 
   /** DELETE /v1/passkeys/{passkeyId}. */

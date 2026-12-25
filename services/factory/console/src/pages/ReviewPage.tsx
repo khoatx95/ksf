@@ -25,6 +25,7 @@ export function ReviewPage(props: { api: Api; projectId: string; runId: string }
           <Summary review={review.value} />
           <Decide {...props} review={review.value} decided={review.reload} />
           <Content design={review.value.design} />
+          <AgainstMain breaking={review.value.againstMain} />
           <Compared title="Against the previously approved design" with={review.value.approved} current={review.value.design} />
           <Compared title="Since your last review" with={review.value.lastReviewed} current={review.value.design} />
         </>
@@ -161,17 +162,38 @@ function Compared(props: { title: string; with: Comparison | undefined; current:
       ) : (
         <>
           <h3>Breaking changes</h3>
-          {earlier.breakingChanges.length === 0 && <p>None found.</p>}
-          <ul>
-            {earlier.breakingChanges.map((change) => (
-              <li key={`${change.location} ${change.description}`}>
-                <code>{change.location}</code>: {change.description}
-              </li>
-            ))}
-          </ul>
+          <Breaking changes={earlier.breakingChanges} />
           <Changes earlier={earlier.design} current={current} />
         </>
       )}
     </section>
+  );
+}
+
+function AgainstMain({ breaking }: { breaking: Comparison['breakingChanges'] | undefined }) {
+  if (breaking === undefined) {
+    return null;
+  }
+  return (
+    <section aria-label="Against the product on main">
+      <h2>Against the product on main</h2>
+      <h3>Breaking changes</h3>
+      <Breaking changes={breaking} />
+    </section>
+  );
+}
+
+function Breaking({ changes }: { changes: Comparison['breakingChanges'] }) {
+  if (changes.length === 0) {
+    return <p>None found.</p>;
+  }
+  return (
+    <ul>
+      {changes.map((change) => (
+        <li key={`${change.location} ${change.description}`}>
+          <code>{change.location}</code>: {change.description}
+        </li>
+      ))}
+    </ul>
   );
 }

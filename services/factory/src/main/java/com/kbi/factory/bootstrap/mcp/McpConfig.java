@@ -11,6 +11,7 @@ import com.kbi.factory.application.port.out.AuditStore;
 import com.kbi.factory.application.port.out.CodeStore;
 import com.kbi.factory.application.port.out.CodingRules;
 import com.kbi.factory.application.port.out.InputStore;
+import com.kbi.factory.application.port.out.MainStore;
 import com.kbi.factory.application.port.out.ScaffoldStore;
 import com.kbi.factory.application.port.out.SubmissionChecker;
 import com.kbi.factory.application.port.out.SubmissionReader;
@@ -91,9 +92,10 @@ class McpConfig {
       ObjectProvider<SubmissionChecker> checker,
       AccessPorts access,
       ScaffoldStore scaffolds,
-      CodeStore code) {
+      CodeStore code,
+      MainStore mainStore) {
     return new ProjectFileService(
-        inputs, submissions, rules, checker.getIfAvailable(), access, scaffolds, code);
+        inputs, submissions, rules, checker.getIfAvailable(), access, scaffolds, code, mainStore);
   }
 
   @Bean

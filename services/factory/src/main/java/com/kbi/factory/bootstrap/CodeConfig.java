@@ -2,11 +2,14 @@ package com.kbi.factory.bootstrap;
 
 import com.kbi.factory.adapter.out.persistence.adapter.CodeStoreAdapter;
 import com.kbi.factory.adapter.out.persistence.adapter.CodeUploadStoreAdapter;
+import com.kbi.factory.adapter.out.persistence.adapter.MainStoreAdapter;
 import com.kbi.factory.adapter.out.persistence.repository.AuditEventRepository;
 import com.kbi.factory.adapter.out.persistence.repository.CodeFileRepository;
 import com.kbi.factory.adapter.out.persistence.repository.CodeUploadPartRepository;
 import com.kbi.factory.adapter.out.persistence.repository.CodeUploadRepository;
 import com.kbi.factory.adapter.out.persistence.repository.CodeVersionRepository;
+import com.kbi.factory.adapter.out.persistence.repository.RunMainFileRepository;
+import com.kbi.factory.adapter.out.persistence.repository.RunMainRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunRedoRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunRepository;
 import com.kbi.factory.adapter.out.persistence.repository.SubmissionRequestRepository;
@@ -14,6 +17,7 @@ import com.kbi.factory.adapter.out.validation.JsonCodeDocumentReader;
 import com.kbi.factory.application.port.out.CodeStore;
 import com.kbi.factory.application.port.out.CodeUploadStore;
 import com.kbi.factory.application.port.out.ContentDigester;
+import com.kbi.factory.application.port.out.MainStore;
 import com.kbi.factory.application.port.out.RunStore;
 import com.kbi.factory.application.port.out.ScaffoldStore;
 import com.kbi.factory.application.port.out.SubmissionMetrics;
@@ -85,9 +89,17 @@ class CodeConfig {
       ScaffoldStore scaffolds,
       SubmissionStore submissions,
       ContentDigester digester,
-      SubmissionMetrics metrics) {
+      SubmissionMetrics metrics,
+      MainStore mainStore) {
     return new CodePorts(
-        code, uploads, new JsonCodeDocumentReader(), scaffolds, submissions, digester, metrics);
+        code,
+        uploads,
+        new JsonCodeDocumentReader(),
+        scaffolds,
+        submissions,
+        digester,
+        metrics,
+        mainStore);
   }
 
   @Bean
@@ -100,5 +112,23 @@ class CodeConfig {
       FeatureProperties features) {
     return new CodeSubmissionService(
         runs, ports, access, audit, properties.claimTtl(), features.sandbox());
+  }
+
+  @Bean
+  MainStoreAdapter mainStore(
+      RunMainRepository mains,
+      RunMainFileRepository files,
+      SubmissionRequestRepository requests,
+      CodeVersionRepository versions,
+      CodeFileRepository codeFiles,
+      RunRepository runs,
+      RunRedoRepository redos,
+      AuditEventRepository events,
+      PlatformTransactionManager transactionManager) {
+    return new MainStoreAdapter(
+        mains,
+        files,
+        new MainStoreAdapter.Rows(requests, versions, codeFiles, runs, redos, events),
+        new TransactionTemplate(transactionManager));
   }
 }

@@ -3,8 +3,6 @@ package com.kbi.factory.adapter.in.web.mapping;
 import com.kbi.factory.adapter.in.web.dto.request.AssertionRequest;
 import com.kbi.factory.adapter.in.web.dto.request.RegisterPasskeyRequest;
 import com.kbi.factory.adapter.in.web.dto.response.DecisionResponse;
-import com.kbi.factory.adapter.in.web.dto.response.PasskeyPageResponse;
-import com.kbi.factory.adapter.in.web.dto.response.PasskeyResponse;
 import com.kbi.factory.adapter.in.web.dto.response.ReviewResponse;
 import com.kbi.factory.application.model.command.PasskeyAssertion;
 import com.kbi.factory.application.model.command.PasskeyRegistrationResponse;
@@ -12,8 +10,8 @@ import com.kbi.factory.application.model.result.DecisionResult;
 import com.kbi.factory.application.model.result.DesignComparison;
 import com.kbi.factory.application.model.result.DesignReview;
 import com.kbi.factory.application.model.result.DesignSnapshot;
+import com.kbi.factory.domain.model.BreakingChange;
 import com.kbi.factory.domain.model.Content;
-import com.kbi.factory.domain.model.Passkey;
 import java.util.Base64;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -59,21 +57,6 @@ public final class DecisionWebMapper {
         decode(request.attestationObject()));
   }
 
-  /** The response body of a passkey. */
-  public static PasskeyResponse toResponse(Passkey passkey) {
-    return new PasskeyResponse(
-        passkey.id().value(), passkey.name(), passkey.createdAt(), passkey.lastUsedAt());
-  }
-
-  /** The page of passkeys that starts at {@code from}. */
-  public static PasskeyPageResponse toResponse(List<Passkey> passkeys, int from, int limit) {
-    int start = Math.min(from, passkeys.size());
-    int end = Math.min(start + limit, passkeys.size());
-    return new PasskeyPageResponse(
-        passkeys.subList(start, end).stream().map(DecisionWebMapper::toResponse).toList(),
-        end < passkeys.size() ? CursorCodec.encode(Integer.toString(end)) : null);
-  }
-
   /** The response body of a decision. */
   public static DecisionResponse toResponse(DecisionResult result) {
     return new DecisionResponse(
@@ -92,7 +75,17 @@ public final class DecisionWebMapper {
         review.requiredApprovals(),
         comparison(review.approved()),
         comparison(review.lastReviewed()),
-        review.decidable());
+        review.decidable(),
+        againstMain(review.againstMain()));
+  }
+
+  private static @Nullable List<ReviewResponse.Breaking> againstMain(
+      @Nullable List<BreakingChange> breaking) {
+    return breaking == null
+        ? null
+        : breaking.stream()
+            .map(change -> new ReviewResponse.Breaking(change.location(), change.description()))
+            .toList();
   }
 
   private static ReviewResponse.Design design(DesignSnapshot snapshot) {

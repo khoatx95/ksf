@@ -14,6 +14,7 @@ import com.kbi.factory.adapter.out.persistence.repository.SandboxRunnerRepositor
 import com.kbi.factory.application.port.out.BuildStore;
 import com.kbi.factory.application.port.out.CodeDecisionStore;
 import com.kbi.factory.application.port.out.CodeStore;
+import com.kbi.factory.application.port.out.MainStore;
 import com.kbi.factory.application.port.out.ScaffoldStore;
 import com.kbi.factory.application.service.BuildReportService;
 import com.kbi.factory.application.service.BuildStep;
@@ -108,13 +109,15 @@ class SandboxConfig {
       BuildPorts ports,
       FeatureProperties features,
       ObjectProvider<SubmissionPorts> submissions,
+      MainStore mainStore,
       Clock clock) {
     CodeReviewer reviewer = null;
     if (features.review()) {
       // Review needs the sandbox, which needs code submission and so design stages.
       SubmissionPorts specs = submissions.getObject();
       reviewer =
-          new CodeReviewer(ports.code(), ports.scaffolds(), specs.versions(), specs.checker());
+          new CodeReviewer(
+              ports.code(), ports.scaffolds(), specs.versions(), specs.checker(), mainStore);
     }
     return new SandboxWorkService(ports, clock, reviewer);
   }

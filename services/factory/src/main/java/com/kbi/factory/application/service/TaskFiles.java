@@ -2,17 +2,22 @@ package com.kbi.factory.application.service;
 
 import com.kbi.factory.application.model.result.AgentTask;
 import com.kbi.factory.application.port.out.CodeStore;
+import com.kbi.factory.application.port.out.MainStore;
 import com.kbi.factory.application.port.out.ScaffoldStore;
 import com.kbi.factory.application.port.out.SubmissionReader;
 import com.kbi.factory.domain.model.CodeFilePath;
 import com.kbi.factory.domain.model.FileChange;
+import com.kbi.factory.domain.model.MainFilePath;
+import com.kbi.factory.domain.model.MainSnapshot;
 import com.kbi.factory.domain.model.ProjectFilePath;
 import com.kbi.factory.domain.model.ProjectTree;
+import com.kbi.factory.domain.model.Reapplication;
 import com.kbi.factory.domain.model.Run;
 import com.kbi.factory.domain.model.RunClaim;
 import com.kbi.factory.domain.model.Scaffold;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
@@ -30,6 +35,7 @@ public final class TaskFiles {
   private final ScaffoldStore scaffolds;
   private final boolean designStages;
   private final @Nullable CodeStore code;
+  private final MainStore main;
 
   /**
    * Reads from the stores; {@code designStages} as PRD-005 sets it, and without a {@code code}
@@ -39,7 +45,9 @@ public final class TaskFiles {
       SubmissionReader submissions,
       ScaffoldStore scaffolds,
       boolean designStages,
-      @Nullable CodeStore code) {
+      @Nullable CodeStore code,
+      MainStore main) {
+    this.main = main;
     this.code = code;
     this.submissions = submissions;
     this.scaffolds = scaffolds;
@@ -54,25 +62,70 @@ public final class TaskFiles {
     Optional<Scaffold> scaffold = scaffolds.find(run.projectId(), run.id());
     Integer codeVersion =
         scaffold.isPresent() && code != null ? code.latestVersion(run.id()) : null;
-    scaffold.ifPresent(project -> projectFiles(run, project, codeVersion, files));
+    String returned = null;
+    if (scaffold.isPresent()) {
+      returned = projectFiles(run, scaffold.get(), codeVersion, files);
+    } else {
+      mainFiles(run, files);
+    }
     List<String> locked = scaffold.map(Scaffold::locked).orElse(List.of());
-    return new AgentTask(run, claim, files, specVersion, rejection, locked, codeVersion);
+    return new AgentTask(
+        run, claim, files, specVersion, joined(returned, rejection), locked, codeVersion);
   }
 
-  /** Adds every file of the project: under its code version once a version wrote it. */
-  private void projectFiles(
+  /** While an existing product is designed, what its {@code main} holds (PRD-014 FR-001). */
+  private void mainFiles(Run run, List<String> files) {
+    main.latest(run.projectId(), run.id())
+        .filter(MainSnapshot::isProduct)
+        .ifPresent(product ->
+            product
+                .files()
+                .forEach(file -> files.add(new MainFilePath(run.id(), file.path()).path())));
+  }
+
+  private static @Nullable String joined(@Nullable String first, @Nullable String second) {
+    if (first == null) {
+      return second;
+    }
+    return second == null ? first : first + "\n" + second;
+  }
+
+  /**
+   * Adds every file of the project: under its code version once a version wrote it. Returns what
+   * reapplying the run onto {@code main} left for the agent; null when there is nothing.
+   */
+  private @Nullable String projectFiles(
       Run run, Scaffold scaffold, @Nullable Integer codeVersion, List<String> files) {
     List<FileChange> changes =
         code == null || codeVersion == null ? List.of() : code.changes(run.id());
     Set<String> written = changes.stream().map(FileChange::path).collect(Collectors.toSet());
-    ProjectTree.of(scaffold, changes)
-        .files()
+    ProjectTree tree = ProjectTree.of(scaffold, changes);
+    tree.files()
         .keySet()
         .forEach(path ->
             files.add(
                 codeVersion != null && written.contains(path)
                     ? new CodeFilePath(codeVersion, path).path()
                     : ProjectFilePath.scaffold(run.id(), path)));
+    return codeVersion == null ? null : returned(run, tree, codeVersion);
+  }
+
+  private @Nullable String returned(Run run, ProjectTree tree, int codeVersion) {
+    List<String> marked =
+        tree.files().entrySet().stream()
+            .filter(file -> Reapplication.marked(file.getValue()))
+            .map(Map.Entry::getKey)
+            .toList();
+    if (!marked.isEmpty()) {
+      return "main changed and your code was reapplied to it. Resolve the conflicts marked in: "
+          + String.join(", ", marked)
+          + ".";
+    }
+    return codeVersion > 0 && main.reappliedVersion(run.id()) == codeVersion
+        ? "main changed and your code was reapplied to it as version "
+            + codeVersion
+            + ". Check it and submit; a change without files accepts it."
+        : null;
   }
 
   /** Adds the spec schema, spec and design of the run; returns its latest spec version. */

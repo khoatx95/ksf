@@ -64,6 +64,56 @@ final class PostgreSqlCheck {
     }
   }
 
+  /** Every statement of these migrations that does more than add to a schema. */
+  List<SubmissionError> checkAdditive(List<MigrationFile> migrations) {
+    List<SubmissionError> errors = new ArrayList<>();
+    for (MigrationFile file : migrations) {
+      CommonTokenStream tokens =
+          new CommonTokenStream(
+              lexer(
+                  CharStreams.fromString(file.sql()), new Position(file, 1, 0), new ArrayList<>()));
+      tokens.fill();
+      List<Token> code =
+          tokens.getTokens().stream()
+              .filter(token -> token.getChannel() == Token.DEFAULT_CHANNEL)
+              .toList();
+      for (List<Token> statement : split(code, PostgreSQLLexer.SEMI)) {
+        if (!AdditiveStatement.adds(statement)) {
+          Token first = statement.getFirst();
+          errors.add(
+              new SubmissionError(
+                  new Position(file, first.getLine(), first.getCharPositionInLine()).of(1, 0),
+                  "A new migration of a product may only add: create, add a column or a"
+                      + " constraint, comment, grant or insert"));
+        }
+      }
+    }
+    return errors;
+  }
+
+  /** The runs of tokens between separators that are outside brackets, the empty ones left out. */
+  static List<List<Token>> split(List<Token> tokens, int separator) {
+    List<List<Token>> parts = new ArrayList<>();
+    List<Token> current = new ArrayList<>();
+    int depth = 0;
+    for (Token token : tokens) {
+      int type = token.getType();
+      if (type == Token.EOF || (type == separator && depth == 0)) {
+        if (!current.isEmpty()) {
+          parts.add(List.copyOf(current));
+        }
+        current.clear();
+      } else {
+        current.add(token);
+        depth = Math.max(0, depth + nesting(type));
+      }
+    }
+    if (!current.isEmpty()) {
+      parts.add(List.copyOf(current));
+    }
+    return parts;
+  }
+
   /** Splits at each semicolon outside brackets; comments and white space belong to no statement. */
   private static List<Statement> statements(List<Token> tokens) {
     List<Statement> statements = new ArrayList<>();

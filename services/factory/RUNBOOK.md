@@ -265,6 +265,15 @@ completes at once. Runs already waiting stay so; stop them, or turn the flag on 
 To rotate the webhook secret, set the new `FACTORY_WEBHOOKS_SECRET`, deploy, then enter it in the
 App's settings. Webhooks refused in between only delay a look by up to five minutes.
 
+A run paused because `main` changed the contract or the migrations needs a person: redo its design
+from the console, which takes `main` afresh, or undo the change on `main` and resume. A claim that
+fails while the flag `factory.features.brownfield` is on usually means GitHub could not be read;
+the agent can ask again.
+
+To stop changing existing products, set `FACTORY_FEATURES_BROWNFIELD=false`: new runs start from
+the starter again, and what runs took from `main` stays. Stop runs in progress on an existing
+product first: without the flag their publishing still compares with what they took.
+
 To stop taking code, set `FACTORY_FEATURES_CODE_SUBMISSION=false`: stored code versions stay
 readable and incomplete uploads are still discarded.
 

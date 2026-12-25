@@ -4,6 +4,7 @@ import com.kbi.factory.application.port.out.CodeDocumentReader;
 import com.kbi.factory.application.port.out.CodeStore;
 import com.kbi.factory.application.port.out.CodeUploadStore;
 import com.kbi.factory.application.port.out.ContentDigester;
+import com.kbi.factory.application.port.out.MainStore;
 import com.kbi.factory.application.port.out.ScaffoldStore;
 import com.kbi.factory.application.port.out.SubmissionMetrics;
 import com.kbi.factory.application.port.out.SubmissionStore;
@@ -16,4 +17,5 @@ public record CodePorts(
     ScaffoldStore scaffolds,
     SubmissionStore submissions,
     ContentDigester digester,
-    SubmissionMetrics metrics) {}
+    SubmissionMetrics metrics,
+    MainStore main) {}

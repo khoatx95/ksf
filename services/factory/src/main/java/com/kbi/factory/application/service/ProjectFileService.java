@@ -7,6 +7,7 @@ import com.kbi.factory.application.port.in.ReadProjectFilesUseCase;
 import com.kbi.factory.application.port.out.CodeStore;
 import com.kbi.factory.application.port.out.CodingRules;
 import com.kbi.factory.application.port.out.InputStore;
+import com.kbi.factory.application.port.out.MainStore;
 import com.kbi.factory.application.port.out.ScaffoldStore;
 import com.kbi.factory.application.port.out.SubmissionChecker;
 import com.kbi.factory.application.port.out.SubmissionReader;
@@ -14,6 +15,7 @@ import com.kbi.factory.application.service.ports.AccessPorts;
 import com.kbi.factory.domain.exception.ProjectFileNotFoundException;
 import com.kbi.factory.domain.model.CodeFilePath;
 import com.kbi.factory.domain.model.FileChange;
+import com.kbi.factory.domain.model.MainFilePath;
 import com.kbi.factory.domain.model.ProjectFilePath;
 import com.kbi.factory.domain.model.ProjectId;
 import com.kbi.factory.domain.model.SourceFile;
@@ -35,6 +37,7 @@ public final class ProjectFileService implements ReadProjectFilesUseCase {
   private final ProjectAccess access;
   private final ScaffoldStore scaffolds;
   private final CodeStore code;
+  private final MainStore main;
 
   /**
    * Reads inputs, specs and designs from their stores and the rules from the factory; without a
@@ -47,7 +50,9 @@ public final class ProjectFileService implements ReadProjectFilesUseCase {
       @Nullable SubmissionChecker checker,
       AccessPorts accessPorts,
       ScaffoldStore scaffolds,
-      CodeStore code) {
+      CodeStore code,
+      MainStore main) {
+    this.main = main;
     this.scaffolds = scaffolds;
     this.code = code;
     this.inputs = inputs;
@@ -81,6 +86,10 @@ public final class ProjectFileService implements ReadProjectFilesUseCase {
     if (scaffolded.isPresent()) {
       return new ProjectFile(path, "text/plain", scaffoldText(projectId, scaffolded.get()));
     }
+    Optional<MainFilePath> published = MainFilePath.parse(path);
+    if (published.isPresent()) {
+      return new ProjectFile(path, "text/plain", mainText(projectId, published.get()));
+    }
     Optional<CodeFilePath> written = CodeFilePath.parse(path);
     if (written.isPresent()) {
       return new ProjectFile(path, "text/plain", codeText(projectId, written.get()));
@@ -112,6 +121,11 @@ public final class ProjectFileService implements ReadProjectFilesUseCase {
             .find(projectId, path.runId())
             .flatMap(scaffold -> scaffold.file(path.file()))
             .map(SourceFile::text));
+  }
+
+  private String mainText(ProjectId projectId, MainFilePath path) {
+    return found(
+        main.latest(projectId, path.runId()).map(snapshot -> snapshot.texts().get(path.file())));
   }
 
   private String codeText(ProjectId projectId, CodeFilePath file) {

@@ -13,6 +13,7 @@ import com.kbi.factory.application.port.in.ReadPublicationUseCase;
 import com.kbi.factory.application.port.out.CodeDecisionStore;
 import com.kbi.factory.application.port.out.ContentDigester;
 import com.kbi.factory.application.port.out.GitHost;
+import com.kbi.factory.application.port.out.MainStore;
 import com.kbi.factory.application.port.out.ProjectStore;
 import com.kbi.factory.application.port.out.PublicationStore;
 import com.kbi.factory.application.port.out.PublishMetrics;
@@ -136,9 +137,10 @@ class PublishConfig {
       CodeDecisionStore decisions,
       ContentDigester digester,
       PublishMetrics metrics,
-      ProjectStore projects) {
+      ProjectStore projects,
+      MainStore mainStore) {
     return new PublishPorts(
-        git, pulls, publications, submissions, decisions, digester, metrics, projects);
+        git, pulls, publications, submissions, decisions, digester, metrics, projects, mainStore);
   }
 
   @Bean

@@ -42,6 +42,18 @@ class CodeRulesTest {
   }
 
   @Test
+  void takesNoChangeThatLeavesMarkedConflicts() {
+    String marked = "<<<<<<< main\ntheirs\n=======\nmine\n>>>>>>> run\n";
+    ProjectTree conflicted =
+        base.with(new CodeChange(List.of(new SourceFile("A.java", marked)), List.of(), null));
+
+    assertThat(CodeRules.problems(writing("B.java"), scaffold, conflicted))
+        .singleElement()
+        .satisfies(error -> assertThat(error.location()).isEqualTo("files/A.java"));
+    assertThat(CodeRules.problems(writing("A.java"), scaffold, conflicted)).isEmpty();
+  }
+
+  @Test
   void takesNewChangedAndDeletedFilesInsideTheProject() {
     CodeChange change =
         new CodeChange(

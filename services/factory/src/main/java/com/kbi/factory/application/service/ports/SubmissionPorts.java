@@ -1,6 +1,7 @@
 package com.kbi.factory.application.service.ports;
 
 import com.kbi.factory.application.port.out.ContentDigester;
+import com.kbi.factory.application.port.out.MainStore;
 import com.kbi.factory.application.port.out.ScaffoldStore;
 import com.kbi.factory.application.port.out.SubmissionChecker;
 import com.kbi.factory.application.port.out.SubmissionMetrics;
@@ -14,4 +15,5 @@ public record SubmissionPorts(
     SubmissionChecker checker,
     ContentDigester digester,
     SubmissionMetrics metrics,
-    ScaffoldStore scaffolds) {}
+    ScaffoldStore scaffolds,
+    MainStore main) {}

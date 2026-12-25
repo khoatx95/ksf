@@ -44,7 +44,7 @@ Base package `com.kbi.factory`, one Maven module,
 Data: PostgreSQL tables `project`, `project_member`, `input_sequence`, `input_version`, `artifact`,
 `run_sequence`, `pipeline_run`, `run_transition`, `run_job`, `run_step`, `run_claim`,
 `submission_sequence`, `submission_request`, `spec_version`, `design_version`, `design_file`,
-`passkey`, `passkey_challenge`, `run_decision`, `run_publication`, `run_check_failure` and the append-only `audit_event`, changed only by the Flyway migrations in
+`passkey`, `passkey_challenge`, `run_decision`, `run_publication`, `run_check_failure`, `run_main`, `run_main_file` and the append-only `audit_event`, changed only by the Flyway migrations in
 `src/main/resources/db/migration`; artifact content in object storage
 ([DEC-017](../../knowledge/decisions/DEC-017-factory-object-storage-and-retention.md)), under
 `projects/<project id>/artifacts/<artifact id>`.
@@ -332,6 +332,29 @@ It posts to the REST API, so the API's access checks apply: `POST .../runs/{run}
 `DEVELOPER` or `ADMINISTRATOR`. A recorded failure counts once for each attempt; the second for one
 check returns the run. It exits with 0 when done, 1 when refused and 2 when misused.
 
+## Changing an existing product
+
+With `factory.features.brownfield` on, which needs publishing, a run takes what is on `main` of its
+project's repository (PRD-014). `main` holds a product when the factory published one there: it
+has `docs/spec/spec-<version>.json`. The current spec is the one with the highest number.
+
+- While a run is designed, the agent reads `main`'s files as `main/<run>/<path>`. A design has to
+  send every migration of the product unchanged, and new ones may only add: create, add a column or
+  a constraint, comment, grant and insert.
+- The design review shows what the design breaks of the contract and migrations on `main`.
+- Scaffolding starts from the latest `main`, with the approved contract, the new migrations and the
+  API tests written over it.
+- When the agent takes a run that has code and `main` moved, the factory writes `main`'s changes
+  into it as a new code version. A file that both changed keeps both between `<<<<<<< main` and
+  `>>>>>>> run` marks, and no code with those marks is accepted. Without a conflict, a change with
+  no files accepts the version.
+- A change of the contract or the migrations on `main` after the design pauses the run, whenever
+  the factory finds it: at scaffolding, when the agent takes the run again, or at publishing. Redo
+  the design, or undo the change on `main` and resume.
+- Text files up to 1 MiB are kept; other files of `main` are neither built nor changed. A
+  repository that the factory did not publish to is treated as a new product.
+- Metrics: `kbi.factory.returns.conflicted`.
+
 ## Artifacts and retention
 
 Artifacts (build logs and code, up to 64 MiB) have no endpoint yet: later milestones store them
@@ -386,6 +409,7 @@ storing, replacing, naming or deleting an artifact write one too.
 | `FACTORY_FEATURES_WEBHOOKS` | Whether a published run waits for its pull request's merge, with webhooks and CI results; needs `FACTORY_FEATURES_PUBLISH` | `false` |
 | `FACTORY_WEBHOOKS_SECRET` | The webhook secret of the GitHub App, 16 characters or more; a secret | none (needed with webhooks) |
 | `FACTORY_WEBHOOKS_CHECK_INTERVAL`, `_STALE_AFTER` | How often due pull requests are looked for, and how long after a look one is looked at again without a webhook; 10 minutes at most | `30s`, `5m` |
+| `FACTORY_FEATURES_BROWNFIELD` | Whether runs change the product on `main` of their repository; needs `FACTORY_FEATURES_PUBLISH` | `false` |
 | `SPRING_MAIL_HOST`, `_PORT`, `_USERNAME`, `_PASSWORD` | The mail server of the reminders | none (needed with code approval) |
 | `FACTORY_REMINDERS_FROM` | Sender of the reminders | `factory@localhost` |
 | `FACTORY_REMINDERS_AFTER`, `_EVERY` | Wait before the first reminder, and between reminders; 24 hours at most | `23h`, `24h` |

@@ -49,6 +49,11 @@ public record StepOutcome(
     return new StepOutcome(RunEvent.PUBLISH_BLOCKED, false, null, shortened(note));
   }
 
+  /** The contract or the migrations on {@code main} changed under the run (PRD-014 FR-003). */
+  public static StepOutcome mainChanged(String note) {
+    return new StepOutcome(RunEvent.MAIN_CHANGED, false, null, shortened(note));
+  }
+
   private static String shortened(String note) {
     return note.substring(0, Math.min(note.length(), NOTE_LENGTH));
   }

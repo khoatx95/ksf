@@ -9,6 +9,7 @@ import com.kbi.factory.application.port.out.ContentDigester;
 import com.kbi.factory.application.port.out.ContractComparer;
 import com.kbi.factory.application.port.out.DecisionMetrics;
 import com.kbi.factory.application.port.out.DecisionStore;
+import com.kbi.factory.application.port.out.MainStore;
 import com.kbi.factory.application.port.out.PasskeyStore;
 import com.kbi.factory.application.port.out.PasskeyVerifier;
 import com.kbi.factory.application.port.out.ScaffoldStore;
@@ -95,8 +96,12 @@ class ConsoleConfig {
 
   @Bean
   DesignReviewService designReviewService(
-      RunPorts runs, DecisionPorts ports, AccessPorts access, ScaffoldStore scaffolds) {
-    return new DesignReviewService(runs, ports, access, scaffolds);
+      RunPorts runs,
+      DecisionPorts ports,
+      AccessPorts access,
+      ScaffoldStore scaffolds,
+      MainStore mainStore) {
+    return new DesignReviewService(runs, ports, access, scaffolds, mainStore);
   }
 
   @Bean

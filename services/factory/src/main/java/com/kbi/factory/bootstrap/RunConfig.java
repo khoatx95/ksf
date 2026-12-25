@@ -7,6 +7,7 @@ import com.kbi.factory.application.port.out.ClaimStore;
 import com.kbi.factory.application.port.out.CodeStore;
 import com.kbi.factory.application.port.out.InputStore;
 import com.kbi.factory.application.port.out.JobStore;
+import com.kbi.factory.application.port.out.MainStore;
 import com.kbi.factory.application.port.out.RunMetrics;
 import com.kbi.factory.application.port.out.RunStore;
 import com.kbi.factory.application.port.out.ScaffoldMetrics;
@@ -17,6 +18,7 @@ import com.kbi.factory.application.service.ClaimService;
 import com.kbi.factory.application.service.ClaimUpkeepService;
 import com.kbi.factory.application.service.CodeBuilding;
 import com.kbi.factory.application.service.JobService;
+import com.kbi.factory.application.service.ProductMain;
 import com.kbi.factory.application.service.RunService;
 import com.kbi.factory.application.service.ScaffoldStep;
 import com.kbi.factory.application.service.ScaffoldWork;
@@ -29,6 +31,7 @@ import com.kbi.factory.application.service.ports.ScaffoldPorts;
 import com.kbi.factory.bootstrap.properties.FeatureProperties;
 import com.kbi.factory.bootstrap.properties.RunProperties;
 import java.time.Clock;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -61,20 +64,30 @@ class RunConfig {
       AccessPorts access,
       AuditPorts audit,
       RunProperties runs,
-      SubmissionReader submissions,
-      ScaffoldStore scaffolds,
-      CodeStore code,
-      FeatureProperties features) {
+      TaskFiles files,
+      ObjectProvider<ProductMain> product) {
     return new ClaimService(
         ports,
         access,
         audit,
         runs.claimTtl(),
-        new TaskFiles(
-            submissions,
-            scaffolds,
-            features.designStages(),
-            features.codeSubmission() ? code : null));
+        files,
+        product.getIfAvailable(() -> ProductMain.NONE));
+  }
+
+  @Bean
+  TaskFiles taskFiles(
+      SubmissionReader submissions,
+      ScaffoldStore scaffolds,
+      CodeStore code,
+      MainStore mainStore,
+      FeatureProperties features) {
+    return new TaskFiles(
+        submissions,
+        scaffolds,
+        features.designStages(),
+        features.codeSubmission() ? code : null,
+        mainStore);
   }
 
   @Bean
@@ -107,9 +120,10 @@ class RunConfig {
   }
 
   @Bean
-  ScaffoldStep scaffoldStep(ScaffoldPorts scaffolds, Clock clock) {
+  ScaffoldStep scaffoldStep(
+      ScaffoldPorts scaffolds, ObjectProvider<ProductMain> product, Clock clock) {
     // Present with the flag off too: a job queued before it was turned off still runs.
-    return new ScaffoldStep(scaffolds, clock);
+    return new ScaffoldStep(scaffolds, product.getIfAvailable(() -> ProductMain.NONE), clock);
   }
 
   @Bean

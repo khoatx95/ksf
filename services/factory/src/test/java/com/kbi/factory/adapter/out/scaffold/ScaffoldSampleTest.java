@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.kbi.factory.application.port.out.ScaffoldStore;
 import com.kbi.factory.application.port.out.SubmissionReader;
+import com.kbi.factory.application.service.ProductMain;
 import com.kbi.factory.application.service.ScaffoldStep;
 import com.kbi.factory.application.service.ports.ScaffoldPorts;
 import com.kbi.factory.domain.model.DesignRevision;
@@ -60,6 +61,7 @@ class ScaffoldSampleTest implements SubmissionReader, ScaffoldStore {
     new ScaffoldStep(
             new ScaffoldPorts(
                 new ClasspathStarterLibrary(), new ContractOperationTests(), this, this, () -> {}),
+            ProductMain.NONE,
             Clock.systemUTC())
         .scaffold(run);
 

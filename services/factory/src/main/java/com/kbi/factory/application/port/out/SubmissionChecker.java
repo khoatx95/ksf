@@ -2,6 +2,7 @@ package com.kbi.factory.application.port.out;
 
 import com.kbi.factory.application.model.result.SpecCheck;
 import com.kbi.factory.domain.model.DesignDocument;
+import com.kbi.factory.domain.model.MigrationFile;
 import com.kbi.factory.domain.model.SubmissionError;
 import java.util.List;
 
@@ -16,4 +17,10 @@ public interface SubmissionChecker {
 
   /** The JSON Schema a spec must meet, for agents to read. */
   String specSchema();
+
+  /**
+   * What the new migrations of a product do besides adding (PRD-014 FR-004): a statement that
+   * drops, renames or changes what is there is refused.
+   */
+  List<SubmissionError> checkAdditive(List<MigrationFile> migrations);
 }

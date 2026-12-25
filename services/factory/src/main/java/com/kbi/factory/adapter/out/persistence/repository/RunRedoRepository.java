@@ -26,6 +26,10 @@ public interface RunRedoRepository extends Repository<RunEntity, UUID> {
           """)
   int record(@Param("runId") UUID runId, @Param("at") Instant at, @Param("actor") String actor);
 
+  /** How often the run's design was redone. */
+  @Query(nativeQuery = true, value = "select count(*) from run_redo where run_id = :runId")
+  int count(@Param("runId") UUID runId);
+
   /** The latest code version that a redo left behind; 0 while the design was never redone. */
   @Query(
       nativeQuery = true,

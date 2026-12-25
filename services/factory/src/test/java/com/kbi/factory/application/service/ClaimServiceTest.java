@@ -77,7 +77,9 @@ class ClaimServiceTest {
           new AccessPorts(fakes, fakes),
           new AuditPorts(fakes.published::add, () -> "trace", fakes.clock),
           TTL,
-          new TaskFiles(new InMemorySubmissions(), new InMemoryScaffolds(), false, null));
+          new TaskFiles(
+              new InMemorySubmissions(), new InMemoryScaffolds(), false, null, new InMemoryMain()),
+          ProductMain.NONE);
   private final ClaimUpkeepService upkeep =
       new ClaimUpkeepService(
           new RunPorts(fakes, fakes, new NoJobs(), new InMemoryStorage(), fakes),

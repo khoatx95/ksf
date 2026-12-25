@@ -171,10 +171,13 @@ public final class GitHubStandIn {
     return List.copyOf(repository(name).pulls);
   }
 
-  /** Merges or closes the pull request, as a person would. */
+  /** Merges or closes the pull request, as a person would; a merge moves {@code main}. */
   public synchronized void end(String name, int number, boolean merged) {
     Repository repository = repository(name);
     Pull pull = repository.pulls.get(number - 1);
+    if (merged) {
+      repository.branches.put("main", some(repository.branches.get(pull.head())));
+    }
     repository.pulls.set(
         number - 1,
         new Pull(
@@ -317,6 +320,16 @@ public final class GitHubStandIn {
           200,
           Map.of(
               "tree", Map.of("sha", tree(repository, path.substring("/git/commits/".length())))));
+    }
+    if (path.startsWith("/git/blobs/")) {
+      String text = repository.blobs.get(path.substring("/git/blobs/".length()));
+      if (text == null) {
+        return notFound();
+      }
+      byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+      return new Answer(
+          200,
+          Map.of("size", bytes.length, "content", Base64.getMimeEncoder().encodeToString(bytes)));
     }
     if (path.startsWith("/git/trees/")) {
       return listed(repository, path.substring("/git/trees/".length()));

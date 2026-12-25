@@ -66,6 +66,8 @@ export interface Review {
   approved?: Comparison;
   lastReviewed?: Comparison;
   decidable: boolean;
+  /** What the design breaks of the contract and migrations on main; absent for a new product. */
+  againstMain?: Comparison['breakingChanges'];
 }
 
 export interface Finding {

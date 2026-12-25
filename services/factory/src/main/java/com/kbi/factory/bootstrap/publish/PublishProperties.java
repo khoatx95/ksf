@@ -21,18 +21,19 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param repositories {@code projectName=owner/name} for each project that is published
  */
 @ConfigurationProperties("factory.publish")
-record PublishProperties(
+public record PublishProperties(
     @DefaultValue("https://api.github.com") URI apiUrl,
     @Nullable String appId,
     @Nullable String privateKey,
     @DefaultValue List<String> repositories) {
 
-  PublishProperties {
+  /** Keeps its own copy of the repositories. */
+  public PublishProperties {
     repositories = List.copyOf(repositories);
   }
 
   /** Each project's repository; a project and a repository are named once. */
-  Map<ProjectName, RepositoryName> mapping() {
+  public Map<ProjectName, RepositoryName> mapping() {
     Map<ProjectName, RepositoryName> mapping = new HashMap<>();
     Set<RepositoryName> taken = new HashSet<>();
     for (String entry : repositories) {

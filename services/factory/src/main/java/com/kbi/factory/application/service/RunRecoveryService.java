@@ -89,18 +89,25 @@ public final class RunRecoveryService implements ResumeRunUseCase, RedoDesignUse
                 RunEvent.LIMIT_REACHED,
                 RunEvent.PUBLISH_BLOCKED,
                 RunEvent.PROBLEM_REPORTED,
-                RunEvent.DESIGN_WRONG)
+                RunEvent.DESIGN_WRONG,
+                RunEvent.MAIN_CHANGED)
             .flatMap(event -> ports.runs().latest(run.id(), event).stream())
             .max(Comparator.comparingLong(RunTransition::number))
-            .filter(entry ->
-                entry.event() == RunEvent.LIMIT_REACHED
-                    || entry.event() == RunEvent.PUBLISH_BLOCKED)
+            .filter(RunRecoveryService::stoppedByTheFactory)
             .isPresent();
     if (!limit) {
       return null;
     }
     FactoryStep step = recovery.lastStep(run.id()).orElse(null);
     return step == FactoryStep.BUILD && judged(run) ? null : step;
+  }
+
+  /** Whether the pause stopped a factory step, which a resume then runs again. */
+  private static boolean stoppedByTheFactory(RunTransition entry) {
+    return entry.event() == RunEvent.LIMIT_REACHED
+        || entry.event() == RunEvent.PUBLISH_BLOCKED
+        // Found by a step, not when an agent asked for the run (PRD-014).
+        || (entry.event() == RunEvent.MAIN_CHANGED && entry.from() == RunState.FACTORY_RUNNING);
   }
 
   /** Whether the latest code version was built and found wanting. */

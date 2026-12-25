@@ -72,6 +72,16 @@ describe('ReviewPage', () => {
     expect(screen.getByText('There is no earlier design to compare with.')).toBeTruthy();
   });
 
+  it('shows what the design breaks of the product on main', async () => {
+    show({
+      ...review,
+      againstMain: [{ location: 'GET /v1/b', description: 'The property was removed' }],
+    });
+
+    expect(await screen.findByRole('heading', { name: 'Against the product on main' })).toBeTruthy();
+    expect(screen.getByText('GET /v1/b')).toBeTruthy();
+  });
+
   it('approves the shown digest with a passkey signature', async () => {
     vi.mocked(signDecision).mockResolvedValue({
       credentialId: 'a',

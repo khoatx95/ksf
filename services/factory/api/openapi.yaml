@@ -1884,6 +1884,14 @@ components:
           description: >-
             Whether the design is what waits for a decision; false once the run has its project and
             its code is decided on.
+        againstMain:
+          type: array
+          maxItems: 1000
+          description: >-
+            What the design breaks of the contract and migrations that main holds; absent for a new
+            product.
+          items:
+            $ref: '#/components/schemas/BreakingChange'
     Design:
       type: object
       required: [version, specVersion, digest, spec, contract, migrations]

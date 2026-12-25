@@ -18,4 +18,5 @@ public record FeatureProperties(
     @DefaultValue("false") boolean review,
     @DefaultValue("false") boolean codeApproval,
     @DefaultValue("false") boolean publish,
-    @DefaultValue("false") boolean webhooks) {}
+    @DefaultValue("false") boolean webhooks,
+    @DefaultValue("false") boolean brownfield) {}

@@ -15,7 +15,7 @@ class SandboxConfigTest {
             new SandboxConfig(
                 new FeatureProperties(
                     true, true, true, true, true, true, true, false, true, false, false, false,
-                    false)))
+                    false, false)))
         .withMessageContaining("factory.features.code-submission");
   }
 }

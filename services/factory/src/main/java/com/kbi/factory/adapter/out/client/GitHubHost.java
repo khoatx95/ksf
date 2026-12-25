@@ -5,11 +5,21 @@ import com.kbi.factory.application.model.result.RemoteTree;
 import com.kbi.factory.application.port.out.GitHost;
 import com.kbi.factory.domain.model.RepositoryName;
 import com.kbi.factory.domain.model.SourceFile;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -20,6 +30,12 @@ import org.springframework.http.MediaType;
 public final class GitHubHost implements GitHost {
 
   private static final String REPOSITORY = GitHubApi.REPOSITORY;
+
+  /** Larger files of a repository are not kept, nor changed. */
+  private static final int MAX_TEXT_BYTES = 1024 * 1024;
+
+  /** Few enough that GitHub does not take them for abuse. */
+  private static final int PARALLEL_READS = 8;
 
   private final GitHubApi github;
 
@@ -61,6 +77,58 @@ public final class GitHubHost implements GitHost {
                   .body(GitHubJson.OBJECT));
       return files(repository, GitHubJson.text(GitHubJson.object(found, "tree"), "sha"));
     });
+  }
+
+  @Override
+  public Map<String, String> texts(RepositoryName repository, Collection<String> contentIds) {
+    Map<String, String> texts = new ConcurrentHashMap<>();
+    try (ExecutorService pool =
+        Executors.newFixedThreadPool(PARALLEL_READS, Thread.ofVirtual().factory())) {
+      List<Future<?>> reads = new ArrayList<>();
+      for (String contentId : contentIds) {
+        reads.add(
+            pool.submit(
+                () -> text(repository, contentId).ifPresent(text -> texts.put(contentId, text))));
+      }
+      for (Future<?> read : reads) {
+        read.get();
+      }
+    } catch (ExecutionException e) {
+      throw new IllegalStateException("A file of the repository could not be read", e);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException("Reading the repository was interrupted", e);
+    }
+    return texts;
+  }
+
+  private Optional<String> text(RepositoryName repository, String contentId) {
+    return github.guarded(() ->
+        github
+            .request(repository, HttpMethod.GET, REPOSITORY + "/git/blobs/" + contentId)
+            .exchange((request, response) -> {
+              HttpStatusCode status = response.getStatusCode();
+              // A submodule is listed like a file but is no content of this repository.
+              if (status.isSameCodeAs(HttpStatus.NOT_FOUND)) {
+                return Optional.<String>empty();
+              }
+              GitHubJson.requireSuccess(status);
+              return decoded(GitHubJson.required(response.bodyTo(GitHubJson.OBJECT)));
+            }));
+  }
+
+  /** The text of a blob; empty when it is too large or not UTF-8 text. */
+  private static Optional<String> decoded(Map<String, Object> blob) {
+    if (!(blob.get("size") instanceof Number size) || size.longValue() > MAX_TEXT_BYTES) {
+      return Optional.empty();
+    }
+    byte[] bytes = Base64.getMimeDecoder().decode(GitHubJson.text(blob, "content"));
+    try {
+      String text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
+      return text.indexOf('\0') < 0 ? Optional.of(text) : Optional.empty();
+    } catch (CharacterCodingException e) {
+      return Optional.empty();
+    }
   }
 
   @Override

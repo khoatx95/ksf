@@ -219,6 +219,20 @@ DEC-022's condition is met: `scripts/check-starter.py` shows PIT 1.30.2 with its
 | 013-8 | The release copies the command line's jar out of the released image to `deploy/local/.state/releases/` | Publishing it to a package registry, which these instructions do not cover |
 | 013-9 | Tested against a stand-in of GitHub's API; no webhook was delivered by GitHub | Using an account, which these instructions do not cover |
 
+### PRD-014: existing projects and returns to the latest main
+
+| ID | Choice | Alternatives |
+|---|---|---|
+| 014-1 | `main` holds a product when it has `docs/spec/spec-<version>.json`; the current spec is the highest number, which is the latest submitted one | A pointer file naming the current spec, which changes what is published |
+| 014-2 | A run keeps a snapshot of the text files of `main` in the database, taken when the agent takes it and at scaffolding | Reading `main` again at every step, which cannot say what changed since |
+| 014-3 | Code is reapplied when the agent takes the run again, on any return to it, as a code version of the factory; it is not built or approved until the agent submits | Reapplying at each place that sends a run back; building it unasked |
+| 014-4 | A file both changed is a conflict, marked around the lines that differ; lines are not merged automatically | A three-way line merge, which can join two changes into code neither side wrote |
+| 014-5 | A change of the contract or migrations on `main` since the agent last designed pauses the run, also one made just before the approval | Reading `main` at the approval, which adds a call to GitHub to a person's decision |
+| 014-6 | "Only add" allows `CREATE` of a table, index, sequence, type, view or schema, `ALTER TABLE ... ADD`, `ALTER TYPE ... ADD`, `COMMENT`, `GRANT` and `INSERT`; anything else is refused | A list of forbidden statements, which lets a new kind through |
+| 014-7 | Binary files and files over 1 MiB stay in `main` untouched and are not part of the project | Storing them, which the factory's code versions cannot hold |
+| 014-8 | Only products the factory published are changed; any other repository is a new product | Importing repositories, which DEC-024 excludes |
+| 014-9 | Tested against a stand-in of GitHub's API; no real repository was read | Using an account, which these instructions do not cover |
+
 ## Trade-offs
 
 Going on without asking finishes the milestones sooner; a choice the owner rejects later has to be

@@ -2,6 +2,7 @@ package com.kbi.factory.bootstrap;
 
 import com.kbi.factory.adapter.out.validation.SchemaSubmissionChecker;
 import com.kbi.factory.application.port.out.ContentDigester;
+import com.kbi.factory.application.port.out.MainStore;
 import com.kbi.factory.application.port.out.ScaffoldStore;
 import com.kbi.factory.application.port.out.SubmissionChecker;
 import com.kbi.factory.application.port.out.SubmissionMetrics;
@@ -46,8 +47,9 @@ class SubmissionConfig {
       SubmissionChecker checker,
       ContentDigester digester,
       SubmissionMetrics metrics,
-      ScaffoldStore scaffolds) {
-    return new SubmissionPorts(store, versions, checker, digester, metrics, scaffolds);
+      ScaffoldStore scaffolds,
+      MainStore mainStore) {
+    return new SubmissionPorts(store, versions, checker, digester, metrics, scaffolds, mainStore);
   }
 
   @Bean

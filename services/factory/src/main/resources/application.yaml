@@ -128,6 +128,7 @@ factory:
     code-approval: false
     publish: false
     webhooks: false
+    brownfield: false
   webhooks:
     # The shared secret comes from FACTORY_WEBHOOKS_SECRET (PRD-013). A lost or missed event is
     # found by looking again after stale-after, which NFR-002 bounds to 15 minutes.

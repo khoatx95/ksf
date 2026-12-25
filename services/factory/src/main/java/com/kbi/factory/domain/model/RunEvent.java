@@ -33,5 +33,7 @@ public enum RunEvent {
   /** The run's pull request was merged (PRD-013 FR-003). */
   MERGED,
   /** The run's pull request was closed without a merge (PRD-013 FR-003). */
-  CLOSED
+  CLOSED,
+  /** The contract or the migrations on {@code main} changed under the run (PRD-014 FR-003). */
+  MAIN_CHANGED
 }

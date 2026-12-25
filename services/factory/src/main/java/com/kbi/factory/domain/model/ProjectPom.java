@@ -25,17 +25,24 @@ public final class ProjectPom {
     StringBuilder added = new StringBuilder(MARKER);
     for (String library : libraries) {
       List<String> parts = List.of(library.split(":", -1));
-      added
-          .append("\n    <dependency>\n      <groupId>")
-          .append(parts.get(0))
-          .append("</groupId>\n      <artifactId>")
-          .append(parts.get(1))
-          .append("</artifactId>");
+      // An earlier run of the product may have added it already (PRD-014).
+      if (pom.contains(named(parts))) {
+        continue;
+      }
+      added.append("\n    <dependency>\n      ").append(named(parts));
       if (parts.size() > 2) {
         added.append("\n      <version>").append(parts.get(2)).append("</version>");
       }
       added.append("\n    </dependency>");
     }
     return pom.replace(MARKER, added);
+  }
+
+  private static String named(List<String> library) {
+    return "<groupId>"
+        + library.get(0)
+        + "</groupId>\n      <artifactId>"
+        + library.get(1)
+        + "</artifactId>";
   }
 }

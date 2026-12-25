@@ -47,7 +47,9 @@ public final class CodeRules {
             errors.add(new SubmissionError(location(path), "The project has no such file")));
     libraries(change.libraries(), errors);
     if (errors.isEmpty()) {
-      collisions(base.with(change), errors);
+      ProjectTree changed = base.with(change);
+      collisions(changed, errors);
+      unresolved(base, changed, errors);
     }
     return errors.stream().limit(MAX_ERRORS).toList();
   }
@@ -141,6 +143,20 @@ public final class CodeRules {
         }
       }
     }
+  }
+
+  /** Every conflict that the factory marked has to be resolved (PRD-014 FR-002). */
+  private static void unresolved(
+      ProjectTree base, ProjectTree changed, List<SubmissionError> errors) {
+    changed
+        .files()
+        .forEach((path, text) -> {
+          String before = base.files().get(path);
+          if (before != null && Reapplication.marked(before) && Reapplication.marked(text)) {
+            errors.add(
+                new SubmissionError(location(path), "Resolve the conflict with main marked here"));
+          }
+        });
   }
 
   private static String location(String path) {

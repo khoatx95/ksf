@@ -38,7 +38,10 @@ public enum RunState {
           Map.of(RunEvent.START, WAITING_FOR_AGENT, RunEvent.STOP, STOPPED),
           WAITING_FOR_AGENT,
           open(
-              Map.of(RunEvent.CLAIM, AGENT_WORKING, RunEvent.ALARMS_CLEARED, WAITING_FOR_APPROVAL)),
+              Map.of(
+                  RunEvent.CLAIM, AGENT_WORKING,
+                  RunEvent.ALARMS_CLEARED, WAITING_FOR_APPROVAL,
+                  RunEvent.MAIN_CHANGED, PAUSED)),
           AGENT_WORKING,
           open(
               Map.of(
@@ -54,6 +57,7 @@ public enum RunState {
                   RunEvent.PUBLISH_BLOCKED, PAUSED,
                   RunEvent.LIMIT_REACHED, PAUSED,
                   RunEvent.AWAIT_MERGE, WAITING_FOR_MERGE,
+                  RunEvent.MAIN_CHANGED, PAUSED,
                   RunEvent.COMPLETE, COMPLETED)),
           WAITING_FOR_APPROVAL,
           open(

@@ -1,8 +1,6 @@
 package com.kbi.factory.adapter.out.persistence.adapter;
 
 import com.kbi.factory.adapter.out.persistence.entity.CodeFileEntity;
-import com.kbi.factory.adapter.out.persistence.entity.CodeFileKey;
-import com.kbi.factory.adapter.out.persistence.entity.CodeVersionEntity;
 import com.kbi.factory.adapter.out.persistence.entity.VersionKey;
 import com.kbi.factory.adapter.out.persistence.mapping.CodeFileMapper;
 import com.kbi.factory.adapter.out.persistence.mapping.ProjectMapper;
@@ -191,26 +189,12 @@ public final class CodeStoreAdapter implements CodeStore {
 
   private void save(NewSubmissionCommand submission, int number, NewCodeVersionCommand version) {
     SubmissionRecord request = submission.request();
-    String actor = request.holder();
-    versions.save(
-        new CodeVersionEntity(
-            new VersionKey(submission.projectId().value(), number),
+    new CodeRows(versions, files)
+        .save(
+            submission.projectId().value(),
             request.runId().value(),
-            version.baseVersion(),
-            version.treeDigest().value(),
-            String.join("\n", version.libraries()),
-            String.join("\n", version.rules()),
-            submission.at(),
-            actor));
-    files.saveAll(
-        version.changes().stream()
-            .map(change ->
-                new CodeFileEntity(
-                    new CodeFileKey(submission.projectId().value(), number, change.path()),
-                    request.runId().value(),
-                    change.text(),
-                    submission.at(),
-                    actor))
-            .toList());
+            number,
+            version,
+            new CodeRows.Written(submission.at(), request.holder()));
   }
 }

@@ -18,6 +18,7 @@ import com.kbi.factory.domain.model.Content;
 import com.kbi.factory.domain.model.ContentDigest;
 import com.kbi.factory.domain.model.DesignDocument;
 import com.kbi.factory.domain.model.FactoryStep;
+import com.kbi.factory.domain.model.MainSnapshot;
 import com.kbi.factory.domain.model.MigrationFile;
 import com.kbi.factory.domain.model.ProjectId;
 import com.kbi.factory.domain.model.Run;
@@ -33,6 +34,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -93,13 +95,13 @@ public final class DesignSubmissionService implements SubmitDesignUseCase {
     if (ports.scaffolds().exists(run.id())) {
       return requests.rejected(SubmissionKind.DESIGN, List.of(SubmissionRequests.APPROVED));
     }
-    List<SubmissionError> errors = errors(command);
+    List<SubmissionError> errors = errors(command, run);
     return errors.isEmpty()
         ? append(new NewSubmissionCommand(agent.projectId(), request, now), command, run)
         : requests.rejected(SubmissionKind.DESIGN, errors);
   }
 
-  private List<SubmissionError> errors(SubmitDesignCommand command) {
+  private List<SubmissionError> errors(SubmitDesignCommand command, Run run) {
     List<SubmissionError> errors = new ArrayList<>();
     OptionalInt spec = ports.versions().latestSpec(command.runId());
     if (spec.isEmpty()) {
@@ -111,6 +113,22 @@ public final class DesignSubmissionService implements SubmitDesignUseCase {
     }
     errors.addAll(MigrationFile.nameProblems(command.design().migrations()));
     errors.addAll(ports.checker().checkDesign(command.design()));
+    errors.addAll(changeErrors(run, command.design()));
+    return errors;
+  }
+
+  /** A product's migrations only grow (PRD-014 FR-004). */
+  private List<SubmissionError> changeErrors(Run run, DesignDocument design) {
+    Optional<MainSnapshot> product =
+        ports.main().latest(run.projectId(), run.id()).filter(MainSnapshot::isProduct);
+    if (product.isEmpty()) {
+      return List.of();
+    }
+    List<MigrationFile> existing = product.get().migrations();
+    List<SubmissionError> errors =
+        new ArrayList<>(MigrationFile.changeProblems(existing, design.migrations()));
+    errors.addAll(
+        ports.checker().checkAdditive(MigrationFile.added(existing, design.migrations())));
     return errors;
   }
 

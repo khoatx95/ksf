@@ -3,6 +3,7 @@ package com.kbi.factory.adapter.out.validation;
 import com.kbi.factory.application.model.result.SpecCheck;
 import com.kbi.factory.application.port.out.SubmissionChecker;
 import com.kbi.factory.domain.model.DesignDocument;
+import com.kbi.factory.domain.model.MigrationFile;
 import com.kbi.factory.domain.model.SubmissionError;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,6 +28,11 @@ public final class SchemaSubmissionChecker implements SubmissionChecker {
     List<SubmissionError> errors = new ArrayList<>(contracts.check(design.openApi()));
     errors.addAll(migrations.check(design.migrations()));
     return errors;
+  }
+
+  @Override
+  public List<SubmissionError> checkAdditive(List<MigrationFile> added) {
+    return migrations.checkAdditive(added);
   }
 
   @Override

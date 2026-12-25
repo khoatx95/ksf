@@ -42,6 +42,14 @@ class ProjectPomTest {
   }
 
   @Test
+  void addsNoLibraryThatAnEarlierRunAdded() {
+    String once = ProjectPom.withLibraries(POM, List.of("io.micrometer:micrometer-core"));
+
+    assertThat(ProjectPom.withLibraries(once, List.of("io.micrometer:micrometer-core")))
+        .isEqualTo(once);
+  }
+
+  @Test
   void leavesTheFileAsItIsWithoutLibraries() {
     assertThat(ProjectPom.withLibraries("<project/>", List.of())).isEqualTo("<project/>");
   }

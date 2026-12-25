@@ -4,7 +4,9 @@ import com.kbi.factory.application.model.command.CommitCommand;
 import com.kbi.factory.application.model.result.RemoteTree;
 import com.kbi.factory.domain.model.RepositoryName;
 import com.kbi.factory.domain.model.SourceFile;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
@@ -20,6 +22,12 @@ public interface GitHost {
 
   /** The files of the commit. */
   RemoteTree tree(RepositoryName repository, String commit);
+
+  /**
+   * The texts of these contents, by their ID. One that is no text file of a size the factory keeps
+   * is left out.
+   */
+  Map<String, String> texts(RepositoryName repository, Collection<String> contentIds);
 
   /**
    * Makes a tree of the files of {@code baseTree}, or of no files without one, with these written

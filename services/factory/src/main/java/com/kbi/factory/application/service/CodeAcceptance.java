@@ -20,6 +20,7 @@ import com.kbi.factory.domain.model.ProjectId;
 import com.kbi.factory.domain.model.ProjectTree;
 import com.kbi.factory.domain.model.Run;
 import com.kbi.factory.domain.model.RunEvent;
+import com.kbi.factory.domain.model.RunId;
 import com.kbi.factory.domain.model.RunTransition;
 import com.kbi.factory.domain.model.Scaffold;
 import com.kbi.factory.domain.model.SubmissionError;
@@ -77,13 +78,21 @@ final class CodeAcceptance {
             ? List.of()
             : libraries(projectId, command.baseVersion());
     List<String> wanted = change.libraries() == null ? libraries : change.libraries();
-    if (change.files().isEmpty() && change.deletions().isEmpty() && wanted.equals(libraries)) {
+    if (change.files().isEmpty()
+        && change.deletions().isEmpty()
+        && wanted.equals(libraries)
+        // An empty change accepts what the factory reapplied onto main (PRD-014 FR-002).
+        && !reapplied(run.id(), command.baseVersion())) {
       return refused("files", "The submission changes nothing");
     }
     return append(
         new NewSubmissionCommand(projectId, request, now),
         claims.resume(agent, run, command.claimId(), now),
         version(command.baseVersion(), base.with(change), change, wanted));
+  }
+
+  private boolean reapplied(RunId runId, int baseVersion) {
+    return baseVersion > 0 && ports.main().reappliedVersion(runId) == baseVersion;
   }
 
   /** Why the run takes no change against this base; empty when it takes one. */

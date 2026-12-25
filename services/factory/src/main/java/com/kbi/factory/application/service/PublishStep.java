@@ -10,6 +10,7 @@ import com.kbi.factory.application.service.ports.PublishPorts;
 import com.kbi.factory.application.service.ports.PublishSettings;
 import com.kbi.factory.domain.model.CodeVersion;
 import com.kbi.factory.domain.model.MainComparison;
+import com.kbi.factory.domain.model.MainSnapshot;
 import com.kbi.factory.domain.model.ProjectTree;
 import com.kbi.factory.domain.model.Publication;
 import com.kbi.factory.domain.model.PublicationState;
@@ -82,6 +83,15 @@ public final class PublishStep implements DeliveryWork {
       return blocked(before, "The repository has no branch main; create one, then resume.");
     }
     RemoteTree there = ports.git().tree(repository, main.get());
+    Optional<MainSnapshot> seen =
+        ports.main().latest(approved.run().projectId(), approved.run().id());
+    if (seen.filter(known -> known.designChanged(there.files())).isPresent()) {
+      // This comes before the return to the agent for the order of migrations (PRD-014 FR-003).
+      ports
+          .publications()
+          .save(before.stopped(PublicationState.BLOCKED, MainReturns.CHANGED, clock.instant()));
+      return StepOutcome.mainChanged(MainReturns.CHANGED);
+    }
     MainComparison comparison =
         MainComparison.of(
             there.files(), ids(repository, approved.base()), ids(repository, approved.files()));
@@ -190,9 +200,10 @@ public final class PublishStep implements DeliveryWork {
         new SourceFile(
             specPath, ports.submissions().findSpec(run.projectId(), spec).orElseThrow()));
     return new Approved(
+        run,
         number,
         files,
-        ProjectTree.of(scaffold, List.of()).built(List.of()),
+        startedFrom(run, scaffold, tree),
         "feat: run " + run.number() + " of the software factory",
         "Code version "
             + number
@@ -204,11 +215,25 @@ public final class PublishStep implements DeliveryWork {
             + version.treeDigest().value());
   }
 
+  /** The files that {@code main} is compared with for what the run changed. */
+  private List<SourceFile> startedFrom(Run run, Scaffold scaffold, ProjectTree tree) {
+    List<SourceFile> scaffolded = ProjectTree.of(scaffold, List.of()).built(List.of());
+    Optional<MainSnapshot> from = ports.main().atScaffold(run.projectId(), run.id());
+    if (from.isEmpty()) {
+      return scaffolded;
+    }
+    List<String> touched = new ArrayList<>(tree.files().keySet());
+    builds.code().changes(run.id()).forEach(change -> touched.add(change.path()));
+    MainSnapshot latest = ports.main().latest(run.projectId(), run.id()).orElseThrow();
+    return MainSnapshot.startedFrom(from.get(), latest, scaffolded, touched);
+  }
+
   /**
    * What is published: the files of the run, those it started from, and the words of the pull
    * request.
    */
   private record Approved(
+      Run run,
       int codeVersion,
       List<SourceFile> files,
       List<SourceFile> base,

@@ -5,8 +5,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /** One Flyway migration of a submitted schema (PRD-005 FR-002). */
 public record MigrationFile(String name, String sql) {
@@ -47,6 +49,52 @@ public record MigrationFile(String name, String sql) {
   /** The path of the file within its design. */
   public String path() {
     return DIRECTORY + name;
+  }
+
+  /** The migrations of {@code submitted} whose names {@code existing} does not have. */
+  public static List<MigrationFile> added(
+      List<MigrationFile> existing, List<MigrationFile> submitted) {
+    Set<String> names = existing.stream().map(MigrationFile::name).collect(Collectors.toSet());
+    return submitted.stream().filter(file -> !names.contains(file.name())).toList();
+  }
+
+  /**
+   * What is wrong with a design's migrations for a product that has {@code existing} ones (PRD-014
+   * FR-004): each of those has to be there unchanged, and each new one has to come after them.
+   */
+  public static List<SubmissionError> changeProblems(
+      List<MigrationFile> existing, List<MigrationFile> submitted) {
+    Map<String, String> texts =
+        submitted.stream()
+            .collect(Collectors.toMap(MigrationFile::name, MigrationFile::sql, (a, b) -> a));
+    List<SubmissionError> problems = new ArrayList<>();
+    for (MigrationFile file : existing) {
+      String text = texts.get(file.name());
+      if (!file.sql().equals(text)) {
+        problems.add(
+            new SubmissionError(
+                file.path(),
+                text == null
+                    ? "The product has this migration; send it unchanged"
+                    : "An existing migration must not change; add a new one"));
+      }
+    }
+    Optional<List<Integer>> newest =
+        existing.stream()
+            .flatMap(file -> versionOf(file.name()).stream())
+            .max(MigrationFile::compareVersions);
+    if (newest.isPresent()) {
+      for (MigrationFile file : added(existing, submitted)) {
+        if (versionOf(file.name())
+            .filter(version -> compareVersions(version, newest.get()) <= 0)
+            .isPresent()) {
+          problems.add(
+              new SubmissionError(
+                  file.path(), "A new migration needs a version above the product's latest"));
+        }
+      }
+    }
+    return problems;
   }
 
   /** What is wrong with the names: a name Flyway would not run, or a version used twice. */

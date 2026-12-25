@@ -43,6 +43,7 @@ public final class ClaimService
   private final RunChanges changes;
   private final ClaimLifetime lifetime;
   private final TaskFiles taskFiles;
+  private final ProductMain main;
 
   /** Wires the use cases; a claim lasts {@code claimTtl} after the last call of its holder. */
   public ClaimService(
@@ -50,8 +51,10 @@ public final class ClaimService
       AccessPorts accessPorts,
       AuditPorts auditPorts,
       Duration claimTtl,
-      TaskFiles taskFiles) {
+      TaskFiles taskFiles,
+      ProductMain main) {
     this.ports = ports;
+    this.main = main;
     this.taskFiles = taskFiles;
     this.access = new ProjectAccess(accessPorts.projects(), accessPorts.metrics());
     this.audit = new AuditTrail(auditPorts);
@@ -62,7 +65,7 @@ public final class ClaimService
   @Override
   public Optional<AgentTask> getTask(AgentCaller agent, TaskQuery query) {
     access.requireDeveloper(agent.caller(), agent.projectId());
-    return select(agent.projectId(), query).map(run -> hold(agent, run, query.claimId()));
+    return select(agent.projectId(), query).flatMap(run -> hold(agent, run, query.claimId()));
   }
 
   @Override
@@ -114,8 +117,11 @@ public final class ClaimService
     return ports.runs().oldestWaiting(projectId);
   }
 
-  /** The task of the run, which the agent holds afterwards. */
-  private AgentTask hold(AgentCaller agent, Run run, @Nullable ClaimId claimId) {
+  /**
+   * The task of the run, which the agent holds afterwards; empty when the run paused instead
+   * because {@code main} changed under it.
+   */
+  private Optional<AgentTask> hold(AgentCaller agent, Run run, @Nullable ClaimId claimId) {
     String subject = agent.caller().subject();
     Instant now = audit.now();
     Run waiting = run;
@@ -128,9 +134,12 @@ public final class ClaimService
           throw new RunClaimedException(claim.expiresAt());
         }
         lifetime.renew(agent, claimId, now);
-        return task(run, claim.renewedUntil(lifetime.until(now)));
+        return Optional.of(task(run, claim.renewedUntil(lifetime.until(now))));
       }
       waiting = lifetime.expire(run, JobService.ACTOR);
+    }
+    if (waiting.state() == RunState.WAITING_FOR_AGENT && paused(waiting)) {
+      return Optional.empty();
     }
     RunClaim grant =
         new RunClaim(
@@ -145,7 +154,19 @@ public final class ClaimService
         changes.apply(
             RunChanges.Change.of(waiting, RunEvent.CLAIM, subject, AuditAction.RUN_CLAIMED)
                 .granting(grant));
-    return task(working, grant);
+    return Optional.of(task(working, grant));
+  }
+
+  /** Brings the run up to date with {@code main}; true when it paused instead. */
+  private boolean paused(Run run) {
+    Optional<String> reason = main.prepare(run);
+    reason.ifPresent(why -> {
+      changes.apply(
+          RunChanges.Change.of(run, RunEvent.MAIN_CHANGED, JobService.ACTOR, AuditAction.RUN_PAUSED)
+              .noting(why));
+      ports.metrics().runPaused();
+    });
+    return reason.isPresent();
   }
 
   private Run requireHeld(AgentCaller agent, RunId runId, ClaimId claimId) {

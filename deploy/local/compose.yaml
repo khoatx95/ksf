@@ -217,6 +217,8 @@ services:
       # so its results are found by looking; the secret is still required.
       FACTORY_FEATURES_WEBHOOKS: ${FACTORY_FEATURES_WEBHOOKS:-false}
       FACTORY_WEBHOOKS_SECRET: ${FACTORY_WEBHOOKS_SECRET:-}
+      # Changing a product that is already in its repository needs publishing.
+      FACTORY_FEATURES_BROWNFIELD: ${FACTORY_FEATURES_BROWNFIELD:-false}
       # Reminders go to the stack's own mail server; nothing leaves the machine.
       SPRING_MAIL_HOST: mailpit
       SPRING_MAIL_PORT: "1025"
