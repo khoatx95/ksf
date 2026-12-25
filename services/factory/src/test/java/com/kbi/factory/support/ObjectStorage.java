@@ -3,6 +3,7 @@ package com.kbi.factory.support;
 import static org.awaitility.Awaitility.await;
 
 import java.io.IOException;
+import java.net.URI;
 import java.time.Duration;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -11,6 +12,12 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.images.builder.Transferable;
 import org.testcontainers.utility.DockerImageName;
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.s3.S3Client;
 
 /**
  * The object storage of the integration tests: the engine of the local deployment at a pinned
@@ -48,6 +55,12 @@ public final class ObjectStorage {
             .waitingFor(Wait.forHttp("/healthz").forPort(S3_PORT));
     container.start();
     await().atMost(Duration.ofSeconds(60)).until(this::createsBucket);
+    // The bucket exists before the storage has a volume for it: the first writes may fail.
+    await().atMost(Duration.ofSeconds(60)).ignoreExceptions().until(this::takesWrites);
+  }
+
+  private String endpoint() {
+    return "http://" + container.getHost() + ":" + container.getMappedPort(S3_PORT);
   }
 
   /** The storage shared by the tests of one JVM; started on first use. */
@@ -60,9 +73,7 @@ public final class ObjectStorage {
 
   /** Points the application at this storage. */
   public void register(DynamicPropertyRegistry registry) {
-    registry.add(
-        "factory.storage.endpoint",
-        () -> "http://" + container.getHost() + ":" + container.getMappedPort(S3_PORT));
+    registry.add("factory.storage.endpoint", this::endpoint);
     registry.add("factory.storage.access-key", () -> ACCESS_KEY);
     registry.add("factory.storage.secret-key", () -> SECRET_KEY);
   }
@@ -75,6 +86,25 @@ public final class ObjectStorage {
   /** Lets a paused storage answer again. */
   public void unpause() {
     container.getDockerClient().unpauseContainerCmd(container.getContainerId()).exec();
+  }
+
+  /** Writes and removes one object, as the application would. */
+  private boolean takesWrites() {
+    try (S3Client client =
+        S3Client.builder()
+            .endpointOverride(URI.create(endpoint()))
+            .region(Region.US_EAST_1)
+            .credentialsProvider(
+                StaticCredentialsProvider.create(
+                    AwsBasicCredentials.create(ACCESS_KEY, SECRET_KEY)))
+            .forcePathStyle(true)
+            .httpClientBuilder(UrlConnectionHttpClient.builder())
+            .build()) {
+      client.putObject(
+          request -> request.bucket(BUCKET).key("probe"), RequestBody.fromString("probe"));
+      client.deleteObject(request -> request.bucket(BUCKET).key("probe"));
+      return true;
+    }
   }
 
   private boolean createsBucket() throws IOException, InterruptedException {
