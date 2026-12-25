@@ -91,7 +91,8 @@ public final class DecisionWebMapper {
             .toList(),
         review.requiredApprovals(),
         comparison(review.approved()),
-        comparison(review.lastReviewed()));
+        comparison(review.lastReviewed()),
+        review.decidable());
   }
 
   private static ReviewResponse.Design design(DesignSnapshot snapshot) {

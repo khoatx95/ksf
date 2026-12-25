@@ -7,6 +7,7 @@ import com.kbi.factory.adapter.out.persistence.repository.CodeFileRepository;
 import com.kbi.factory.adapter.out.persistence.repository.CodeUploadPartRepository;
 import com.kbi.factory.adapter.out.persistence.repository.CodeUploadRepository;
 import com.kbi.factory.adapter.out.persistence.repository.CodeVersionRepository;
+import com.kbi.factory.adapter.out.persistence.repository.RunRedoRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunRepository;
 import com.kbi.factory.adapter.out.persistence.repository.SubmissionRequestRepository;
 import com.kbi.factory.adapter.out.validation.JsonCodeDocumentReader;
@@ -55,6 +56,7 @@ class CodeConfig {
       RunRepository runs,
       RunStore runStore,
       AuditEventRepository events,
+      RunRedoRepository redos,
       PlatformTransactionManager transactionManager) {
     return new CodeStoreAdapter(
         requests,
@@ -64,6 +66,7 @@ class CodeConfig {
         runs,
         runStore,
         events,
+        redos,
         new TransactionTemplate(transactionManager));
   }
 

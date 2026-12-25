@@ -31,6 +31,24 @@ public interface RunRepository extends Repository<RunEntity, UUID> {
   /** How many runs of the project are in none of the given states. */
   long countByProjectIdAndRunStateNotIn(UUID projectId, List<String> states);
 
+  /**
+   * Runs that have waited for a person since {@code waitingBefore} or earlier and had no reminder
+   * in this wait after {@code remindedBefore}, the longest waiting first.
+   */
+  @Query(
+      """
+      select r from RunEntity r
+      where r.runState in ('WAITING_FOR_APPROVAL', 'PAUSED') and r.updatedAt <= :waitingBefore
+        and not exists (select 1 from RunReminderEntity m
+                        where m.reminded.runId = r.id and m.reminded.runVersion = r.rowVersion
+                          and m.createdAt > :remindedBefore)
+      order by r.updatedAt, r.id
+      """)
+  List<RunEntity> dueForReminder(
+      @Param("waitingBefore") Instant waitingBefore,
+      @Param("remindedBefore") Instant remindedBefore,
+      Limit limit);
+
   /** Changes the state only if the run still has the expected version; returns the rows changed. */
   @Modifying(flushAutomatically = true, clearAutomatically = true)
   @Query(

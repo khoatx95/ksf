@@ -42,11 +42,13 @@ class BuildStepTest {
 
   private Instant now = NOW;
   private boolean review;
+  private boolean approval;
 
   private BuildStep step() {
     return new BuildStep(
         new BuildPorts(builds, builds, builds, builds, builds),
-        new BuildSettings(POLL, Duration.ofSeconds(60), Duration.ofMinutes(20), 3, RETRY, review),
+        new BuildSettings(
+            POLL, Duration.ofSeconds(60), Duration.ofMinutes(20), 3, RETRY, review, approval),
         Clock.fixed(now, ZoneOffset.UTC));
   }
 

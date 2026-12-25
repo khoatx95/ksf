@@ -20,6 +20,9 @@ public interface ProjectStore {
    */
   void update(Project project, AuditEvent event);
 
+  /** The project, for the factory's own work, which no person asked for. */
+  Optional<Project> find(ProjectId id);
+
   /** The project, only when the subject belongs to it. */
   Optional<Project> findForMember(ProjectId id, String subject);
 

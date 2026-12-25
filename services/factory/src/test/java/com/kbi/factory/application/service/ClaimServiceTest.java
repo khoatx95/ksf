@@ -347,6 +347,11 @@ class ClaimServiceTest {
     }
 
     @Override
+    public Optional<Project> find(ProjectId id) {
+      return Optional.of(project).filter(found -> found.id().equals(id));
+    }
+
+    @Override
     public Optional<Run> oldestWaiting(ProjectId projectId) {
       return runs.values().stream()
           .filter(run -> run.state() == RunState.WAITING_FOR_AGENT)
@@ -428,6 +433,11 @@ class ClaimServiceTest {
     @Override
     public void jobRetried() {
       throw new UnsupportedOperationException("Claims run no job");
+    }
+
+    @Override
+    public void runPaused() {
+      // No test reads this counter here.
     }
 
     @Override

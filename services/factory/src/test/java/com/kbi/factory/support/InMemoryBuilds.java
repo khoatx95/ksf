@@ -12,6 +12,7 @@ import com.kbi.factory.application.port.out.ScaffoldStore;
 import com.kbi.factory.domain.model.BuildResult;
 import com.kbi.factory.domain.model.BuildStatus;
 import com.kbi.factory.domain.model.BuildTimes;
+import com.kbi.factory.domain.model.ClearedAlarm;
 import com.kbi.factory.domain.model.CodeBuild;
 import com.kbi.factory.domain.model.CodeReview;
 import com.kbi.factory.domain.model.CodeVersion;
@@ -43,6 +44,9 @@ public final class InMemoryBuilds
 
   /** Reviews that were stored with a finished build, by build. */
   public final Map<UUID, CodeReview> reviews = new HashMap<>();
+
+  /** The alarms that people cleared. */
+  public final List<ClearedAlarm> cleared = new ArrayList<>();
 
   private final List<CodeBuild> builds = new ArrayList<>();
   private @Nullable Instant seen;
@@ -79,6 +83,16 @@ public final class InMemoryBuilds
   @Override
   public Optional<CodeReview> latestReview(RunId runId) {
     return builds.isEmpty() ? Optional.empty() : review(latest().id());
+  }
+
+  @Override
+  public List<ClearedAlarm> clearedAlarms(RunId runId) {
+    return List.copyOf(cleared);
+  }
+
+  @Override
+  public int currentVersion(RunId runId) {
+    return version;
   }
 
   @Override

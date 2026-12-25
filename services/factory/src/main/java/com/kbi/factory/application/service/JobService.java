@@ -176,6 +176,9 @@ public final class JobService implements RunDueJobsUseCase, RenewJobLeasesUseCas
       return;
     }
     audit.published(recorded);
+    if (after.state() == RunState.PAUSED) {
+      ports.metrics().runPaused();
+    }
   }
 
   private static AuditAction action(RunState state) {

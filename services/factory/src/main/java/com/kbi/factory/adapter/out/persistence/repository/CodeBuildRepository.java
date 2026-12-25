@@ -24,8 +24,16 @@ public interface CodeBuildRepository extends Repository<CodeBuildEntity, UUID> {
   /** The latest attempt at the latest code version of the run. */
   Optional<CodeBuildEntity> findFirstByRunIdOrderByVersionNumberDescCreatedAtDesc(UUID runId);
 
-  /** How many attempts at this code version ended with the status. */
-  int countByRunIdAndVersionNumberAndBuildStatus(UUID runId, int versionNumber, String status);
+  /** How many attempts at this code version ended in an outage since the run was last resumed. */
+  @Query(
+      """
+      select count(b) from CodeBuildEntity b
+      where b.runId = :runId and b.versionNumber = :version and b.buildStatus = 'OUTAGE'
+        and not exists (select 1 from RunTransitionEntity t
+                        where t.id.runId = b.runId and t.eventName in ('RETRY', 'RESUME')
+                          and t.createdAt >= b.createdAt)
+      """)
+  int outagesSinceResume(@Param("runId") UUID runId, @Param("version") int versionNumber);
 
   /** Due builds of runs that still wait for them, the longest waiting first. */
   @Query(

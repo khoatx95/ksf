@@ -10,12 +10,14 @@ public final class MicrometerRunMetrics implements RunMetrics {
   private final Counter started;
   private final Counter retried;
   private final Counter expired;
+  private final Counter paused;
 
   /** Registers the counters. */
   public MicrometerRunMetrics(MeterRegistry registry) {
     this.started = registry.counter("kbi.factory.runs.started");
     this.retried = registry.counter("kbi.factory.jobs.retried");
     this.expired = registry.counter("kbi.factory.claims.expired");
+    this.paused = registry.counter("kbi.factory.runs.paused");
   }
 
   @Override
@@ -26,6 +28,11 @@ public final class MicrometerRunMetrics implements RunMetrics {
   @Override
   public void jobRetried() {
     retried.increment();
+  }
+
+  @Override
+  public void runPaused() {
+    paused.increment();
   }
 
   @Override

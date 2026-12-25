@@ -39,6 +39,31 @@ export function RunPage({ api, projectId, runId }: { api: Api; projectId: string
       )}
       <p className="actions">
         <a href={`#/projects/${projectId}/runs/${runId}/review`}>Review the design</a>
+        <a href={`#/projects/${projectId}/runs/${runId}/code`}>Review the code</a>
+        {state === 'PAUSED' && (
+          <>
+            <button
+              type="button"
+              disabled={action.busy}
+              onClick={() => {
+                change(() => api.resume(projectId, runId));
+              }}
+            >
+              Resume with new retries
+            </button>
+            <button
+              type="button"
+              disabled={action.busy}
+              onClick={() => {
+                if (window.confirm('Withdraw the design approval and start again from step 1?')) {
+                  change(() => api.redoDesign(projectId, runId));
+                }
+              }}
+            >
+              Redo the design
+            </button>
+          </>
+        )}
         {state === 'AGENT_WORKING' && (
           <button
             type="button"

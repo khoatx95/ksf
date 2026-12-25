@@ -18,7 +18,8 @@ public record DesignReview(
     List<Approval> approvals,
     int requiredApprovals,
     @Nullable DesignComparison approved,
-    @Nullable DesignComparison lastReviewed) {
+    @Nullable DesignComparison lastReviewed,
+    boolean decidable) {
 
   /** Keeps its own copies of the lists. */
   public DesignReview {

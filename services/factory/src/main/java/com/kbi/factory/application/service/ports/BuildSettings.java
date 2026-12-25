@@ -11,6 +11,7 @@ import java.time.Duration;
  * @param outageLimit outages of one code version after which a person has to look
  * @param retryDelay the pause before a build is tried again after an outage
  * @param review whether a passing build is also reviewed (PRD-010)
+ * @param approval whether reviewed code then waits for a person's approval (PRD-011)
  */
 public record BuildSettings(
     Duration pollDelay,
@@ -18,4 +19,5 @@ public record BuildSettings(
     Duration longestBuild,
     int outageLimit,
     Duration retryDelay,
-    boolean review) {}
+    boolean review,
+    boolean approval) {}

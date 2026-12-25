@@ -78,7 +78,7 @@ function Decide(props: {
   const { api, projectId, runId, review, decided } = props;
   const [reason, setReason] = useState('');
   const action = useAction();
-  if (review.run.state !== 'WAITING_FOR_APPROVAL') {
+  if (review.run.state !== 'WAITING_FOR_APPROVAL' || !review.decidable) {
     return <p>This run does not wait for a decision.</p>;
   }
   const { digest } = review.design;

@@ -12,6 +12,7 @@ describe('parseRoute', () => {
     [`#/projects/${PROJECT}`, { page: 'project', projectId: PROJECT }],
     [`#/projects/${PROJECT}/runs/${RUN}`, { page: 'run', projectId: PROJECT, runId: RUN }],
     [`#/projects/${PROJECT}/runs/${RUN}/review`, { page: 'review', projectId: PROJECT, runId: RUN }],
+    [`#/projects/${PROJECT}/runs/${RUN}/code`, { page: 'code', projectId: PROJECT, runId: RUN }],
     ['#/projects/../../v1', { page: 'projects' }],
   ])('reads %s', (hash, route) => {
     expect(parseRoute(hash)).toEqual(route);

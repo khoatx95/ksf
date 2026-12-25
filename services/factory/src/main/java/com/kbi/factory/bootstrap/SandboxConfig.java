@@ -7,10 +7,12 @@ import com.kbi.factory.adapter.in.web.error.ProblemWriter;
 import com.kbi.factory.adapter.out.metrics.MicrometerBuildMetrics;
 import com.kbi.factory.adapter.out.persistence.adapter.BuildQueueAdapter;
 import com.kbi.factory.adapter.out.persistence.adapter.BuildStoreAdapter;
+import com.kbi.factory.adapter.out.persistence.repository.ClearedAlarmRepository;
 import com.kbi.factory.adapter.out.persistence.repository.CodeBuildRepository;
 import com.kbi.factory.adapter.out.persistence.repository.CodeReviewRepository;
 import com.kbi.factory.adapter.out.persistence.repository.SandboxRunnerRepository;
 import com.kbi.factory.application.port.out.BuildStore;
+import com.kbi.factory.application.port.out.CodeDecisionStore;
 import com.kbi.factory.application.port.out.CodeStore;
 import com.kbi.factory.application.port.out.ScaffoldStore;
 import com.kbi.factory.application.service.BuildReportService;
@@ -65,13 +67,14 @@ class SandboxConfig {
       CodeBuildRepository builds,
       CodeReviewRepository reviews,
       SandboxRunnerRepository runner,
+      ClearedAlarmRepository alarms,
       CodeStore code,
       ScaffoldStore scaffolds,
       MeterRegistry registry,
       PlatformTransactionManager transactionManager) {
     TransactionTemplate transactions = new TransactionTemplate(transactionManager);
     return new BuildPorts(
-        new BuildStoreAdapter(builds, reviews, runner, transactions),
+        new BuildStoreAdapter(builds, reviews, runner, alarms, transactions),
         new BuildQueueAdapter(builds, reviews, runner, transactions),
         code,
         scaffolds,
@@ -94,7 +97,8 @@ class SandboxConfig {
             sandbox.longestBuild(),
             sandbox.outageLimit(),
             sandbox.retryDelay(),
-            features.review()),
+            features.review(),
+            features.codeApproval()),
         clock);
   }
 
@@ -117,8 +121,12 @@ class SandboxConfig {
 
   @Bean
   @ConditionalOnBooleanProperty("factory.features.sandbox")
-  BuildReportService buildReport(AccessPorts access, BuildStore builds) {
-    return new BuildReportService(access, builds);
+  BuildReportService buildReport(
+      AccessPorts access,
+      BuildStore builds,
+      CodeStore code,
+      ObjectProvider<CodeDecisionStore> decisions) {
+    return new BuildReportService(access, builds, code, decisions.getIfAvailable());
   }
 
   @Bean

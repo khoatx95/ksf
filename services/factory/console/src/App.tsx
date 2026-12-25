@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Api } from './api';
 import type { Session } from './auth';
+import { CodeReviewPage } from './pages/CodeReviewPage';
 import { PasskeysPage } from './pages/PasskeysPage';
 import { ProjectPage } from './pages/ProjectPage';
 import { ProjectsPage } from './pages/ProjectsPage';
@@ -39,6 +40,9 @@ export function App({ api, session }: { api: Api; session: Session }) {
         )}
         {route.page === 'review' && (
           <ReviewPage api={api} projectId={route.projectId} runId={route.runId} />
+        )}
+        {route.page === 'code' && (
+          <CodeReviewPage api={api} projectId={route.projectId} runId={route.runId} />
         )}
         {route.page === 'passkeys' && <PasskeysPage api={api} session={session} />}
       </main>

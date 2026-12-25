@@ -9,6 +9,9 @@ public interface RunMetrics {
   /** One failed job was queued again. */
   void jobRetried();
 
+  /** One run was paused. */
+  void runPaused();
+
   /** One claim ended because its holder was silent. */
   void claimExpired();
 }

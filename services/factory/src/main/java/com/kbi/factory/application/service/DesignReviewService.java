@@ -5,6 +5,7 @@ import com.kbi.factory.application.model.result.DesignComparison;
 import com.kbi.factory.application.model.result.DesignReview;
 import com.kbi.factory.application.model.result.DesignSnapshot;
 import com.kbi.factory.application.port.in.ReviewDesignUseCase;
+import com.kbi.factory.application.port.out.ScaffoldStore;
 import com.kbi.factory.application.service.ports.AccessPorts;
 import com.kbi.factory.application.service.ports.DecisionPorts;
 import com.kbi.factory.application.service.ports.RunPorts;
@@ -15,6 +16,7 @@ import com.kbi.factory.domain.model.Project;
 import com.kbi.factory.domain.model.ProjectId;
 import com.kbi.factory.domain.model.Run;
 import com.kbi.factory.domain.model.RunId;
+import com.kbi.factory.domain.model.RunState;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -28,8 +30,12 @@ public final class DesignReviewService implements ReviewDesignUseCase {
   private final ProjectAccess access;
   private final DesignReviews designs;
 
+  private final ScaffoldStore scaffolds;
+
   /** Wires the use case to its ports. */
-  public DesignReviewService(RunPorts runs, DecisionPorts ports, AccessPorts accessPorts) {
+  public DesignReviewService(
+      RunPorts runs, DecisionPorts ports, AccessPorts accessPorts, ScaffoldStore scaffolds) {
+    this.scaffolds = scaffolds;
     this.runs = runs;
     this.ports = ports;
     this.access = new ProjectAccess(accessPorts.projects(), accessPorts.metrics());
@@ -52,7 +58,9 @@ public final class DesignReviewService implements ReviewDesignUseCase {
         compared(
             current,
             ports.store().lastDecidedDesign(projectId, caller.subject(), latest.version()),
-            projectId));
+            projectId),
+        // Once the run has its project, what waits for a decision is code (PRD-011).
+        run.state() == RunState.WAITING_FOR_APPROVAL && !scaffolds.exists(run.id()));
   }
 
   private @Nullable DesignComparison compared(

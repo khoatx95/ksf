@@ -8,4 +8,7 @@ public interface DecisionMetrics {
 
   /** A version was rejected. */
   void rejected();
+
+  /** One false alarm was cleared. */
+  void alarmCleared();
 }

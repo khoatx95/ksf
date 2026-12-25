@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -133,6 +134,21 @@ public final class KeycloakRealm {
   /** The realm's settings. */
   public JsonNode realm() throws Exception {
     return JSON.readTree(send(admin("")).body());
+  }
+
+  /** The names of the scopes a client's tokens always have. */
+  public List<String> defaultScopes(String clientId) throws Exception {
+    String id =
+        JSON.readTree(send(admin("/clients?clientId=" + clientId)).body())
+            .get(0)
+            .get("id")
+            .asString();
+    List<String> names = new ArrayList<>();
+    for (JsonNode scope :
+        JSON.readTree(send(admin("/clients/" + id + "/default-client-scopes")).body())) {
+      names.add(scope.get("name").asString());
+    }
+    return names;
   }
 
   private HttpRequest.Builder admin(String path) throws Exception {

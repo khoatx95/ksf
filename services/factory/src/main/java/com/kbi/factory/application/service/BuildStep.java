@@ -6,6 +6,7 @@ import com.kbi.factory.application.service.ports.BuildSettings;
 import com.kbi.factory.domain.model.BuildResult;
 import com.kbi.factory.domain.model.BuildStatus;
 import com.kbi.factory.domain.model.CodeBuild;
+import com.kbi.factory.domain.model.CodeReview;
 import com.kbi.factory.domain.model.Run;
 import com.kbi.factory.domain.model.RunEvent;
 import java.time.Clock;
@@ -58,15 +59,23 @@ public final class BuildStep implements CodeBuilding {
   }
 
   /**
-   * A passing build completes the run only with a review that blocks nothing (PRD-010 FR-002). One
-   * that was built without review, before reviews were turned on, is built again.
+   * A passing build goes on only with a review that blocks nothing (PRD-010 FR-002): to a person's
+   * approval where code is approved (PRD-011), and otherwise to the end. One that was built without
+   * review, before reviews were turned on, is built again.
    */
   private StepOutcome reviewed(Run run, CodeBuild build, Instant now) {
     return ports
         .builds()
         .review(build.id())
-        .map(review -> review.blocks() ? StepOutcome.sentBack() : completed())
+        .map(review -> judged(run, review))
         .orElseGet(() -> queue(run, build.codeVersion(), now));
+  }
+
+  private StepOutcome judged(Run run, CodeReview review) {
+    if (review.blocks(ports.builds().clearedAlarms(run.id()))) {
+      return StepOutcome.sentBack();
+    }
+    return settings.approval() ? StepOutcome.passed(RunEvent.NEEDS_APPROVAL) : completed();
   }
 
   private static StepOutcome completed() {

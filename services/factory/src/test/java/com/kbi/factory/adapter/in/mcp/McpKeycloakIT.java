@@ -137,5 +137,7 @@ class McpKeycloakIT {
     assertThat(KEYCLOAK.authorizeWithoutPkce()).contains("error=invalid_request");
     assertThat(KEYCLOAK.registerClientAnonymously()).isIn(List.of(401, 403));
     assertThat(KEYCLOAK.realm().get("bruteForceProtected").asBoolean()).isTrue();
+    // Reminders of PRD-011 go to the address in the tokens of the console.
+    assertThat(KEYCLOAK.defaultScopes("factory-console")).contains("email");
   }
 }

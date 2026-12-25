@@ -16,6 +16,11 @@ public interface RunStepRepository extends Repository<RunStepEntity, RunStepKey>
   /** The counter of this step, if it ever failed. */
   Optional<RunStepEntity> findById(RunStepKey id);
 
+  /** Forgets the failed attempts of every step of the run. */
+  @Modifying(flushAutomatically = true, clearAutomatically = true)
+  @Query("delete from RunStepEntity s where s.id.runId = :runId")
+  int reset(@Param("runId") UUID runId);
+
   /** Counts one more failed attempt. */
   @Modifying(flushAutomatically = true, clearAutomatically = true)
   @Query(

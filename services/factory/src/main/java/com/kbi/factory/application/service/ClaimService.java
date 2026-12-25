@@ -25,7 +25,9 @@ import com.kbi.factory.domain.model.RunState;
 import com.kbi.factory.domain.model.RunTransition;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
 /** Taking a run and what only the claim holder may do with it (PRD-004). */
@@ -71,13 +73,16 @@ public final class ClaimService
       throw new InvalidProblemReportException();
     }
     Run run = requireHeld(agent, command.runId(), command.claimId());
-    return changes.apply(
-        RunChanges.Change.of(
-                run,
-                RunEvent.PROBLEM_REPORTED,
-                agent.caller().subject(),
-                AuditAction.RUN_PROBLEM_REPORTED)
-            .noting(description));
+    Run paused =
+        changes.apply(
+            RunChanges.Change.of(
+                    run,
+                    RunEvent.PROBLEM_REPORTED,
+                    agent.caller().subject(),
+                    AuditAction.RUN_PROBLEM_REPORTED)
+                .noting(description));
+    ports.metrics().runPaused();
+    return paused;
   }
 
   @Override
@@ -152,8 +157,13 @@ public final class ClaimService
   }
 
   private AgentTask task(Run run, RunClaim claim) {
+    // A person's latest reason: a rejection, or the verdict that the design is wrong (PRD-011).
     String rejection =
-        ports.runs().latest(run.id(), RunEvent.REJECT).map(RunTransition::note).orElse(null);
+        Stream.of(RunEvent.REJECT, RunEvent.DESIGN_WRONG)
+            .flatMap(event -> ports.runs().latest(run.id(), event).stream())
+            .max(Comparator.comparingLong(RunTransition::number))
+            .map(RunTransition::note)
+            .orElse(null);
     return taskFiles.task(run, claim, rejection);
   }
 }

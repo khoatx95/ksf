@@ -235,6 +235,14 @@ outages: no runner can take its build.
 To stop reviewing, set `FACTORY_FEATURES_REVIEW=false`: a passing build then completes its run, and
 stored reviews are kept but not served.
 
+To stop approving code, set `FACTORY_FEATURES_CODE_APPROVAL=false`: a passing build then completes
+its run, no reminder is made and waiting mails stay unsent. A run that already waits for the
+approval of its code cannot be approved any more; stop it, or turn the flag on again.
+
+Reminders that do not arrive: `select recipient, failed_attempts, due_at from mail_outbox where
+sent_at is null` in `factory-db` shows what waits; check the mail server. Mails are retried on their
+own. A person gets none until they used the console with a verified address.
+
 To stop taking code, set `FACTORY_FEATURES_CODE_SUBMISSION=false`: stored code versions stay
 readable and incomplete uploads are still discarded.
 

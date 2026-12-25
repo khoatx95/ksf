@@ -15,6 +15,11 @@ public record RuleScore(String rule, RuleStatus status, int covered, int detecte
   /** Below this score a rule is weakly tested (NFR-003, DEC-022). */
   private static final int MINIMUM_PERCENT = 60;
 
+  /** The id under which an approver can clear a weak score. */
+  public String alarmId() {
+    return "rule:" + rule;
+  }
+
   /** The score in percent, rounded down; a rule that covers nothing scores 0. */
   public int percent() {
     return covered == 0 ? 0 : (int) (100L * detected / covered);

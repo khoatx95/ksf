@@ -3,7 +3,7 @@ package com.kbi.factory.domain.model;
 import java.util.Map;
 import java.util.Optional;
 
-/** The states of a run; {@link #on} is the whole state machine of PRD-003. */
+/** The states of a run; {@link #on} is the whole state machine of PRD-003 and PRD-011. */
 public enum RunState {
   CREATED,
   WAITING_FOR_AGENT,
@@ -27,7 +27,11 @@ public enum RunState {
   private Map<RunEvent, RunState> transitions() {
     return switch (this) {
       case CREATED -> Map.of(RunEvent.START, WAITING_FOR_AGENT, RunEvent.STOP, STOPPED);
-      case WAITING_FOR_AGENT -> Map.of(RunEvent.CLAIM, AGENT_WORKING, RunEvent.STOP, STOPPED);
+      case WAITING_FOR_AGENT ->
+          Map.of(
+              RunEvent.CLAIM, AGENT_WORKING,
+              RunEvent.ALARMS_CLEARED, WAITING_FOR_APPROVAL,
+              RunEvent.STOP, STOPPED);
       case AGENT_WORKING ->
           Map.of(
               RunEvent.CLAIM_EXPIRED, WAITING_FOR_AGENT,
@@ -47,7 +51,13 @@ public enum RunState {
               RunEvent.REJECT, WAITING_FOR_AGENT,
               RunEvent.DESIGN_WRONG, PAUSED,
               RunEvent.STOP, STOPPED);
-      case PAUSED -> Map.of(RunEvent.RESUME, WAITING_FOR_AGENT, RunEvent.STOP, STOPPED);
+      case PAUSED ->
+          Map.of(
+              RunEvent.RESUME, WAITING_FOR_AGENT,
+              RunEvent.RETRY, FACTORY_RUNNING,
+              RunEvent.ALARMS_CLEARED, WAITING_FOR_APPROVAL,
+              RunEvent.REDO_DESIGN, WAITING_FOR_AGENT,
+              RunEvent.STOP, STOPPED);
       case COMPLETED, STOPPED -> Map.of();
     };
   }

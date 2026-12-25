@@ -1,7 +1,40 @@
-import { useState, type SyntheticEvent } from 'react';
-import type { Api } from '../api';
-import { More, Problem } from '../ui/elements';
-import { useAction, usePages } from '../ui/hooks';
+import { useCallback, useState, type SyntheticEvent } from 'react';
+import type { Api, Reminder } from '../api';
+import { More, Problem, When } from '../ui/elements';
+import { useAction, useLoaded, usePages } from '../ui/hooks';
+
+// The factory keeps reminders only with code approval on; without it there are none to show.
+function Waiting({ api }: { api: Api }) {
+  const waiting = useLoaded(
+    useCallback(
+      () =>
+        api.reminders().then(
+          (found) => found.items,
+          (): Reminder[] => [],
+        ),
+      [api],
+    ),
+  );
+  if (waiting.value === undefined || waiting.value.length === 0) {
+    return null;
+  }
+  return (
+    <section aria-label="Waiting for you">
+      <h2>Waiting for you</h2>
+      <ul>
+        {waiting.value.map((reminder) => (
+          <li key={reminder.runId}>
+            <a href={`#/projects/${reminder.projectId}/runs/${reminder.runId}`}>
+              Run {reminder.runNumber}
+            </a>{' '}
+            <span className="state">{reminder.state}</span> since{' '}
+            <When time={reminder.waitingSince} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 export function ProjectsPage({ api }: { api: Api }) {
   const projects = usePages(api.projects);
@@ -19,6 +52,7 @@ export function ProjectsPage({ api }: { api: Api }) {
 
   return (
     <>
+      <Waiting api={api} />
       <h1>Projects</h1>
       <Problem text={projects.error} />
       {projects.loading && <p>Loading…</p>}

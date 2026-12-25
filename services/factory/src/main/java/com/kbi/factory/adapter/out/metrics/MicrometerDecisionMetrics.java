@@ -9,11 +9,13 @@ public final class MicrometerDecisionMetrics implements DecisionMetrics {
 
   private final Counter granted;
   private final Counter rejected;
+  private final Counter cleared;
 
   /** Registers the counters. */
   public MicrometerDecisionMetrics(MeterRegistry registry) {
     this.granted = registry.counter("kbi.factory.approvals.granted");
     this.rejected = registry.counter("kbi.factory.approvals.rejected");
+    this.cleared = registry.counter("kbi.factory.alarms.cleared");
   }
 
   @Override
@@ -24,5 +26,10 @@ public final class MicrometerDecisionMetrics implements DecisionMetrics {
   @Override
   public void rejected() {
     rejected.increment();
+  }
+
+  @Override
+  public void alarmCleared() {
+    cleared.increment();
   }
 }

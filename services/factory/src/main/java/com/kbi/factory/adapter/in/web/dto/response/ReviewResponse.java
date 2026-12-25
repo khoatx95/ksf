@@ -14,7 +14,8 @@ public record ReviewResponse(
     List<Approval> approvals,
     int requiredApprovals,
     @Nullable Comparison approved,
-    @Nullable Comparison lastReviewed) {
+    @Nullable Comparison lastReviewed,
+    boolean decidable) {
 
   /** One design version with the spec it designs. */
   public record Design(

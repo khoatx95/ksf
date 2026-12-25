@@ -71,7 +71,11 @@ final class CodeAcceptance {
     if (!errors.isEmpty()) {
       return refused(errors);
     }
-    List<String> libraries = libraries(projectId, command.baseVersion());
+    // After the design was redone, the project is new: nothing is wanted yet.
+    List<String> libraries =
+        ports.code().currentVersion(run.id()) == 0
+            ? List.of()
+            : libraries(projectId, command.baseVersion());
     List<String> wanted = change.libraries() == null ? libraries : change.libraries();
     if (change.files().isEmpty() && change.deletions().isEmpty() && wanted.equals(libraries)) {
       return refused("files", "The submission changes nothing");

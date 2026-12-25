@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-/** The state machine is exactly the one PRD-003 declares. */
+/** The state machine is exactly the one PRD-003 and PRD-011 declare. */
 class RunStateTest {
 
   @Test
@@ -36,7 +36,11 @@ class RunStateTest {
             "WAITING_FOR_APPROVAL APPROVE FACTORY_RUNNING",
             "WAITING_FOR_APPROVAL REJECT WAITING_FOR_AGENT",
             "WAITING_FOR_APPROVAL DESIGN_WRONG PAUSED",
+            "WAITING_FOR_AGENT ALARMS_CLEARED WAITING_FOR_APPROVAL",
             "PAUSED RESUME WAITING_FOR_AGENT",
+            "PAUSED RETRY FACTORY_RUNNING",
+            "PAUSED ALARMS_CLEARED WAITING_FOR_APPROVAL",
+            "PAUSED REDO_DESIGN WAITING_FOR_AGENT",
             "CREATED STOP STOPPED",
             "WAITING_FOR_AGENT STOP STOPPED",
             "AGENT_WORKING STOP STOPPED",

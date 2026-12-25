@@ -65,6 +65,50 @@ export interface Review {
   requiredApprovals: number;
   approved?: Comparison;
   lastReviewed?: Comparison;
+  decidable: boolean;
+}
+
+export interface Finding {
+  id: string;
+  kind: string;
+  rule: string;
+  severity: string;
+  path: string;
+  line: number;
+  message: string;
+  blocking: boolean;
+  cleared: boolean;
+}
+
+export interface CodeReview {
+  codeVersion: number;
+  treeDigest: string;
+  blocking: boolean;
+  findings: Finding[];
+  rules: { alarmId: string; rule: string; status: string; score: number; cleared: boolean }[];
+  deletedTests: string[];
+  reviewedAt: string;
+  clearedAlarms: {
+    alarmId: string;
+    codeVersion: number;
+    summary: string;
+    reason: string;
+    clearedBy: string;
+    clearedAt: string;
+  }[];
+  libraries: string[];
+  approvals: { approver: string; approvedAt: string }[];
+  requiredApprovals: number;
+}
+
+export interface Reminder {
+  projectId: string;
+  runId: string;
+  runNumber: number;
+  state: string;
+  reminderNumber: number;
+  waitingSince: string;
+  remindedAt: string;
 }
 
 export type Decision = 'APPROVE' | 'REJECT';
@@ -194,8 +238,21 @@ export function createApi(token: () => Promise<string>, send: typeof fetch = fet
     reject: (
       id: string,
       runId: string,
-      body: { digest: string; reason: string; challengeId: string; assertion: Assertion },
+      body: {
+        digest: string;
+        reason: string;
+        challengeId: string;
+        assertion: Assertion;
+        designWrong?: boolean;
+      },
     ) => read<DecisionResult>('POST', `${run(id, runId)}/rejection`, body),
+    codeReview: (id: string, runId: string) =>
+      read<CodeReview>('GET', `${run(id, runId)}/code-review`),
+    resume: (id: string, runId: string) => read<Run>('POST', `${run(id, runId)}/resume`),
+    redoDesign: (id: string, runId: string) => read<Run>('POST', `${run(id, runId)}/design-redo`),
+    clearAlarm: (id: string, runId: string, alarmId: string, reason: string) =>
+      read<Run>('POST', `${run(id, runId)}/cleared-alarms`, { alarmId, reason }),
+    reminders: () => read<{ items: Reminder[] }>('GET', '/v1/reminders'),
     passkeys: (cursor?: string) => read<Page<Passkey>>('GET', page('/v1/passkeys', cursor)),
     startRegistration: () => read<RegistrationOptions>('POST', '/v1/passkeys/challenges'),
     register: (registration: Registration) => read<Passkey>('POST', '/v1/passkeys', registration),

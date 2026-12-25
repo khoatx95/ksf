@@ -1,5 +1,6 @@
 package com.kbi.factory.adapter.in.web.error;
 
+import com.kbi.factory.domain.exception.AlarmNotFoundException;
 import com.kbi.factory.domain.exception.ContentChangedException;
 import com.kbi.factory.domain.exception.DesignNotFoundException;
 import com.kbi.factory.domain.exception.InvalidDecisionException;
@@ -72,6 +73,12 @@ public class DecisionExceptionHandler {
         HttpStatus.CONFLICT,
         "UNANSWERED_QUESTIONS",
         "The spec has " + failure.count() + " unanswered questions; reject with the answers");
+  }
+
+  @ExceptionHandler(AlarmNotFoundException.class)
+  ProblemDetail alarmNotFound() {
+    return Problems.of(
+        HttpStatus.NOT_FOUND, "ALARM_NOT_FOUND", "The latest review has no such open alarm");
   }
 
   @ExceptionHandler(InvalidDecisionException.class)

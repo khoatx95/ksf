@@ -129,6 +129,7 @@ public class DecisionController {
                 new ContentDigest(request.digest()),
                 request.reason(),
                 request.challengeId(),
-                DecisionWebMapper.toAssertion(request.assertion()))));
+                DecisionWebMapper.toAssertion(request.assertion()),
+                Boolean.TRUE.equals(request.designWrong()))));
   }
 }

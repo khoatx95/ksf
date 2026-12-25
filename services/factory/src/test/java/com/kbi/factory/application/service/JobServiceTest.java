@@ -98,6 +98,7 @@ class JobServiceTest {
     assertThat(queue.applied.get(0).after().state()).isEqualTo(RunState.PAUSED);
     assertThat(failedSettlement(0)).isTrue();
     assertThat(published).extracting(AuditEvent::action).containsExactly(AuditAction.RUN_PAUSED);
+    assertThat(queue.paused).isEqualTo(1);
   }
 
   @Test
@@ -181,6 +182,7 @@ class JobServiceTest {
     private final List<Instant> renewals = new ArrayList<>();
     private int failed;
     private int retried;
+    private int paused;
     private boolean lost;
 
     Run running() {
@@ -273,6 +275,11 @@ class JobServiceTest {
     @Override
     public void jobRetried() {
       retried++;
+    }
+
+    @Override
+    public void runPaused() {
+      paused++;
     }
 
     @Override

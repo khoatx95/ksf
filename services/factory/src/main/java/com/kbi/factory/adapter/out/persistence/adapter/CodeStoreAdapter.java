@@ -4,10 +4,12 @@ import com.kbi.factory.adapter.out.persistence.entity.CodeFileEntity;
 import com.kbi.factory.adapter.out.persistence.entity.CodeFileKey;
 import com.kbi.factory.adapter.out.persistence.entity.CodeVersionEntity;
 import com.kbi.factory.adapter.out.persistence.entity.VersionKey;
+import com.kbi.factory.adapter.out.persistence.mapping.CodeFileMapper;
 import com.kbi.factory.adapter.out.persistence.mapping.ProjectMapper;
 import com.kbi.factory.adapter.out.persistence.repository.AuditEventRepository;
 import com.kbi.factory.adapter.out.persistence.repository.CodeFileRepository;
 import com.kbi.factory.adapter.out.persistence.repository.CodeVersionRepository;
+import com.kbi.factory.adapter.out.persistence.repository.RunRedoRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunRepository;
 import com.kbi.factory.adapter.out.persistence.repository.SubmissionRequestRepository;
 import com.kbi.factory.application.model.command.CodeRecordCommand;
@@ -47,6 +49,7 @@ public final class CodeStoreAdapter implements CodeStore {
   private final RunRepository runs;
   private final RunStore runStore;
   private final AuditEventRepository events;
+  private final RunRedoRepository redos;
   private final TransactionOperations transactions;
 
   /** Stores code, recording its requests as {@code submissions} reads them. */
@@ -58,7 +61,9 @@ public final class CodeStoreAdapter implements CodeStore {
       RunRepository runs,
       RunStore runStore,
       AuditEventRepository events,
+      RunRedoRepository redos,
       TransactionOperations transactions) {
+    this.redos = redos;
     this.requests = requests;
     this.submissions = submissions;
     this.versions = versions;
@@ -72,6 +77,12 @@ public final class CodeStoreAdapter implements CodeStore {
   @Override
   public int latestVersion(RunId runId) {
     return versions.latestNumber(runId.value());
+  }
+
+  @Override
+  public int currentVersion(RunId runId) {
+    int latest = latestVersion(runId);
+    return latest > redos.codeFloor(runId.value()) ? latest : 0;
   }
 
   @Override
@@ -95,7 +106,7 @@ public final class CodeStoreAdapter implements CodeStore {
       // A cut list would give a wrong project.
       throw new IllegalStateException("The run's code touches too many files");
     }
-    return found.stream().map(CodeStoreAdapter::change).toList();
+    return CodeFileMapper.toChangesAfter(redos.codeFloor(runId.value()), found);
   }
 
   @Override
@@ -105,15 +116,18 @@ public final class CodeStoreAdapter implements CodeStore {
       // A cut list would hide deleted tests.
       throw new IllegalStateException("The run's versions changed too many test files");
     }
-    return found.stream().map(CodeStoreAdapter::change).toList();
+    return CodeFileMapper.toChangesAfter(redos.codeFloor(runId.value()), found);
   }
 
   @Override
   public Optional<FileChange> latestChange(RunId runId, int upToVersion, String path) {
+    int floor = redos.codeFloor(runId.value());
     return files
         .findFirstByRunIdAndIdFilePathAndIdVersionNumberLessThanEqualOrderByIdVersionNumberDesc(
             runId.value(), path, upToVersion)
-        .map(CodeStoreAdapter::change);
+        // A version of the current design does not see what a withdrawn one changed.
+        .filter(file -> upToVersion <= floor || file.getId().versionNumber() > floor)
+        .map(CodeFileMapper::toChange);
   }
 
   @Override
@@ -198,9 +212,5 @@ public final class CodeStoreAdapter implements CodeStore {
                     submission.at(),
                     actor))
             .toList());
-  }
-
-  private static FileChange change(CodeFileEntity row) {
-    return new FileChange(row.getId().filePath(), row.getFileText());
   }
 }

@@ -174,6 +174,23 @@ DEC-022's condition is met: `scripts/check-starter.py` shows PIT 1.30.2 with its
 | 010-10 | The gitleaks image comes from Docker Hub (`zricethezav/gitleaks`, the publisher's), pinned by digest | GitHub's registry |
 | 010-11 | The library mirror also serves the old reporting libraries and the Spock BOM that PIT's Maven plugin needs: one artifact each, and the group `javax.annotation`, whose artifact name the mirror cannot list alone. Agents may then use them too | Run PIT without its Maven plugin, with a class path the runner would have to assemble |
 
+### PRD-011: code approval, pauses and reminders
+
+**Read 011-2, 011-6 and 011-9 first**: they decide what a person can wave through, what is thrown away and who gets no mail.
+
+| ID | Choice | Alternatives |
+|---|---|---|
+| 011-1 | The design's approval, rejection and challenge endpoints decide the code too: once the run has its project, what waits is the latest code version, and the digest is that of its reviewed project | Separate endpoints for code |
+| 011-2 | A false alarm is a blocking finding or a weakly tested rule. A rule that no test is tagged with cannot be cleared. A cleared finding stays cleared while its line is unchanged; a cleared rule only for the code version looked at | Clear anything; clear a finding by rule and file, which would hide a new defect of the same kind |
+| 011-3 | An approver clears an alarm in the console, with a reason and without a passkey, while the run is paused or waits for an agent. When nothing blocks any more, the run waits for approval, which needs the passkey | Ask for a passkey to clear too |
+| 011-4 | "The design is wrong" is a rejection with a flag, confirmed with the passkey like any rejection | A button of its own |
+| 011-5 | Resume repeats the factory step that gave up, unless the build judged the code, in which case the run goes to the agent. Attempts and outages count again from the resume. A developer or administrator may resume or redo | Always give the run to the agent, which cannot fix an outage |
+| 011-6 | Redoing the design removes the run's scaffolded project, which the design can rebuild, and ignores the earlier code versions; history, versions and decisions stay, and version numbers go on. The new project may use a newer starter | Keep the old project and code under the new design |
+| 011-7 | Responsible people are the approvers of a run that waits for approval, and every member of a paused one | Only the person who started the run |
+| 011-8 | The first reminder comes after 23 hours and then every 24, so the check interval keeps it within the 24 of NFR-001 | Remind at once |
+| 011-9 | Mail addresses are the verified `email` claim of tokens that people used on the REST API, kept by the factory; no new permission in Keycloak. A member who never used the console gets no mail | Read addresses from Keycloak's admin API |
+| 011-10 | Mail is sent at least once: it is retried with growing pauses, at most an hour apart, for as long as it takes, and can arrive twice. Reminders also cover design approvals | Give up after some attempts |
+
 ## Trade-offs
 
 Going on without asking finishes the milestones sooner; a choice the owner rejects later has to be

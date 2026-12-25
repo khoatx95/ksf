@@ -19,6 +19,12 @@ public interface CodeStore {
   /** The number of the run's latest code version; 0 while it has none. */
   int latestVersion(RunId runId);
 
+  /**
+   * The number of the run's latest code version of its current design; 0 while it has none. It
+   * differs from {@link #latestVersion} only after the design was redone.
+   */
+  int currentVersion(RunId runId);
+
   /** The version with this number in the project. */
   Optional<CodeVersion> find(ProjectId projectId, int number);
 

@@ -182,7 +182,10 @@ public final class FactoryTools {
               reviews
                   .review(agent.caller(), agent.projectId(), runId)
                   .filter(review ->
-                      latest.map(CodeBuild::id).filter(review.buildId()::equals).isPresent())
+                      latest
+                          .map(CodeBuild::id)
+                          .filter(review.review().buildId()::equals)
+                          .isPresent())
                   .ifPresent(review -> report.put("review", ToolAnswers.review(review)));
             }
           }

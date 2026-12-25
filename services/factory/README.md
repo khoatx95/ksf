@@ -62,8 +62,11 @@ Contract: [api/openapi.yaml](api/openapi.yaml).
 | `POST /v1/projects/{id}/runs` | Members with the role `DEVELOPER` |
 | `GET /v1/projects/{id}/runs`, `.../runs/{run}`, `.../runs/{run}/history` | Members |
 | `POST .../runs/{run}/stop` | `DEVELOPER` or `ADMINISTRATOR` |
-| `GET .../runs/{run}/review` | Members |
+| `GET .../runs/{run}/review`, `.../runs/{run}/code-review` | Members |
 | `POST .../runs/{run}/decision-challenges`, `.../approval`, `.../rejection` | `APPROVER` in the console, while the run waits for approval |
+| `POST .../runs/{run}/resume`, `.../design-redo` | `DEVELOPER` or `ADMINISTRATOR` in the console, while the run is paused |
+| `POST .../runs/{run}/cleared-alarms` | `APPROVER` in the console, while the run is paused or waits for an agent |
+| `GET /v1/reminders` | The person: the runs that wait for them |
 | `GET /v1/passkeys`, `POST /v1/passkeys/challenges`, `POST /v1/passkeys`, `DELETE /v1/passkeys/{id}` | The person, in the console |
 | `PUT /v1/projects/{id}/agent-access` | `DEVELOPER` or `ADMINISTRATOR` |
 | `DELETE .../runs/{run}/claim` | `DEVELOPER` or `ADMINISTRATOR`, while an agent holds the run |
@@ -209,15 +212,16 @@ does, the only service with the Docker socket.
 - The runner asks for work over `/v1/internal/sandbox/**`, which takes only tokens of the audience
   `factory-sandbox` and no person's. It gets the whole project, with the wanted libraries added to
   `pom.xml` at the line `<!-- factory:libraries -->`.
-- A passed build completes the run (with the review below, only when that blocks nothing; the
-  delivery comes with PRD-011). A failed
+- A passed build completes the run (with the review below, only when that blocks nothing; with code
+  approval, the run then waits for it). A failed
   one gives it back to the agent, using one of the step's attempts: `get_report` answers the errors,
   the failed tests first, and with `fullLog` the log. Errors and log come from untrusted code and are
   marked as such.
 - A library the mirror does not have pauses the run and is named in the report.
 - An outage, or a runner that stops answering, is tried again without using an attempt; the third
   outage of one code version pauses the run.
-- No endpoint resumes a paused run yet: stop it and start another.
+- A paused run is resumed or its design redone with code approval (below); without it, stop it and
+  start another.
 
 ## Automated review
 
@@ -232,12 +236,36 @@ locked rules, and runs PIT once for each rule of the spec that a test is tagged 
   does not. A removed, renamed, moved or disabled test counts; it does not block.
 - It is stored once, with the digest of the reviewed version. `GET
   /v1/projects/{id}/runs/{run}/code-review` answers the latest one to members, and `get_report` adds
-  it to the build it belongs to, with paths, messages and test names marked as data. The console page
-  comes with the code approval of PRD-011.
+  it to the build it belongs to, with paths, messages and test names marked as data. The console
+  shows it on the code review page of the run.
 - Suppression comments and `.semgrepignore` files in the code are ignored.
 - A pass that the runner reports without the review asked for counts as an outage.
 - Metric: `kbi.factory.reviews.findings`, tagged `kind` (`secret`, `security`, `untested`, `weak`)
   and `blocking`.
+
+## Code approval, pauses and reminders
+
+With `factory.features.code-approval` on, which needs the review and the console, a version that
+passes waits for a person (PRD-011).
+
+- The code review page shows the risks, the cleared alarms, the added libraries, the test gaps and
+  the deleted tests. Approving uses the passkey, digest and second approver of the design approval;
+  the digest is that of the reviewed project, so a changed version cannot be approved.
+- A rejection returns the run to the agent with the reason. "The design is wrong" pauses it instead.
+- A developer or administrator resumes a paused run, which repeats the step that gave up with new
+  retries (the agent's, when the build judged the code), redoes its design from step 1, or stops it.
+  A redo removes the scaffolded project; the history, the code versions and the decisions stay.
+- An approver clears a false alarm with a reason: a blocking finding, or a rule that its tests check
+  too weakly. A rule that no test is tagged with cannot be cleared. A cleared finding stays cleared
+  while its line is unchanged; a cleared rule only for that code version. Each is in the audit trail
+  and on the later review pages with the person and the reason.
+- A run that waits for approval reminds the approvers, a paused run every member, after 23 hours and
+  then every 24 hours: in the console and by mail. The address is the verified `email` claim of the
+  person's sign-in, kept when they call the REST API, as the console does.
+- A reminder and its mails are written in one transaction (outbox); sending is retried with growing
+  pauses, at most an hour apart, until the mail server takes the mail. A mail can arrive twice.
+  Nothing about mail changes a run.
+- Metrics: `kbi.factory.runs.paused`, `kbi.factory.alarms.cleared`.
 
 ## Artifacts and retention
 
@@ -284,6 +312,11 @@ storing, replacing, naming or deleting an artifact write one too.
 | `FACTORY_FEATURES_CODE_SUBMISSION` | Whether agents can submit code; needs `FACTORY_FEATURES_SCAFFOLDING` | `false` (`true` in the local deployment) |
 | `FACTORY_FEATURES_SANDBOX` | Whether submitted code is built; needs `FACTORY_FEATURES_CODE_SUBMISSION` | `false` (`true` in the local deployment) |
 | `FACTORY_FEATURES_REVIEW` | Whether built code is reviewed; needs `FACTORY_FEATURES_SANDBOX` | `false` (`true` in the local deployment) |
+| `FACTORY_FEATURES_CODE_APPROVAL` | Whether code waits for approval, paused runs can be resumed and reminders are sent; needs `FACTORY_FEATURES_REVIEW` and `FACTORY_FEATURES_CONSOLE` | `false` (`true` in the local deployment) |
+| `SPRING_MAIL_HOST`, `_PORT`, `_USERNAME`, `_PASSWORD` | The mail server of the reminders | none (needed with code approval) |
+| `FACTORY_REMINDERS_FROM` | Sender of the reminders | `factory@localhost` |
+| `FACTORY_REMINDERS_AFTER`, `_EVERY` | Wait before the first reminder, and between reminders; 24 hours at most | `23h`, `24h` |
+| `FACTORY_REMINDERS_CHECK_INTERVAL`, `_MAIL_INTERVAL` | How often due reminders are looked for, and waiting mails sent | `5m`, `30s` |
 | `FACTORY_SANDBOX_AUDIENCE` | Audience of the sandbox runner's tokens | `factory-sandbox` |
 | `FACTORY_SANDBOX_POLL_DELAY`, `_RETRY_DELAY` | How often a waiting build is looked at; pause before a retry after an outage | `2s`, `30s` |
 | `FACTORY_SANDBOX_LOST_AFTER`, `_LONGEST_BUILD` | Silence after which the runner counts as gone; longest a claimed build may take | `60s`, `30m` |

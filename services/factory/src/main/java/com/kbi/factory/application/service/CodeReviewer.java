@@ -9,6 +9,7 @@ import com.kbi.factory.domain.model.CodeReview;
 import com.kbi.factory.domain.model.CodeVersion;
 import com.kbi.factory.domain.model.DesignRevision;
 import com.kbi.factory.domain.model.FileChange;
+import com.kbi.factory.domain.model.Finding;
 import com.kbi.factory.domain.model.ProjectId;
 import com.kbi.factory.domain.model.RuleScore;
 import com.kbi.factory.domain.model.RunId;
@@ -17,11 +18,17 @@ import com.kbi.factory.domain.model.ScanReport;
 import com.kbi.factory.domain.model.SourceFile;
 import com.kbi.factory.domain.model.SpecOutline;
 import com.kbi.factory.domain.model.TestInventory;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -64,10 +71,52 @@ public final class CodeReviewer {
         build.runId(),
         build.codeVersion(),
         version.treeDigest(),
-        scan.findings(),
+        identified(build, scan.findings()),
         RuleScore.of(rules, version.rules(), scan.mutants()),
         deletedTests(build),
         at);
+  }
+
+  /**
+   * Each finding with an id made of what was found and the text of its line, so that it keeps it
+   * while the line only moves, and loses it when the line changes (PRD-011 FR-005).
+   */
+  private List<Finding> identified(CodeBuild build, List<Finding> findings) {
+    Map<String, List<String>> lines = new HashMap<>();
+    return findings.stream()
+        .map(finding -> {
+          List<String> file = lines.computeIfAbsent(finding.path(), path -> linesOf(build, path));
+          String line =
+              finding.line() > 0 && finding.line() <= file.size()
+                  ? file.get(finding.line() - 1).strip()
+                  : "line " + finding.line();
+          return finding.identified(
+              digest(finding.kind() + "\n" + finding.rule() + "\n" + finding.path() + "\n" + line));
+        })
+        .toList();
+  }
+
+  private List<String> linesOf(CodeBuild build, String path) {
+    Optional<FileChange> change = code.latestChange(build.runId(), build.codeVersion(), path);
+    String text =
+        change.isPresent()
+            ? change.get().text()
+            : scaffolds
+                .find(build.projectId(), build.runId())
+                .flatMap(scaffold -> scaffold.file(path))
+                .map(SourceFile::text)
+                .orElse(null);
+    return text == null ? List.of() : text.lines().toList();
+  }
+
+  private static String digest(String text) {
+    try {
+      return HexFormat.of()
+          .formatHex(
+              MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException("The platform has no SHA-256", e);
+    }
   }
 
   /** The rules of the spec that the approved design was made from. */

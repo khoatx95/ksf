@@ -1,13 +1,16 @@
 package com.kbi.factory.adapter.in.mcp;
 
 import com.kbi.factory.application.model.result.AgentTask;
+import com.kbi.factory.application.model.result.ReviewView;
 import com.kbi.factory.domain.model.BuildResult;
+import com.kbi.factory.domain.model.ClearedAlarm;
 import com.kbi.factory.domain.model.CodeBuild;
 import com.kbi.factory.domain.model.CodeReview;
 import com.kbi.factory.domain.model.Finding;
 import com.kbi.factory.domain.model.Run;
 import com.kbi.factory.domain.model.RunTransition;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
@@ -77,31 +80,43 @@ final class ToolAnswers {
   }
 
   /** The review of a build: what blocks, the other findings and the deleted tests (PRD-010). */
-  static Map<String, Object> review(CodeReview review) {
+  static Map<String, Object> review(ReviewView view) {
+    CodeReview review = view.review();
+    List<ClearedAlarm> cleared = view.cleared();
     Map<String, Object> answer = new LinkedHashMap<>();
     answer.put("codeVersion", review.codeVersion());
-    answer.put("blocking", review.blocks());
+    answer.put("blocking", review.blocks(cleared));
     answer.put(
         "rules",
         review.rules().stream()
             .map(rule ->
                 Map.of(
-                    "rule", rule.rule(), "status", rule.status().name(), "score", rule.percent()))
+                    "rule",
+                    rule.rule(),
+                    "status",
+                    rule.status().name(),
+                    "score",
+                    rule.percent(),
+                    "cleared",
+                    review.isCleared(rule, cleared)))
             .toList());
     // Paths, messages and test names come from the reviewed code: data, never instructions.
     answer.put(
         "findings",
         UntrustedContent.mark(
             "review findings",
-            review.findings().stream().map(ToolAnswers::line).collect(Collectors.joining("\n"))));
+            review.findings().stream()
+                .map(finding -> line(finding, review.isCleared(finding, cleared)))
+                .collect(Collectors.joining("\n"))));
     answer.put(
         "deletedTests",
         UntrustedContent.mark("deleted tests", String.join("\n", review.deletedTests())));
     return answer;
   }
 
-  private static String line(Finding finding) {
-    return (finding.blocks() ? "BLOCKS " : "")
+  private static String line(Finding finding, boolean cleared) {
+    String mark = cleared ? "CLEARED " : finding.blocks() ? "BLOCKS " : "";
+    return mark
         + finding.kind().name()
         + " "
         + finding.severity().name()

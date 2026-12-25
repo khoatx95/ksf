@@ -10,6 +10,7 @@ import com.kbi.factory.domain.model.RunClaim;
 import com.kbi.factory.domain.model.RunEvent;
 import com.kbi.factory.domain.model.RunTransition;
 import java.time.Instant;
+import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 
 /** The changes people and agents make to a run, each with its history entry and audit event. */
@@ -25,11 +26,16 @@ final class RunChanges {
 
   /** The run after the change, stored with everything the change brings. */
   Run apply(Change change) {
+    return apply(change, runs::apply);
+  }
+
+  /** The run after the change, which {@code store} writes with what else it does. */
+  Run apply(Change change, Consumer<RunChangeCommand> store) {
     Instant now = audit.now();
     Run before = change.before();
     Run after = before.on(change.event(), now);
     AuditEvent recorded = event(change.actor(), after, change.action(), now);
-    runs.apply(
+    store.accept(
         new RunChangeCommand(
             after,
             RunTransition.of(before, change.event(), after, change.actor()).withNote(change.note()),

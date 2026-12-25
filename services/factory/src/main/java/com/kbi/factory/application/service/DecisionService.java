@@ -14,6 +14,7 @@ import com.kbi.factory.application.model.result.DecisionResult;
 import com.kbi.factory.application.port.in.ApproveRunUseCase;
 import com.kbi.factory.application.port.in.RejectRunUseCase;
 import com.kbi.factory.application.port.in.StartDecisionUseCase;
+import com.kbi.factory.application.port.out.ScaffoldStore;
 import com.kbi.factory.application.service.ports.AccessPorts;
 import com.kbi.factory.application.service.ports.AuditPorts;
 import com.kbi.factory.application.service.ports.DecisionPorts;
@@ -22,7 +23,6 @@ import com.kbi.factory.application.service.ports.RunPorts;
 import com.kbi.factory.domain.exception.ContentChangedException;
 import com.kbi.factory.domain.exception.InvalidDecisionException;
 import com.kbi.factory.domain.exception.InvalidRunTransitionException;
-import com.kbi.factory.domain.exception.PasskeyRefusedException;
 import com.kbi.factory.domain.exception.RunNotFoundException;
 import com.kbi.factory.domain.exception.UnansweredQuestionsException;
 import com.kbi.factory.domain.model.AuditAction;
@@ -63,10 +63,13 @@ public final class DecisionService
   private final AuditTrail audit;
   private final DesignReviews designs;
   private final FactoryStep afterApproval;
+  private final ScaffoldStore scaffolds;
+  private final @Nullable CodeDecisions code;
 
   /**
-   * Wires the use cases to their ports; an approved run goes on with the step {@code
-   * afterApproval}.
+   * Wires the use cases to their ports; a run with an approved design goes on with the step {@code
+   * afterApproval}. Once it has its project, what waits is code: {@code code} decides on it, and
+   * without it nothing does.
    */
   public DecisionService(
       RunPorts runs,
@@ -74,8 +77,12 @@ public final class DecisionService
       PasskeyPorts passkeys,
       AccessPorts accessPorts,
       AuditPorts auditPorts,
-      FactoryStep afterApproval) {
+      FactoryStep afterApproval,
+      ScaffoldStore scaffolds,
+      @Nullable CodeDecisions code) {
     this.afterApproval = afterApproval;
+    this.scaffolds = scaffolds;
+    this.code = code;
     this.runs = runs;
     this.ports = ports;
     this.passkeys = passkeys;
@@ -88,7 +95,11 @@ public final class DecisionService
   public DecisionOptions startDecision(Caller caller, DecisionChallengeCommand command) {
     access.requireApprover(caller, command.projectId());
     Run run = waiting(command.projectId(), command.runId());
-    currentDesign(run, command.digest(), command.decision());
+    if (scaffolds.exists(run.id())) {
+      code().requireCurrent(run, command.digest());
+    } else {
+      currentDesign(run, command.digest(), command.decision());
+    }
     DecisionBinding binding = new DecisionBinding(run.id(), command.decision(), command.digest());
     PasskeyChallenge challenge =
         PasskeyChallenge.issued(
@@ -105,6 +116,9 @@ public final class DecisionService
   public DecisionResult approve(Caller caller, ApproveCommand command) {
     Project project = access.requireApprover(caller, command.projectId());
     Run run = waiting(command.projectId(), command.runId());
+    if (scaffolds.exists(run.id())) {
+      return code().approve(caller, project, run, command);
+    }
     DesignRevision design = currentDesign(run, command.digest(), Decision.APPROVE);
     DecisionRecord decision =
         confirmed(
@@ -147,6 +161,12 @@ public final class DecisionService
       throw new InvalidDecisionException("A rejection needs a reason of 1 to 4000 characters");
     }
     Run run = waiting(command.projectId(), command.runId());
+    if (scaffolds.exists(run.id())) {
+      return code().reject(caller, project, run, command, reason);
+    }
+    if (command.designWrong()) {
+      throw new InvalidDecisionException("A design that waits is rejected as it is");
+    }
     DesignRevision design = currentDesign(run, command.digest(), Decision.REJECT);
     DecisionRecord decision =
         confirmed(
@@ -196,21 +216,17 @@ public final class DecisionService
       UUID challengeId,
       PasskeyAssertion assertion) {
     Instant now = audit.now();
-    PasskeyChallenge challenge =
-        passkeys
-            .store()
-            .consume(challengeId, caller.subject(), now)
-            .filter(found -> binding.equals(found.binding()))
-            .orElseThrow(PasskeyRefusedException::new);
     Passkey passkey =
-        passkeys
-            .store()
-            .find(caller.subject(), assertion.credentialId())
-            .orElseThrow(PasskeyRefusedException::new);
-    long signCount = passkeys.verifier().verifyAssertion(challenge.value(), passkey, assertion);
-    passkeys.store().used(passkey.id(), signCount, now);
+        PasskeyConfirmation.verify(passkeys, caller, binding, challengeId, assertion, now);
     return new DecisionRecord(
         binding, design, caller.subject(), now, assertion, passkey.publicKey());
+  }
+
+  private CodeDecisions code() {
+    if (code == null) {
+      throw new InvalidRunTransitionException();
+    }
+    return code;
   }
 
   private AuditEvent event(Caller caller, Run run, AuditAction action, Instant at) {

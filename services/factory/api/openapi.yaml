@@ -615,9 +615,10 @@ paths:
     post:
       tags: [decisions]
       operationId: approveRun
-      summary: Approve the design a run waits on
+      summary: Approve the design or the code a run waits on
       description: >-
-        Approvers of the project only, with a console token and a passkey signature over a challenge
+        Once the run has its project, what waits is the code of its latest version (PRD-011), and the
+        digest is that of the reviewed project. Approvers of the project only, with a console token and a passkey signature over a challenge
         of this decision. Refused while the spec has an unanswered question. A project that requires
         a second approver proceeds when two different approvers approved the same digest.
       x-idempotency: natural-key
@@ -658,10 +659,11 @@ paths:
     post:
       tags: [decisions]
       operationId: rejectRun
-      summary: Reject the design a run waits on
+      summary: Reject the design or the code a run waits on
       description: >-
         Approvers of the project only, with a console token and a passkey signature over a challenge
-        of this decision. The agent gets the reason with its next task.
+        of this decision. The agent gets the reason with its next task. Code can be rejected as
+        "the design is wrong", which pauses the run (PRD-011).
       x-idempotency: natural-key
       x-idempotency-reason: 'Only a waiting run is rejected: a repeated request answers 403 or 409.'
       requestBody:
@@ -691,6 +693,156 @@ paths:
           $ref: '#/components/responses/TooLarge'
         '415':
           $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/projects/{projectId}/runs/{runId}/resume:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/RunId'
+    post:
+      tags: [runs]
+      operationId: resumeRun
+      summary: Resume a paused run
+      description: >-
+        Developers and administrators of the project, with a console token. The paused run goes on
+        with new retries: the factory repeats its step, or an agent is offered the run again when the
+        step was the agent's or the build judged the code. Present only with
+        factory.features.code-approval (PRD-011).
+      x-idempotency: natural-key
+      x-idempotency-reason: 'Only a paused run is resumed: a repeated request answers 409.'
+      responses:
+        '200':
+          description: The run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/projects/{projectId}/runs/{runId}/design-redo:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/RunId'
+    post:
+      tags: [runs]
+      operationId: redoDesign
+      summary: Redo the design of a paused run
+      description: >-
+        Developers and administrators of the project, with a console token. The design approval and
+        the project made from it are withdrawn, and an agent starts again at the design. The history
+        keeps everything. Present only with factory.features.code-approval (PRD-011).
+      x-idempotency: natural-key
+      x-idempotency-reason: 'Only a paused run is redone: a repeated request answers 409.'
+      responses:
+        '200':
+          description: The run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/projects/{projectId}/runs/{runId}/cleared-alarms:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/RunId'
+    post:
+      tags: [runs]
+      operationId: clearAlarm
+      summary: Clear a false alarm of the automated review
+      description: >-
+        Approvers of the project only, with a console token, while the run is paused or waits for an
+        agent. The finding or weakly tested rule of the latest review no longer holds the version
+        back; when nothing else does, the run waits for approval. The reason is kept in the history
+        and on later approval pages. Present only with factory.features.code-approval (PRD-011).
+      x-idempotency: natural-key
+      x-idempotency-reason: 'A cleared alarm is not cleared again: a repeated request answers 404 or 409.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClearAlarm'
+      responses:
+        '200':
+          description: The run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/reminders:
+    get:
+      tags: [runs]
+      operationId: listReminders
+      summary: List the runs that wait for the caller
+      description: >-
+        The latest reminder of each run that still waits for the caller: approvals for approvers,
+        paused runs for every member. At most 100 runs, page by page. Present only with
+        factory.features.code-approval (PRD-011).
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+          description: Page size.
+        - name: cursor
+          in: query
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 16
+            pattern: '^[A-Za-z0-9_-]+$'
+          description: The nextCursor of the previous page.
+      responses:
+        '200':
+          description: The reminders, the newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reminders'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
         '500':
           $ref: '#/components/responses/InternalError'
   /v1/passkeys:
@@ -1168,7 +1320,18 @@ components:
           maxLength: 500
     CodeReview:
       type: object
-      required: [codeVersion, treeDigest, blocking, findings, rules, deletedTests, reviewedAt]
+      required:
+        - codeVersion
+        - treeDigest
+        - blocking
+        - findings
+        - rules
+        - deletedTests
+        - reviewedAt
+        - clearedAlarms
+        - libraries
+        - approvals
+        - requiredApprovals
       properties:
         codeVersion:
           type: integer
@@ -1179,14 +1342,20 @@ components:
           description: SHA-256 of the reviewed project.
         blocking:
           type: boolean
-          description: Whether the run went back to the agent.
+          description: Whether something still holds the version back.
         findings:
           type: array
           maxItems: 500
           items:
             type: object
-            required: [kind, rule, severity, path, line, message, blocking]
+            required: [id, kind, rule, severity, path, line, message, blocking, cleared]
             properties:
+              id:
+                type: string
+                description: What clearing the finding names; empty on reviews made before PRD-011.
+              cleared:
+                type: boolean
+                description: Whether an approver called it a false alarm.
               kind:
                 type: string
                 enum: [SECRET, SECURITY]
@@ -1208,8 +1377,14 @@ components:
           type: array
           items:
             type: object
-            required: [rule, status, score, covered, detected]
+            required: [alarmId, rule, status, score, covered, detected, cleared]
             properties:
+              alarmId:
+                type: string
+                description: What clearing a weak score names.
+              cleared:
+                type: boolean
+                description: Whether an approver called the weak score a false alarm.
               rule:
                 type: string
               status:
@@ -1236,6 +1411,42 @@ components:
         reviewedAt:
           type: string
           format: date-time
+        clearedAlarms:
+          type: array
+          items:
+            type: object
+            required: [alarmId, codeVersion, summary, reason, clearedBy, clearedAt]
+            properties:
+              alarmId:
+                type: string
+              codeVersion:
+                type: integer
+                format: int32
+                minimum: 1
+              summary:
+                type: string
+              reason:
+                type: string
+              clearedBy:
+                type: string
+              clearedAt:
+                type: string
+                format: date-time
+        libraries:
+          type: array
+          items:
+            type: string
+          description: Libraries the code asks for that the project's rules do not include.
+        approvals:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/GivenApproval'
+          description: Who approved this version.
+        requiredApprovals:
+          type: integer
+          format: int32
+          minimum: 1
     Version:
       type: integer
       format: int64
@@ -1516,7 +1727,7 @@ components:
           description: Correlation ID of the request.
     Review:
       type: object
-      required: [run, design, unansweredQuestions, approvals, requiredApprovals]
+      required: [run, design, unansweredQuestions, approvals, requiredApprovals, decidable]
       properties:
         run:
           $ref: '#/components/schemas/Run'
@@ -1539,6 +1750,11 @@ components:
           $ref: '#/components/schemas/Comparison'
         lastReviewed:
           $ref: '#/components/schemas/Comparison'
+        decidable:
+          type: boolean
+          description: >-
+            Whether the design is what waits for a decision; false once the run has its project and
+            its code is decided on.
     Design:
       type: object
       required: [version, specVersion, digest, spec, contract, migrations]
@@ -1672,6 +1888,56 @@ components:
           format: uuid
         assertion:
           $ref: '#/components/schemas/Assertion'
+    ClearAlarm:
+      type: object
+      additionalProperties: false
+      required: [alarmId, reason]
+      properties:
+        alarmId:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: The id of a finding or the alarmId of a rule of the latest review.
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 4000
+    Reminders:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required: [projectId, runId, runNumber, state, reminderNumber, waitingSince, remindedAt]
+            properties:
+              projectId:
+                type: string
+                format: uuid
+              runId:
+                type: string
+                format: uuid
+              runNumber:
+                type: integer
+                format: int32
+                minimum: 1
+              state:
+                $ref: '#/components/schemas/RunState'
+              reminderNumber:
+                type: integer
+                format: int32
+                minimum: 1
+              waitingSince:
+                type: string
+                format: date-time
+              remindedAt:
+                type: string
+                format: date-time
+        nextCursor:
+          type: string
+          description: Present when more reminders follow.
     Rejection:
       type: object
       additionalProperties: false
@@ -1689,6 +1955,9 @@ components:
         challengeId:
           type: string
           format: uuid
+        designWrong:
+          type: boolean
+          description: Of code only; says that the design is at fault, which pauses the run.
         assertion:
           $ref: '#/components/schemas/Assertion'
     Decision:

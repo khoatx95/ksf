@@ -94,6 +94,14 @@ public final class ProjectStoreAdapter implements ProjectStore {
   }
 
   @Override
+  public Optional<Project> find(ProjectId id) {
+    return projects
+        .findById(id.value())
+        .map(project ->
+            ProjectMapper.toProject(project, members.findByIdProjectId(id.value(), MEMBER_ROWS)));
+  }
+
+  @Override
   public Optional<Project> findForMember(ProjectId id, String subject) {
     if (!members.existsByIdProjectIdAndIdMemberSubject(id.value(), subject)) {
       return Optional.empty();

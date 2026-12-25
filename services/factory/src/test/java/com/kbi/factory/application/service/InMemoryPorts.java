@@ -37,6 +37,11 @@ final class InMemoryPorts implements ProjectStore, AuditJournal, ProjectMetrics 
   }
 
   @Override
+  public Optional<Project> find(ProjectId id) {
+    return Optional.ofNullable(projects.get(id));
+  }
+
+  @Override
   public Optional<Project> findForMember(ProjectId id, String subject) {
     return Optional.ofNullable(projects.get(id))
         .filter(project -> project.member(subject).isPresent());

@@ -14,7 +14,7 @@ class SandboxConfigTest {
         .isThrownBy(() ->
             new SandboxConfig(
                 new FeatureProperties(
-                    true, true, true, true, true, true, true, false, true, false)))
+                    true, true, true, true, true, true, true, false, true, false, false)))
         .withMessageContaining("factory.features.code-submission");
   }
 }

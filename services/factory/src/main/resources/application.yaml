@@ -1,6 +1,6 @@
 # Settings shared by every environment; environments differ only through environment variables
 # (SPRING_DATASOURCE_*, SPRING_FLYWAY_*, FACTORY_SECURITY_*, FACTORY_FEATURES_*, FACTORY_STORAGE_*,
-# FACTORY_RUNS_*, FACTORY_SANDBOX_*, FACTORY_SUBMISSIONS_*, FACTORY_MCP_*, FACTORY_IDENTITY_*, FACTORY_CONSOLE_*)
+# FACTORY_RUNS_*, FACTORY_SANDBOX_*, FACTORY_REMINDERS_*, FACTORY_SUBMISSIONS_*, FACTORY_MCP_*, FACTORY_IDENTITY_*, FACTORY_CONSOLE_*)
 # (DEC-013 K11 Q13c).
 spring:
   application:
@@ -44,6 +44,14 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  mail:
+    # The server comes from SPRING_MAIL_*; a mail is only sent with code approval on (PRD-011).
+    properties:
+      mail:
+        smtp:
+          connectiontimeout: 5000
+          timeout: 10000
+          writetimeout: 10000
   servlet:
     multipart:
       # The API takes JSON only: no multipart body is parsed, so one answers 415.
@@ -66,6 +74,10 @@ server:
     include-stacktrace: never
 
 management:
+  health:
+    mail:
+      # A mail server that is down changes no state; the outbox keeps the mails (PRD-011 FR-007).
+      enabled: false
   endpoints:
     web:
       exposure:
@@ -112,6 +124,7 @@ factory:
     code-submission: false
     sandbox: false
     review: false
+    code-approval: false
   runs:
     # Only an operator changes these two limits (DEC-019): FACTORY_RUNS_MAX_ATTEMPTS, _MAX_ACTIVE.
     max-attempts: 3
@@ -142,6 +155,12 @@ factory:
     max-bytes: 1048576
     # How often incomplete code uploads older than 60 minutes are looked for (PRD-008 NFR-002).
     upload-purge-interval: 1m
+  reminders:
+    # NFR-001 of PRD-011: a waiting run is reminded of within 24 hours, then every 24 hours.
+    after: 23h
+    every: 24h
+    check-interval: 5m
+    mail-interval: 30s
   storage:
     # Endpoint and keys come from FACTORY_STORAGE_* (DEC-017).
     region: us-east-1

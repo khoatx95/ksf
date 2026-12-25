@@ -32,6 +32,7 @@ const review: Review = {
   unansweredQuestions: [],
   approvals: [],
   requiredApprovals: 1,
+  decidable: true,
   lastReviewed: {
     design: { ...design, version: 1, contract: 'paths:\n  /v1/a: {}\n' },
     breakingChanges: [{ location: 'GET /v1/a', description: 'The operation was removed' }],
