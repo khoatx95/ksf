@@ -74,11 +74,16 @@ abstract class ConsoleApiTest extends ApiTest {
 
   /** A project with a developer who approves and a second approver. */
   protected String project(boolean requiresSecondApprover) throws Exception {
+    return project(unique("project"), requiresSecondApprover);
+  }
+
+  /** A project with this name, set up as the other one. */
+  protected String project(String name, boolean requiresSecondApprover) throws Exception {
     MvcResult created =
         postProject(
                 issuer.token(admin),
                 "{\"name\":\""
-                    + unique("project")
+                    + name
                     + "\",\"requiresSecondApprover\":"
                     + requiresSecondApprover
                     + "}")

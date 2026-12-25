@@ -565,6 +565,33 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+  /v1/projects/{projectId}/runs/{runId}/publication:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [runs]
+      operationId: readPublication
+      summary: Read what was published for a run
+      description: >-
+        Members of the project only. The branch and pull request of the run (PRD-012), and why
+        publishing did not go on. Present only with factory.features.publish. Answers 404 while the
+        run has not begun to publish.
+      responses:
+        '200':
+          description: The publication.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Publication'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /v1/projects/{projectId}/runs/{runId}/decision-challenges:
     parameters:
       - $ref: '#/components/parameters/ProjectId'
@@ -1672,7 +1699,8 @@ components:
           type: string
           maxLength: 4000
           description: >-
-            What an agent wrote when it reported a problem, or an approver when they rejected; absent
+            What an agent wrote when it reported a problem, or an approver when they rejected, or why
+            publishing sent the run back or paused it; absent
             otherwise.
     RunHistory:
       type: object
@@ -1902,6 +1930,40 @@ components:
           type: string
           minLength: 1
           maxLength: 4000
+    Publication:
+      type: object
+      required: [state, repository, branch, codeVersion, updatedAt]
+      properties:
+        state:
+          type: string
+          enum: [PUBLISHING, PUBLISHED, CONFLICTED, BLOCKED]
+        repository:
+          type: string
+          maxLength: 140
+          description: The repository, as owner/name.
+        branch:
+          type: string
+          maxLength: 100
+        codeVersion:
+          type: integer
+          format: int32
+          minimum: 0
+          description: The code version of the latest commit; 0 before the first.
+        pullRequestNumber:
+          type: integer
+          format: int32
+          minimum: 1
+        pullRequestUrl:
+          type: string
+          format: uri
+          maxLength: 500
+        problem:
+          type: string
+          maxLength: 4000
+          description: Why publishing did not go on.
+        updatedAt:
+          type: string
+          format: date-time
     Reminders:
       type: object
       required: [items]

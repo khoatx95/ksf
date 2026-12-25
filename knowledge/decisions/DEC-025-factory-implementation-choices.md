@@ -191,6 +191,20 @@ DEC-022's condition is met: `scripts/check-starter.py` shows PIT 1.30.2 with its
 | 011-9 | Mail addresses are the verified `email` claim of tokens that people used on the REST API, kept by the factory; no new permission in Keycloak. A member who never used the console gets no mail | Read addresses from Keycloak's admin API |
 | 011-10 | Mail is sent at least once: it is retried with growing pauses, at most an hour apart, for as long as it takes, and can arrive twice. Reminders also cover design approvals | Give up after some attempts |
 
+### PRD-012: publishing a pull request
+
+| ID | Choice | Alternatives |
+|---|---|---|
+| 012-1 | The operator maps each project to its repository (`FACTORY_PUBLISH_REPOSITORIES`, by project name); a repository belongs to one project | A project administrator naming it in the console, which would let one team claim another's repository |
+| 012-2 | Conflicts compare what `main`, the scaffold and the run hold at each path; `README.md`, `LICENSE` and `.gitignore` are replaced without a conflict | Refusing any existing file, which refuses every new repository GitHub initialised |
+| 012-3 | The Git host computes content IDs, from trees that no commit holds | Computing Git's SHA-1 IDs in the factory, which its security rules forbid (DATA-05) |
+| 012-4 | A branch with a commit the factory did not make, and a closed pull request, pause the run; a deleted branch is made again | Overwriting, or returning the run to the agent, who can fix neither |
+| 012-5 | The spec goes to `docs/spec/spec-<version>.json`; the design is already part of the project | A rendered Markdown spec, which would not be what was approved |
+| 012-6 | A commit is recorded before the branch gets it, so a crash is not taken for a person's edit | A transaction around the call to GitHub, which cannot exist |
+| 012-7 | The job that the approval queues in its own transaction is the outbox of the publish | A second outbox table for one side effect |
+| 012-8 | Until PRD-013 adds merge results, a run completes when its pull request is open | Leaving every run waiting for a result nothing sends |
+| 012-9 | Tested against a stand-in of GitHub's API; no App was created and no real repository was written | Using an account, which these instructions do not cover |
+
 ## Trade-offs
 
 Going on without asking finishes the milestones sooner; a choice the owner rejects later has to be

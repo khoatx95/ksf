@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import type { Api } from '../api';
+import type { Api, Publication } from '../api';
 import { More, Problem, When } from '../ui/elements';
 import { useAction, useLoaded, usePages } from '../ui/hooks';
 
@@ -13,6 +13,9 @@ export function RunPage({ api, projectId, runId }: { api: Api; projectId: string
       [api, projectId, runId],
     ),
   );
+  const publication = useLoaded(
+    useCallback(() => api.publication(projectId, runId), [api, projectId, runId]),
+  );
   const action = useAction();
   const state = run.value?.state;
 
@@ -21,6 +24,7 @@ export function RunPage({ api, projectId, runId }: { api: Api; projectId: string
       await call();
       run.reload();
       history.reload();
+      publication.reload();
     });
   };
 
@@ -30,7 +34,7 @@ export function RunPage({ api, projectId, runId }: { api: Api; projectId: string
         <a href={`#/projects/${projectId}`}>Back to the project</a>
       </p>
       <h1>Run {run.value?.number}</h1>
-      <Problem text={run.error ?? history.error ?? action.error} />
+      <Problem text={run.error ?? history.error ?? publication.error ?? action.error} />
       {run.value !== undefined && (
         <p>
           <span className="state">{run.value.state}</span> from input version{' '}
@@ -89,6 +93,7 @@ export function RunPage({ api, projectId, runId }: { api: Api; projectId: string
           </button>
         )}
       </p>
+      {publication.value != null && <Published publication={publication.value} />}
       <h2>History</h2>
       <ol>
         {history.items.map((entry) => (
@@ -100,6 +105,28 @@ export function RunPage({ api, projectId, runId }: { api: Api; projectId: string
         ))}
       </ol>
       <More onClick={history.loadMore} />
+    </>
+  );
+}
+
+function Published({ publication }: { publication: Publication }) {
+  const url = publication.pullRequestUrl;
+  return (
+    <>
+      <h2>Pull request</h2>
+      <p>
+        <span className="state">{publication.state}</span> in {publication.repository}, branch{' '}
+        {publication.branch}
+        {url?.startsWith('https://') === true && (
+          <>
+            :{' '}
+            <a href={url} target="_blank" rel="noreferrer">
+              pull request {publication.pullRequestNumber}
+            </a>
+          </>
+        )}
+      </p>
+      {publication.problem !== undefined && <blockquote>{publication.problem}</blockquote>}
     </>
   );
 }

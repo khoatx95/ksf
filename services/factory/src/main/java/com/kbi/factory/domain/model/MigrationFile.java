@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -16,6 +17,32 @@ public record MigrationFile(String name, String sql) {
   /** A versioned migration: V, the version, two underscores, a description. No path. */
   private static final Pattern NAME =
       Pattern.compile("V([0-9]{1,9}(?:[._][0-9]{1,9}){0,4})__[A-Za-z0-9_]{1,100}\\.sql");
+
+  /** The version of the migration with this file name; empty when the name is not one. */
+  public static Optional<List<Integer>> versionOf(String name) {
+    Matcher matcher = NAME.matcher(name);
+    if (!matcher.matches()) {
+      return Optional.empty();
+    }
+    List<Integer> parts = new ArrayList<>();
+    for (String part : matcher.group(1).split("[._]", -1)) {
+      parts.add(Integer.parseInt(part));
+    }
+    return Optional.of(parts);
+  }
+
+  /** Orders two versions as Flyway does: by number, where a missing part counts as zero. */
+  public static int compareVersions(List<Integer> first, List<Integer> second) {
+    for (int i = 0; i < Math.max(first.size(), second.size()); i++) {
+      int compared =
+          Integer.compare(
+              i < first.size() ? first.get(i) : 0, i < second.size() ? second.get(i) : 0);
+      if (compared != 0) {
+        return compared;
+      }
+    }
+    return 0;
+  }
 
   /** The path of the file within its design. */
   public String path() {

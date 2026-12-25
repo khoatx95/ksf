@@ -157,9 +157,10 @@ public final class ClaimService
   }
 
   private AgentTask task(Run run, RunClaim claim) {
-    // A person's latest reason: a rejection, or the verdict that the design is wrong (PRD-011).
+    // The latest reason the work came back: a rejection, the verdict that the design is wrong
+    // (PRD-011) or a conflict with main (PRD-012).
     String rejection =
-        Stream.of(RunEvent.REJECT, RunEvent.DESIGN_WRONG)
+        Stream.of(RunEvent.REJECT, RunEvent.DESIGN_WRONG, RunEvent.PUBLISH_CONFLICT)
             .flatMap(event -> ports.runs().latest(run.id(), event).stream())
             .max(Comparator.comparingLong(RunTransition::number))
             .map(RunTransition::note)

@@ -32,7 +32,7 @@ Base package `com.kbi.factory`, one Maven module,
 | `adapter.in.mcp` | The tools and resources agents use |
 | `adapter.in.scheduling` | The hourly purge of expired artifact content, the worker of the job queue and the expiry of claims |
 | `adapter.out.pipeline` | The work of the factory steps |
-| `adapter.out.client` | The client scopes of agent access, through Keycloak's admin API |
+| `adapter.out.client` | The client scopes of agent access, through Keycloak's admin API, and publishing through GitHub's REST API |
 | `adapter.out.rules` | The coding rules agents read |
 | `adapter.out.validation` | The checks of submissions and the comparison of contracts; its `grammar` package is generated from `src/main/antlr4` |
 | `adapter.out.webauthn` | The verification of passkeys, with WebAuthn4J |
@@ -43,7 +43,7 @@ Base package `com.kbi.factory`, one Maven module,
 Data: PostgreSQL tables `project`, `project_member`, `input_sequence`, `input_version`, `artifact`,
 `run_sequence`, `pipeline_run`, `run_transition`, `run_job`, `run_step`, `run_claim`,
 `submission_sequence`, `submission_request`, `spec_version`, `design_version`, `design_file`,
-`passkey`, `passkey_challenge`, `run_decision` and the append-only `audit_event`, changed only by the Flyway migrations in
+`passkey`, `passkey_challenge`, `run_decision`, `run_publication` and the append-only `audit_event`, changed only by the Flyway migrations in
 `src/main/resources/db/migration`; artifact content in object storage
 ([DEC-017](../../knowledge/decisions/DEC-017-factory-object-storage-and-retention.md)), under
 `projects/<project id>/artifacts/<artifact id>`.
@@ -267,6 +267,29 @@ passes waits for a person (PRD-011).
   Nothing about mail changes a run.
 - Metrics: `kbi.factory.runs.paused`, `kbi.factory.alarms.cleared`.
 
+## Publishing
+
+With `factory.features.publish` on, which needs code approval, an approved run becomes one pull
+request (PRD-012).
+
+- The operator names the repository of each project in `FACTORY_PUBLISH_REPOSITORIES` as
+  `projectName=owner/name`, comma-separated. A project and a repository are named once. A run of a
+  project without one pauses.
+- The factory signs in as a GitHub App. Install the App on the project's repository with write
+  access to contents, pull requests and workflows (the starter carries a workflow). Every call uses
+  an installation token that GitHub limits to that one repository.
+- The repository needs a `main` branch; "Add a README" when creating it is enough.
+- The pull request holds the approved project and `docs/spec/spec-<version>.json`, on the branch
+  `factory/run-<number>-<id>`. A person merges it.
+- A file that `main` and the run both changed, or a new migration whose version is not above every
+  version on `main`, returns the run to the agent with the paths. `README.md`, `LICENSE` and
+  `.gitignore` are replaced, not reported.
+- The branch only moves forward. A commit that the factory did not make pauses the run: remove it or
+  delete the branch, then resume. A closed pull request pauses the run too.
+- A step that runs again after a crash finds the commit and the pull request it made before.
+- Until PRD-013, a run is complete once its pull request is open.
+- Metrics: `kbi.factory.publishes.completed`, `kbi.factory.publishes.conflicted`.
+
 ## Artifacts and retention
 
 Artifacts (build logs and code, up to 64 MiB) have no endpoint yet: later milestones store them
@@ -313,6 +336,11 @@ storing, replacing, naming or deleting an artifact write one too.
 | `FACTORY_FEATURES_SANDBOX` | Whether submitted code is built; needs `FACTORY_FEATURES_CODE_SUBMISSION` | `false` (`true` in the local deployment) |
 | `FACTORY_FEATURES_REVIEW` | Whether built code is reviewed; needs `FACTORY_FEATURES_SANDBOX` | `false` (`true` in the local deployment) |
 | `FACTORY_FEATURES_CODE_APPROVAL` | Whether code waits for approval, paused runs can be resumed and reminders are sent; needs `FACTORY_FEATURES_REVIEW` and `FACTORY_FEATURES_CONSOLE` | `false` (`true` in the local deployment) |
+| `FACTORY_FEATURES_PUBLISH` | Whether an approved run is published as a pull request; needs `FACTORY_FEATURES_CODE_APPROVAL` | `false` |
+| `FACTORY_PUBLISH_APP_ID` | ID or client ID of the GitHub App | none (needed with publishing) |
+| `FACTORY_PUBLISH_PRIVATE_KEY` | The App's private key in PEM, as GitHub hands it out; a secret. `\n` may stand for a line break | none (needed with publishing) |
+| `FACTORY_PUBLISH_REPOSITORIES` | `projectName=owner/name` for each project that is published | empty |
+| `FACTORY_PUBLISH_API_URL` | GitHub's REST API | `https://api.github.com` |
 | `SPRING_MAIL_HOST`, `_PORT`, `_USERNAME`, `_PASSWORD` | The mail server of the reminders | none (needed with code approval) |
 | `FACTORY_REMINDERS_FROM` | Sender of the reminders | `factory@localhost` |
 | `FACTORY_REMINDERS_AFTER`, `_EVERY` | Wait before the first reminder, and between reminders; 24 hours at most | `23h`, `24h` |

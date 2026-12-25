@@ -85,12 +85,17 @@ abstract class SandboxApiTest extends ConsoleApiTest {
   }
 
   protected AgentTask held(Map<String, Object> spec) throws Exception {
-    project = project(false);
+    project = newProject();
     SoftwareAuthenticator authenticator = passkey(developer);
     run = waiting(project, spec, Submissions.CONTRACT);
     approve(developer, authenticator, project, run).andExpect(status().isOk());
     until("WAITING_FOR_AGENT");
     return claim(project, run);
+  }
+
+  /** The project that the next run belongs to. */
+  protected String newProject() throws Exception {
+    return project(false);
   }
 
   protected void until(String state) {

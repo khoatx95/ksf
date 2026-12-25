@@ -85,10 +85,16 @@ public final class RunRecoveryService implements ResumeRunUseCase, RedoDesignUse
    */
   private @Nullable FactoryStep stoppedStep(Run run) {
     boolean limit =
-        Stream.of(RunEvent.LIMIT_REACHED, RunEvent.PROBLEM_REPORTED, RunEvent.DESIGN_WRONG)
+        Stream.of(
+                RunEvent.LIMIT_REACHED,
+                RunEvent.PUBLISH_BLOCKED,
+                RunEvent.PROBLEM_REPORTED,
+                RunEvent.DESIGN_WRONG)
             .flatMap(event -> ports.runs().latest(run.id(), event).stream())
             .max(Comparator.comparingLong(RunTransition::number))
-            .filter(entry -> entry.event() == RunEvent.LIMIT_REACHED)
+            .filter(entry ->
+                entry.event() == RunEvent.LIMIT_REACHED
+                    || entry.event() == RunEvent.PUBLISH_BLOCKED)
             .isPresent();
     if (!limit) {
       return null;

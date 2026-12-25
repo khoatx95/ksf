@@ -42,6 +42,8 @@ public enum RunState {
           Map.of(
               RunEvent.NEEDS_AGENT, WAITING_FOR_AGENT,
               RunEvent.NEEDS_APPROVAL, WAITING_FOR_APPROVAL,
+              RunEvent.PUBLISH_CONFLICT, WAITING_FOR_AGENT,
+              RunEvent.PUBLISH_BLOCKED, PAUSED,
               RunEvent.LIMIT_REACHED, PAUSED,
               RunEvent.COMPLETE, COMPLETED,
               RunEvent.STOP, STOPPED);

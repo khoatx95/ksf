@@ -36,6 +36,8 @@ public final class Database {
             .withDatabaseName(OWNER)
             .withUsername(OWNER)
             .withPassword(OWNER_PASSWORD);
+    // Each cached application context of the tests keeps its own pool open.
+    container.withCommand("postgres", "-c", "fsync=off", "-c", "max_connections=300");
     container.start();
     createRuntimeRole(container.getJdbcUrl());
   }

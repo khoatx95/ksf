@@ -1,6 +1,7 @@
 # Settings shared by every environment; environments differ only through environment variables
 # (SPRING_DATASOURCE_*, SPRING_FLYWAY_*, FACTORY_SECURITY_*, FACTORY_FEATURES_*, FACTORY_STORAGE_*,
-# FACTORY_RUNS_*, FACTORY_SANDBOX_*, FACTORY_REMINDERS_*, FACTORY_SUBMISSIONS_*, FACTORY_MCP_*, FACTORY_IDENTITY_*, FACTORY_CONSOLE_*)
+# FACTORY_RUNS_*, FACTORY_SANDBOX_*, FACTORY_REMINDERS_*, FACTORY_PUBLISH_*, FACTORY_SUBMISSIONS_*,
+# FACTORY_MCP_*, FACTORY_IDENTITY_*, FACTORY_CONSOLE_*)
 # (DEC-013 K11 Q13c).
 spring:
   application:
@@ -125,6 +126,11 @@ factory:
     sandbox: false
     review: false
     code-approval: false
+    publish: false
+  publish:
+    # The App and its repositories come from FACTORY_PUBLISH_APP_ID, _PRIVATE_KEY (a secret) and
+    # _REPOSITORIES, a comma-separated list of projectName=owner/name (PRD-012).
+    api-url: https://api.github.com
   runs:
     # Only an operator changes these two limits (DEC-019): FACTORY_RUNS_MAX_ATTEMPTS, _MAX_ACTIVE.
     max-attempts: 3

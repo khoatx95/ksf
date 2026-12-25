@@ -208,6 +208,11 @@ services:
       FACTORY_FEATURES_SANDBOX: ${FACTORY_FEATURES_SANDBOX:-false}
       FACTORY_FEATURES_REVIEW: ${FACTORY_FEATURES_REVIEW:-false}
       FACTORY_FEATURES_CODE_APPROVAL: ${FACTORY_FEATURES_CODE_APPROVAL:-false}
+      # Publishing needs a GitHub App of your own, so it is off unless you turn it on.
+      FACTORY_FEATURES_PUBLISH: ${FACTORY_FEATURES_PUBLISH:-false}
+      FACTORY_PUBLISH_APP_ID: ${FACTORY_PUBLISH_APP_ID:-}
+      FACTORY_PUBLISH_PRIVATE_KEY: ${FACTORY_PUBLISH_PRIVATE_KEY:-}
+      FACTORY_PUBLISH_REPOSITORIES: ${FACTORY_PUBLISH_REPOSITORIES:-}
       # Reminders go to the stack's own mail server; nothing leaves the machine.
       SPRING_MAIL_HOST: mailpit
       SPRING_MAIL_PORT: "1025"

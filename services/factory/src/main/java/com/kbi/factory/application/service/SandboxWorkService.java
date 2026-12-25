@@ -10,24 +10,19 @@ import com.kbi.factory.domain.model.BuildStatus;
 import com.kbi.factory.domain.model.CodeBuild;
 import com.kbi.factory.domain.model.CodeReview;
 import com.kbi.factory.domain.model.CodeVersion;
-import com.kbi.factory.domain.model.ProjectPom;
 import com.kbi.factory.domain.model.ProjectTree;
 import com.kbi.factory.domain.model.Scaffold;
 import com.kbi.factory.domain.model.ScanReport;
-import com.kbi.factory.domain.model.SourceFile;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /** Hands builds to the sandbox runner and takes its verdicts (PRD-009 FR-004, FR-007). */
 public final class SandboxWorkService implements ClaimBuildUseCase, ReportBuildUseCase {
-
-  private static final String POM = "pom.xml";
 
   private final BuildPorts ports;
   private final Clock clock;
@@ -83,20 +78,10 @@ public final class SandboxWorkService implements ClaimBuildUseCase, ReportBuildU
     CodeVersion version = ports.code().find(build.projectId(), build.codeVersion()).orElseThrow();
     List<String> libraries = version.libraries();
     ProjectTree tree = ProjectTree.of(scaffold, ports.code().changes(build.runId()));
-    List<SourceFile> files =
-        tree.files().entrySet().stream().map(file -> file(file, libraries)).toList();
     return new BuildAssignment(
         build.id(),
-        files,
+        tree.built(libraries),
         libraries,
         reviewer == null ? null : reviewer.rulesToMeasure(build, version));
-  }
-
-  private static SourceFile file(Map.Entry<String, String> file, List<String> libraries) {
-    String text =
-        POM.equals(file.getKey())
-            ? ProjectPom.withLibraries(file.getValue(), libraries)
-            : file.getValue();
-    return new SourceFile(file.getKey(), text);
   }
 }

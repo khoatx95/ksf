@@ -7,6 +7,10 @@ public enum RunEvent {
   CLAIM_EXPIRED,
   SUBMIT,
   NEEDS_AGENT,
+  /** What was approved conflicts with {@code main}, and the agent gets it back (PRD-012). */
+  PUBLISH_CONFLICT,
+  /** Publishing needs a person, for example because the run's branch was edited by hand. */
+  PUBLISH_BLOCKED,
   NEEDS_APPROVAL,
   LIMIT_REACHED,
   APPROVE,

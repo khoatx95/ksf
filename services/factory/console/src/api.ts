@@ -111,6 +111,17 @@ export interface Reminder {
   remindedAt: string;
 }
 
+export interface Publication {
+  state: 'PUBLISHING' | 'PUBLISHED' | 'CONFLICTED' | 'BLOCKED';
+  repository: string;
+  branch: string;
+  codeVersion: number;
+  pullRequestNumber?: number;
+  pullRequestUrl?: string;
+  problem?: string;
+  updatedAt: string;
+}
+
 export type Decision = 'APPROVE' | 'REJECT';
 
 export interface DecisionOptions {
@@ -253,6 +264,17 @@ export function createApi(token: () => Promise<string>, send: typeof fetch = fet
     clearAlarm: (id: string, runId: string, alarmId: string, reason: string) =>
       read<Run>('POST', `${run(id, runId)}/cleared-alarms`, { alarmId, reason }),
     reminders: () => read<{ items: Reminder[] }>('GET', '/v1/reminders'),
+    /** Null while nothing was published for the run, or publishing is off. */
+    publication: async (id: string, runId: string): Promise<Publication | null> => {
+      try {
+        return await read<Publication>('GET', `${run(id, runId)}/publication`);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) {
+          return null;
+        }
+        throw error;
+      }
+    },
     passkeys: (cursor?: string) => read<Page<Passkey>>('GET', page('/v1/passkeys', cursor)),
     startRegistration: () => read<RegistrationOptions>('POST', '/v1/passkeys/challenges'),
     register: (registration: Registration) => read<Passkey>('POST', '/v1/passkeys', registration),

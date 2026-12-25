@@ -35,6 +35,21 @@ public record ProjectTree(NavigableMap<String, String> files) {
     return new ProjectTree(files);
   }
 
+  /**
+   * The files as they are built and published: the build file with a dependency on each of the
+   * libraries the code asked for.
+   */
+  public List<SourceFile> built(List<String> libraries) {
+    return files.entrySet().stream()
+        .map(file ->
+            new SourceFile(
+                file.getKey(),
+                "pom.xml".equals(file.getKey())
+                    ? ProjectPom.withLibraries(file.getValue(), libraries)
+                    : file.getValue()))
+        .toList();
+  }
+
   /** This project after the change. */
   public ProjectTree with(CodeChange change) {
     NavigableMap<String, String> changed = new TreeMap<>(files);

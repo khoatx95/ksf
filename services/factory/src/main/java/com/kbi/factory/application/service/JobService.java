@@ -21,6 +21,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -100,7 +101,7 @@ public final class JobService implements RunDueJobsUseCase, RenewJobLeasesUseCas
     // A holder that stopped responding used up an attempt, counted by the claim of its job.
     int failed = ports.jobs().failedAttempts(job.runId(), job.step());
     if (failed >= settings.maxAttempts()) {
-      pause(run, job, false);
+      pause(run, job, false, null);
       return;
     }
     StepOutcome outcome;
@@ -129,15 +130,15 @@ public final class JobService implements RunDueJobsUseCase, RenewJobLeasesUseCas
       Instant now = audit.now();
       ports.jobs().defer(job, now, now.plus(again));
     } else if (outcome.failed() && failed + 1 >= settings.maxAttempts()) {
-      pause(run, job, true);
+      pause(run, job, true, outcome.note());
     } else {
-      finish(run, job, Objects.requireNonNull(outcome.event()), outcome.failed());
+      finish(run, job, Objects.requireNonNull(outcome.event()), outcome.failed(), outcome.note());
     }
   }
 
   private void fail(Run run, ClaimedJob job, int failedNow) {
     if (failedNow >= settings.maxAttempts()) {
-      pause(run, job, true);
+      pause(run, job, true, null);
       return;
     }
     Instant now = audit.now();
@@ -145,11 +146,12 @@ public final class JobService implements RunDueJobsUseCase, RenewJobLeasesUseCas
     ports.metrics().jobRetried();
   }
 
-  private void pause(Run run, ClaimedJob job, boolean failed) {
-    finish(run, job, RunEvent.LIMIT_REACHED, failed);
+  private void pause(Run run, ClaimedJob job, boolean failed, @Nullable String note) {
+    finish(run, job, RunEvent.LIMIT_REACHED, failed, note);
   }
 
-  private void finish(Run before, ClaimedJob job, RunEvent event, boolean failed) {
+  private void finish(
+      Run before, ClaimedJob job, RunEvent event, boolean failed, @Nullable String note) {
     Instant now = audit.now();
     Run after = before.on(event, now);
     AuditEvent recorded =
@@ -160,7 +162,7 @@ public final class JobService implements RunDueJobsUseCase, RenewJobLeasesUseCas
           .apply(
               new RunChangeCommand(
                   after,
-                  RunTransition.of(before, event, after, ACTOR),
+                  RunTransition.of(before, event, after, ACTOR).withNote(note),
                   recorded,
                   null,
                   new JobSettlementCommand(job, failed),

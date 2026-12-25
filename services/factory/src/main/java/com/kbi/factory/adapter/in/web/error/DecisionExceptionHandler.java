@@ -7,6 +7,7 @@ import com.kbi.factory.domain.exception.InvalidDecisionException;
 import com.kbi.factory.domain.exception.PasskeyLimitException;
 import com.kbi.factory.domain.exception.PasskeyNotFoundException;
 import com.kbi.factory.domain.exception.PasskeyRefusedException;
+import com.kbi.factory.domain.exception.PublicationNotFoundException;
 import com.kbi.factory.domain.exception.ReauthenticationRequiredException;
 import com.kbi.factory.domain.exception.UnansweredQuestionsException;
 import java.util.Objects;
@@ -79,6 +80,12 @@ public class DecisionExceptionHandler {
   ProblemDetail alarmNotFound() {
     return Problems.of(
         HttpStatus.NOT_FOUND, "ALARM_NOT_FOUND", "The latest review has no such open alarm");
+  }
+
+  @ExceptionHandler(PublicationNotFoundException.class)
+  ProblemDetail publicationNotFound() {
+    return Problems.of(
+        HttpStatus.NOT_FOUND, "PUBLICATION_NOT_FOUND", "Nothing was published for the run");
   }
 
   @ExceptionHandler(InvalidDecisionException.class)
