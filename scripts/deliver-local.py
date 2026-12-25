@@ -73,6 +73,7 @@ SAFE = re.compile(r"^[A-Za-z0-9+/=_.-]+$")
 #   "optional": read from the Keychain when present, never generated;
 #   "settings": fixed values;
 #   "public":   variables that get the Base64 public key of one of the secrets ("rsa");
+#   "socket":   the service mounts the engine's socket: delivery passes DOCKER_SOCKET_GID, its group;
 #   "sbom":     the SBOM's path in the image, for example "/app/META-INF/sbom/application.cdx.json";
 #   "health" and "smoke": URLs that must answer 200 after the deployment;
 #   "database": "container", "name", "owner", "ownerSecret", "runtime", "runtimeSecret" (owner for
@@ -84,6 +85,7 @@ SAFE = re.compile(r"^[A-Za-z0-9+/=_.-]+$")
 #               "backups" (the volume), "accessKey" and "secretKey" (names of secrets), "table" and
 #               "listing" (SQL giving "<key> <SHA-256>" of every object that must be restorable);
 #   "test":     settings of its throwaway test stack (scripts/test-deployed.py).
+# A service without a database has no "database" entry: nothing is backed up or drilled for it.
 SERVICES = {
     "factory": {
         "image": "FACTORY_IMAGE",
@@ -96,7 +98,7 @@ SERVICES = {
                      "FACTORY_FEATURES_RUNS": "true", "FACTORY_FEATURES_MCP": "true",
                      "FACTORY_FEATURES_DESIGN_STAGES": "true", "FACTORY_FEATURES_CONSOLE": "true",
                      "FACTORY_FEATURES_SCAFFOLDING": "true",
-                     "FACTORY_FEATURES_CODE_SUBMISSION": "true"},
+                     "FACTORY_FEATURES_CODE_SUBMISSION": "true", "FACTORY_FEATURES_SANDBOX": "true"},
         "sbom": "/app/META-INF/sbom/application.cdx.json",
         "health": "http://127.0.0.1:18100/actuator/health",
         "smoke": ["http://127.0.0.1:18100/actuator/health/readiness"],
@@ -116,12 +118,27 @@ SERVICES = {
                                "and (expires_at is null or expires_at > now()) order by 1"},
         "test": {
             "port": "28100",
+            # The sandbox runner runs beside the factory and signs in to the stack's Keycloak.
+            "dependencies": ["sandbox-runner"],
+            "checks": [{"name": "the sandbox runner asks the factory for work",
+                        "sql": "select count(*) > 0 from sandbox_runner"}],
             # Callers the end-to-end tests sign in as, each with its realm roles.
             "identity": {"container": "keycloak", "realm": "factory", "audience": "factory-api",
                          "clients": {"e2e-admin": [], "e2e-user": []},
                          # People who sign in at the web console in the browser tests.
                          "users": ["e2e-person"]},
         },
+    },
+    # Builds submitted code (PRD-009). It has no API and no database of its own.
+    "sandbox-runner": {
+        "image": "SANDBOX_RUNNER_IMAGE",
+        "secrets": {"SANDBOX_RUNNER_KEYCLOAK_CLIENT_SECRET": "password"},
+        "settings": {},
+        "socket": True,
+        "sbom": "/app/META-INF/sbom/application.cdx.json",
+        "health": "http://127.0.0.1:18110/actuator/health",
+        "smoke": ["http://127.0.0.1:18110/actuator/health/readiness"],
+        "test": {"port": "28110", "testedBy": "factory"},
     },
 }
 PROJECT = "kbi-local"  # the Compose project name in deploy/local/compose.yaml
@@ -213,6 +230,14 @@ def derived(env, sh):
         for name, private in config.get("public", {}).items():
             env[name] = public_key(env[private], sh)
     return env
+
+
+def socket_group(sh):
+    """The group that owns the engine's socket inside a container (0 on Docker Desktop): a service
+    that mounts it, and does not run as root, joins that group."""
+    result = sh.run(["docker", "run", "--rm", "--network", "none", "-v", "/var/run/docker.sock:/var/run/docker.sock",
+                     DATABASE_IMAGE, "stat", "-c", "%g", "/var/run/docker.sock"])
+    return result.stdout.strip() or "0"
 
 
 def prometheus_files():
@@ -417,6 +442,8 @@ def deliver(service, sh=None, say=print):
     state = sh.state(service)
     for other, other_config in SERVICES.items():
         env[other_config["image"]] = sh.state(other).get("current", "scratch")
+    if config.get("socket"):
+        env["DOCKER_SOCKET_GID"] = socket_group(sh)
     compose(sh, env, "up", "-d", "--wait", "registry")
 
     tagged = f"{REGISTRY}/kbi/{service}:{version}"
@@ -476,25 +503,26 @@ def deliver(service, sh=None, say=print):
             f"{image} failed its end-to-end tests or the previous release failed against its "
             "schema (scripts/test-deployed.py); nothing was deployed", say)
 
-    database = config["database"]
-    say("- database: runtime role and backup")
-    compose(sh, env, "up", "-d", "--wait", database["container"])
-    provision_runtime_role(sh, env, database)
-    if config.get("objects"):
-        provision_bucket(sh, env, config["objects"])
-    saved = backup_all(sh, env, config, f"before-{version}")
-    say(f"  backup {saved} in volume {PROJECT}_{database['backups']}")
+    database, saved = config.get("database"), None
+    if database:
+        say("- database: runtime role and backup")
+        compose(sh, env, "up", "-d", "--wait", database["container"])
+        provision_runtime_role(sh, env, database)
+        if config.get("objects"):
+            provision_bucket(sh, env, config["objects"])
+        saved = backup_all(sh, env, config, f"before-{version}")
+        say(f"  backup {saved} in volume {PROJECT}_{database['backups']}")
 
-    say("- restore drill of the backup")
-    # The backup must restore before the new release migrates the data (STD-DB-09, STD-REL-09); the
-    # passwords reach the drill as environment variables.
-    secrets = {name: env[name] for name in (database["ownerSecret"], database["runtimeSecret"])}
-    result = sh.run([sys.executable, str(REPO / "scripts/restore-drill.py"), service, "--backup", saved],
-                    env=secrets, check=False)
-    for line in result.stdout.splitlines()[:2]:
-        say(f"  {line.strip()}")
-    checked(f"restore drill {service}", result.returncode, result.stdout,
-            f"backup {saved} failed its restore drill (scripts/restore-drill.py); nothing was deployed", say)
+        say("- restore drill of the backup")
+        # The backup must restore before the new release migrates the data (STD-DB-09, STD-REL-09);
+        # the passwords reach the drill as environment variables.
+        secrets = {name: env[name] for name in (database["ownerSecret"], database["runtimeSecret"])}
+        result = sh.run([sys.executable, str(REPO / "scripts/restore-drill.py"), service, "--backup", saved],
+                        env=secrets, check=False)
+        for line in result.stdout.splitlines()[:2]:
+            say(f"  {line.strip()}")
+        checked(f"restore drill {service}", result.returncode, result.stdout,
+                f"backup {saved} failed its restore drill (scripts/restore-drill.py); nothing was deployed", say)
 
     say("- metrics: Prometheus configuration and SLO rules")
     provision_prometheus(sh, env)
@@ -512,7 +540,8 @@ def deliver(service, sh=None, say=print):
         if previous:
             # The previous release passed against this schema before deploying (DEC-013 K32 Q2), so the
             # rollback keeps what was written meanwhile; the backup stays for a manual restore (Q3).
-            say(f"- roll back to {previous}, keeping the data; backup {saved} stays available")
+            kept = f", keeping the data; backup {saved} stays available" if saved else ""
+            say(f"- roll back to {previous}{kept}")
             env[config["image"]] = previous
             compose(sh, env, "up", "-d", "--wait", "--wait-timeout", "300", service)
         else:

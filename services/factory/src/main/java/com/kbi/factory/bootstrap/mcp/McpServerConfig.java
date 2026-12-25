@@ -10,6 +10,7 @@ import com.kbi.factory.adapter.in.web.error.ProblemWriter;
 import com.kbi.factory.adapter.in.web.filter.RateLimitFilter;
 import com.kbi.factory.application.port.in.GetRunUseCase;
 import com.kbi.factory.application.port.in.GetTaskUseCase;
+import com.kbi.factory.application.port.in.ReadBuildUseCase;
 import com.kbi.factory.application.port.in.ReadProjectFilesUseCase;
 import com.kbi.factory.application.port.in.ReadRunHistoryUseCase;
 import com.kbi.factory.application.port.in.RenewClaimsUseCase;
@@ -105,8 +106,9 @@ class McpServerConfig {
       SubmitCodeUseCase submitCode,
       RenewClaimsUseCase renewClaims,
       McpCallContext calls,
-      JsonMapper mapper) {
-    return new CodeTools(submitCode, renewClaims, calls, mapper);
+      JsonMapper mapper,
+      FeatureProperties features) {
+    return new CodeTools(submitCode, renewClaims, calls, mapper, features.sandbox());
   }
 
   @Bean
@@ -116,9 +118,11 @@ class McpServerConfig {
       JsonMapper mapper,
       ObjectProvider<SubmissionTools> submissions,
       ObjectProvider<CodeTools> code,
+      ObjectProvider<ReadBuildUseCase> builds,
       FeatureProperties features) {
-    List<McpSyncTool> tools =
-        new ArrayList<>(new FactoryTools(useCases, calls, mapper, features.designStages()).tools());
+    FactoryTools factory =
+        new FactoryTools(useCases, calls, mapper, features.designStages(), builds.getIfAvailable());
+    List<McpSyncTool> tools = new ArrayList<>(factory.tools());
     submissions.ifAvailable(found -> tools.addAll(found.tools()));
     code.ifAvailable(found -> tools.addAll(found.tools()));
     return List.copyOf(tools);

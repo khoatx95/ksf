@@ -1,0 +1,24 @@
+{
+  "buildCommand": ["./mvnw", "--batch-mode", "--no-transfer-progress", "verify"],
+  "failsafeReports": ["target/failsafe-reports"],
+  "capabilities": [
+    "configuration-properties",
+    "external-http-client",
+    "observability",
+    "scheduled-job"
+  ],
+  "notApplicable": {
+    "RES-003": "No attempt limit: a verdict is held until the factory takes it, and the factory counts a build it hears nothing of as lost",
+    "RES-004": "No backoff: the runner asks again at its fixed poll interval",
+    "RES-005": "No circuit breaker: one poll at a time, at a fixed interval",
+    "RES-006": "No circuit breaker",
+    "RES-007": "No bulkhead: the number of builds at once is the only limit (sandbox.runner.concurrency)",
+    "RES-009": "No fallback is configured",
+    "JOB-005": "Runners share no state: the factory gives each build to one runner, which its own tests cover",
+    "JOB-006": "The job runs at a fixed delay, not at a time of day",
+    "CFG-005": "No profile-specific beans (DEC-013 K11 Q13c)",
+    "CFG-006": "No conditional beans",
+    "CFG-007": "No feature of the runner can be disabled"
+  },
+  "waivers": []
+}

@@ -8,6 +8,8 @@ Usage: test-deployed.py [service] [--image REF] [--all] [--keep]
    ports (the "test" settings of the service in scripts/deliver-local.py), with secrets generated in
    memory, and creates the database's runtime role. The persistent local deployment and its data
    are never touched.
+   A service without an API of its own names the one that uses it ("testedBy"): that stack runs,
+   with the image given.
 3. When the stack runs several services, checks that each database is reachable only from its own
    service (DEC-013 K9): another service's network cannot reach it, and another service's
    credentials are refused by it.
@@ -28,7 +30,8 @@ Usage: test-deployed.py [service] [--image REF] [--all] [--keep]
    (scripts/resource_guard.py).
 
 Each service's "test" settings in SERVICES of scripts/deliver-local.py, all optional except the port:
-"port" (published on 127.0.0.1, through the <NAME>_PORT variable of the Compose file),
+"port" (published on 127.0.0.1, through the <NAME>_PORT variable of the Compose file), "testedBy",
+"checks" (SQL on the service's database that must give true once the stack runs),
 "dependencies" (services its stack also runs), "excluded" (Schemathesis options for operations the
 fuzzer must not call), "identity" (the Keycloak container, realm, audience and test callers with
 their realm roles; fuzzing and the scan sign in as the first caller) and "previousRelease" (a path the previous release must answer with 200 on
@@ -45,6 +48,7 @@ from pathlib import Path
 import secrets
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -244,13 +248,29 @@ def database_probe(project, network, host, command, password=None):
                            deliver.DATABASE_IMAGE, *command, "-h", host], env=env, capture_output=True).returncode
 
 
+def stack_checks(service, project, env, sh, wait=time.sleep, attempts=30):
+    """What only the running stack shows, asked of the service's database."""
+    failures = []
+    for check in settings(service).get("checks", []):
+        database = deliver.SERVICES[service]["database"]
+        for attempt in range(attempts):
+            if deliver.psql(sh, env, database, check["sql"], project=project) == "t":
+                print(f"  {check['name']}")
+                break
+            if attempt + 1 < attempts:
+                wait(2)
+        else:
+            failures.append(check["name"])
+    return failures
+
+
 def data_isolation(project, env, services):
     """Each database is reachable only from its own service (DEC-013 K9, ARCH-011, ARCH-DB-008,
     STD-ARCH-06): from another service's data network it cannot be reached, and with another
     service's credentials it refuses the login. Positive controls make sure a refusal is not just
     a broken probe. Returns the failed suites."""
     failures = []
-    databases = {name: deliver.SERVICES[name]["database"] for name in services}
+    databases = {name: deliver.SERVICES[name]["database"] for name in services if "database" in deliver.SERVICES[name]}
     for owner, own in databases.items():
         if database_probe(project, own["network"], own["container"], ["pg_isready", "-t", "5"]) != 0:
             failures.append(f"{owner}'s database is not reachable on its own network")
@@ -293,17 +313,23 @@ def previous_release(service, project, env, sh, previous):
     return []
 
 
-def test_service(service, image, everything, keep, previous=None):
-    """Run the suites against one service in its throwaway stack; returns 0, 1 or 2."""
+def test_service(service, image, everything, keep, previous=None, given=None):
+    """Run the suites against one service in its throwaway stack; returns 0, 1 or 2. `given` names the
+    images of dependencies that are built already."""
+    if tester := settings(service).get("testedBy"):
+        # It has no API to fuzz or scan and no schema for a previous release to meet.
+        print(f"{service}: tested in the stack of {tester}")
+        return test_service(tester, None, False, keep, given={service: image} if image else None)
     config, sh = deliver.SERVICES[service], deliver.Shell()
     images = {}
     for name in settings(service).get("dependencies", []) + [service]:
-        images[name] = image if name == service and image else f"kbi-check/{name}:latest"
-        if not (name == service and image) and run(
+        built = image if name == service else (given or {}).get(name)
+        images[name] = built or f"kbi-check/{name}:latest"
+        if not built and run(
                 ["docker", "build", "--quiet", "-f", f"services/{name}/Dockerfile", "-t", images[name], "."]).returncode:
             return 2
     project = f"kbi-test-{service}"
-    env = {**PORTS, **{f"{name.upper()}_PORT": settings(name)["port"] for name in deliver.SERVICES},
+    env = {**PORTS, **{f"{name.upper().replace('-', '_')}_PORT": settings(name)["port"] for name in deliver.SERVICES},
            **{k: v for s in deliver.SERVICES.values() for k, v in s["settings"].items()}}
     for other in deliver.SERVICES.values():
         for name, kind in other["secrets"].items():
@@ -316,8 +342,11 @@ def test_service(service, image, everything, keep, previous=None):
     try:
         # An interrupted run leaves its stack behind, with volumes that refuse this run's passwords.
         deliver.compose(sh, env, "down", "-v", project=project)
+        if any(deliver.SERVICES[name].get("socket") for name in images):
+            env["DOCKER_SOCKET_GID"] = deliver.socket_group(sh)
         for name in images:
-            database = deliver.SERVICES[name]["database"]
+            if not (database := deliver.SERVICES[name].get("database")):
+                continue
             deliver.compose(sh, env, "up", "-d", "--wait", database["container"], project=project)
             deliver.provision_runtime_role(sh, env, database, project=project)
             if objects := deliver.SERVICES[name].get("objects"):
@@ -328,6 +357,7 @@ def test_service(service, image, everything, keep, previous=None):
         print(f"{service}: throwaway stack {project} at {service_url(service)}", flush=True)
         if len(images) > 1:
             failed += data_isolation(project, env, list(images))
+        failed += stack_checks(service, project, env, sh)
         e2e = {}
         for name in images:
             e2e[f"{name.upper()}_E2E_BASE_URL"] = service_url(name)
@@ -373,10 +403,12 @@ def main(argv):
     parser.add_argument("--keep", action="store_true", help="leave the stack running")
     parser.add_argument("--previous", help="then run this previous release against the migrated schema (DEC-013 K32)")
     args = parser.parse_args(argv)
-    services = [args.service] if args.service else [s for s in deliver.SERVICES if contract(s).is_file()]
+    testable = [s for s in deliver.SERVICES if contract(s).is_file() or settings(s).get("testedBy")]
+    # A service with "testedBy" runs in the other's stack, so it needs no run of its own.
+    services = [args.service] if args.service else [s for s in testable if contract(s).is_file()]
     if (args.image or args.previous) and not args.service:
         parser.error("--image and --previous need a service")
-    unknown = [s for s in services if s not in deliver.SERVICES or not contract(s).is_file()]
+    unknown = [s for s in services if s not in testable]
     if unknown:
         print(f"unknown service {', '.join(unknown)}")
         return 2

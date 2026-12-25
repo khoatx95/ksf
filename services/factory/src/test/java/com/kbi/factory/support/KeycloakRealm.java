@@ -41,6 +41,7 @@ public final class KeycloakRealm {
       "quay.io/keycloak/keycloak:26.8.4"
           + "@sha256:787cf57bff6f1b363a17e15bb87e08b9807159c67c22dc643cf794b740157504";
   private static final String CLIENT_SECRET = "test-only-provisioner-secret";
+  private static final String RUNNER_SECRET = "test-only-sandbox-runner-secret";
   private static final String ADMIN_PASSWORD = "test-only-admin";
   private static final String REDIRECT = "http://127.0.0.1:7777/callback";
   private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -50,6 +51,7 @@ public final class KeycloakRealm {
           .withEnv("KC_BOOTSTRAP_ADMIN_USERNAME", "admin")
           .withEnv("KC_BOOTSTRAP_ADMIN_PASSWORD", ADMIN_PASSWORD)
           .withEnv("KEYCLOAK_FACTORY_CLIENT_SECRET", CLIENT_SECRET)
+          .withEnv("KEYCLOAK_SANDBOX_RUNNER_CLIENT_SECRET", RUNNER_SECRET)
           .withEnv("KEYCLOAK_FACTORY_CONSOLE_URL", "http://localhost:8080")
           .withEnv("JAVA_OPTS_KC_HEAP", "-Xms128m -Xmx384m")
           .withCopyFileToContainer(

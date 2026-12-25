@@ -94,6 +94,31 @@
       ]
     },
     {
+      "clientId": "sandbox-runner",
+      "name": "sandbox runner",
+      "description": "Asks the factory for builds and reports their verdicts (PRD-009).",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "${KEYCLOAK_SANDBOX_RUNNER_CLIENT_SECRET}",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "protocolMappers": [
+        {
+          "name": "factory-sandbox audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "factory-sandbox",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
       "clientId": "factory-provisioner",
       "name": "factory service",
       "description": "The factory adds one client scope per project for agents (DEC-020, DEC-025).",

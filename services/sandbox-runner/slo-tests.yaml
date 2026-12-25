@@ -1,0 +1,34 @@
+# Unit tests of the alerts in slo-rules.yaml (DEC-013 K38 Q3), run by scripts/check-slo.py:
+# one build every 30 seconds for one hour.
+rule_files:
+  - slo-rules.yaml
+evaluation_interval: 30s
+tests:
+  # Every build is judged, passed or not: nothing fires.
+  - interval: 30s
+    input_series:
+      - series: 'kbi_sandbox_builds_milliseconds_count{job="kbi/sandbox-runner",outcome="passed"}'
+        values: '0+1x120'
+      - series: 'kbi_sandbox_builds_milliseconds_count{job="kbi/sandbox-runner",outcome="failed"}'
+        values: '0+1x120'
+      - series: 'kbi_sandbox_builds_milliseconds_count{job="kbi/sandbox-runner",outcome="outage"}'
+        values: '0+0x120'
+    promql_expr_test:
+      - expr: count by (alertname, severity) (ALERTS{alertstate="firing"})
+        eval_time: 1h
+        exp_samples: []
+  # Half of the builds end in an outage.
+  - interval: 30s
+    input_series:
+      - series: 'kbi_sandbox_builds_milliseconds_count{job="kbi/sandbox-runner",outcome="passed"}'
+        values: '0+1x120'
+      - series: 'kbi_sandbox_builds_milliseconds_count{job="kbi/sandbox-runner",outcome="outage"}'
+        values: '0+1x120'
+    promql_expr_test:
+      - expr: count by (alertname, severity) (ALERTS{alertstate="firing"})
+        eval_time: 1h
+        exp_samples:
+          - labels: '{alertname="SandboxOutages", severity="page"}'
+            value: 1
+          - labels: '{alertname="SandboxOutages", severity="ticket"}'
+            value: 1

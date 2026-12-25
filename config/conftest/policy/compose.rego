@@ -4,7 +4,8 @@
 # - declares a health check and memory and CPU limits;
 # - has a read-only root file system, no extra privileges, all capabilities dropped, no
 #   privileged mode and no host network;
-# - mounts only named volumes: host directory mounts slow Docker Desktop down for good;
+# - mounts only named volumes: host directory mounts slow Docker Desktop down for good; the one
+#   exception is the engine's socket, which sandbox-runner and no other service mounts (DEC-023);
 # - publishes ports on 127.0.0.1 only;
 # - takes secrets from variables, never as literals;
 # - names its environment variables <SERVICE>_<NAME> in upper snake case, or with the prefix of the
@@ -81,11 +82,18 @@ deny contains message if {
 
 host_path(source) if regex.match(`^[/.~]`, source)
 
+# The sandbox runner makes containers, so it needs the engine (PRD-009 FR-007).
+engine_socket(name, volume) if {
+	name == "sandbox-runner"
+	volume == "/var/run/docker.sock:/var/run/docker.sock"
+}
+
 deny contains message if {
 	some name, service in input.services
 	some volume in object.get(service, "volumes", [])
 	is_string(volume)
 	host_path(split(volume, ":")[0])
+	not engine_socket(name, volume)
 	message := sprintf("%s: %s mounts a host directory; use a named volume (DEC-013 K24)", [name, volume])
 }
 

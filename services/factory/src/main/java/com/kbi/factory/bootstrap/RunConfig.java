@@ -15,6 +15,7 @@ import com.kbi.factory.application.port.out.StepExecutor;
 import com.kbi.factory.application.port.out.SubmissionReader;
 import com.kbi.factory.application.service.ClaimService;
 import com.kbi.factory.application.service.ClaimUpkeepService;
+import com.kbi.factory.application.service.CodeBuilding;
 import com.kbi.factory.application.service.JobService;
 import com.kbi.factory.application.service.RunService;
 import com.kbi.factory.application.service.ScaffoldStep;
@@ -87,12 +88,14 @@ class RunConfig {
       RunPorts ports,
       StepExecutor executor,
       ScaffoldWork scaffolding,
+      CodeBuilding building,
       AuditPorts audit,
       RunProperties runs) {
     return new JobService(
         ports,
         executor,
         scaffolding,
+        building,
         audit,
         new JobSettings(
             runs.maxAttempts(), runs.lease(), runs.maxStepDuration(), runs.retryDelay()));

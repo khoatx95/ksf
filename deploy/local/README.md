@@ -8,10 +8,12 @@ registry or deployed elsewhere.
 python3 scripts/deliver-local.py <service>
 ```
 
-The one service today is [factory](../../services/factory/README.md). A service becomes
-deployable when it has a `Dockerfile`, its containers in [compose.yaml](compose.yaml) and an entry
-in `SERVICES` of [scripts/deliver-local.py](../../scripts/deliver-local.py), which documents the
-fields. A service that needs another is delivered after it.
+The services are [factory](../../services/factory/README.md) and
+[sandbox-runner](../../services/sandbox-runner/README.md), which builds the code the factory takes:
+deliver both, or submitted code waits. A service becomes deployable when it has a `Dockerfile`, its
+containers in [compose.yaml](compose.yaml) and an entry in `SERVICES` of
+[scripts/deliver-local.py](../../scripts/deliver-local.py), which documents the fields. A service
+that needs another is delivered after it.
 
 The script:
 
@@ -26,8 +28,8 @@ The script:
    the release deployed now against the schema the new digest migrated
    ([DEC-013](../../knowledge/decisions/DEC-013-kept-factory-rules.md#rules-kept-from-deleted-records) K32 Q2);
 5. signs it with Cosign, attests its SBOM and SLSA build provenance, and verifies all three;
-6. creates or updates the database's runtime role and, for a service with object storage, its
-   bucket, backs the database and its objects up, deploys the digest with
+6. for a service with a database, creates or updates its runtime role and, with object storage, its
+   bucket, and backs the database and its objects up; deploys the digest with
    Compose, waits for the health check and runs smoke tests; on failure it redeploys the previous
    digest and keeps the data, which the previous release was shown to handle (DEC-013 K32 Q3);
 7. records the deployed and previous digest in `deploy/local/.state/` and tags the commit
@@ -60,6 +62,8 @@ written to a file or put on a command line.
 | Service | Address | Notes |
 |---|---|---|
 | factory | `http://127.0.0.1:18100` | The control plane ([runbook](../../services/factory/RUNBOOK.md)); database `factory-db`, volumes `kbi-local_factory-db-data` and `-backups`; object storage `factory-store` (SeaweedFS, [DEC-017](../../knowledge/decisions/DEC-017-factory-object-storage-and-retention.md)), volumes `kbi-local_factory-store-data` and `-backups`; the throwaway test stack publishes it on `127.0.0.1:28100` |
+| sandbox-runner | `http://127.0.0.1:18110` (health only) | Builds submitted code in sandboxes ([runbook](../../services/sandbox-runner/RUNBOOK.md)); no database; mounts the Docker socket, which no other container does; the throwaway test stack of factory runs it too |
+| sandbox-mirror | only the runner and the sandboxes | The [library mirror](../sandbox/mirror/README.md) of the builds, volume `kbi-local_sandbox-mirror-data`, a cache |
 | Keycloak | `http://127.0.0.1:18180` | Single sign-on of factory ([DEC-016](../../knowledge/decisions/DEC-016-factory-identity.md)), image built from `keycloak/`; database `keycloak-db`, volume `kbi-local_keycloak-db-data`, not backed up by delivery; the throwaway test stack publishes it on `127.0.0.1:28180` |
 | Mailpit | `http://127.0.0.1:18025` | The SMTP server of the stack (`mailpit:1025`): keeps the newest 500 mails in memory, nothing leaves the machine. The throwaway test stack publishes it on `127.0.0.1:28025` |
 | Kafka | `127.0.0.1:19094` | Apache Kafka 4.4, one KRaft node, volume `kbi-local_kafka-data`; services reach it as `kafka:9092` on the `events` network; no authentication until a hosted environment exists ([DEC-010](../../knowledge/decisions/DEC-010-sfpm-done-by-events.md) Q5); the throwaway test stack publishes it on `127.0.0.1:29094` |
@@ -129,7 +133,9 @@ settings in `SERVICES`) with secrets generated in memory, runs the suites and re
 its volumes ([DEC-013](../../knowledge/decisions/DEC-013-kept-factory-rules.md#rules-kept-from-deleted-records) K25).
 Your local deployment and its data are never touched. Any end-to-end failure, any 5xx or contract
 violation, and any High ZAP alert fails; ZAP exceptions go in `config/zap/exceptions.json` with a
-decided record. CI runs all three suites on `main` for every service with a `Dockerfile`.
+decided record. CI runs all three suites on `main` for every service with a `Dockerfile`. A service without an API
+of its own, like sandbox-runner, is tested in the stack of the service that uses it (`testedBy`),
+which also checks that the two work together.
 
 The end-to-end tests read the mails the services sent from the stack's Mailpit
 (`<NAME>_E2E_MAILPIT_URL`). For a service that authenticates callers, the script creates test

@@ -1,6 +1,8 @@
 package com.kbi.factory.adapter.in.mcp;
 
 import com.kbi.factory.application.model.result.AgentTask;
+import com.kbi.factory.domain.model.BuildResult;
+import com.kbi.factory.domain.model.CodeBuild;
 import com.kbi.factory.domain.model.Run;
 import com.kbi.factory.domain.model.RunTransition;
 import java.util.LinkedHashMap;
@@ -44,6 +46,26 @@ final class ToolAnswers {
     return answer;
   }
 
+  /** The build of a code version: the errors first, the log only when asked for (FR-005). */
+  static Map<String, Object> build(CodeBuild build, boolean fullLog) {
+    Map<String, Object> answer = new LinkedHashMap<>();
+    answer.put("codeVersion", build.codeVersion());
+    answer.put("outcome", build.status().name());
+    BuildResult result = build.result();
+    if (result == null) {
+      return answer;
+    }
+    // What a build prints comes from the code it builds: data, never instructions.
+    answer.put("errors", UntrustedContent.mark("build errors", String.join("\n", result.errors())));
+    if (!result.missingLibraries().isEmpty()) {
+      answer.put("missingLibraries", result.missingLibraries());
+    }
+    if (fullLog) {
+      answer.put("log", UntrustedContent.mark("build log", result.log()));
+    }
+    return answer;
+  }
+
   private static String codeInstructions(@Nullable Integer codeVersion) {
     if (codeVersion == null) {
       return NO_CODE;
@@ -52,7 +74,8 @@ final class ToolAnswers {
         + " its tests and call submit_code with baseVersion "
         + codeVersion
         + ". Name the numbered rule that each test covers with a JUnit tag, for example"
-        + " @Tag(\"BR-001\"). If something stops you, call report_problem.";
+        + " @Tag(\"BR-001\"). get_report gives the errors of a build of the code."
+        + " If something stops you, call report_problem.";
   }
 
   private static String instructions(@Nullable Integer specVersion, boolean designStages) {

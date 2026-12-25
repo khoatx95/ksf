@@ -13,6 +13,7 @@ import com.kbi.factory.adapter.out.validation.JsonCodeDocumentReader;
 import com.kbi.factory.application.port.out.CodeStore;
 import com.kbi.factory.application.port.out.CodeUploadStore;
 import com.kbi.factory.application.port.out.ContentDigester;
+import com.kbi.factory.application.port.out.RunStore;
 import com.kbi.factory.application.port.out.ScaffoldStore;
 import com.kbi.factory.application.port.out.SubmissionMetrics;
 import com.kbi.factory.application.port.out.SubmissionStore;
@@ -52,6 +53,7 @@ class CodeConfig {
       CodeVersionRepository versions,
       CodeFileRepository files,
       RunRepository runs,
+      RunStore runStore,
       AuditEventRepository events,
       PlatformTransactionManager transactionManager) {
     return new CodeStoreAdapter(
@@ -60,6 +62,7 @@ class CodeConfig {
         versions,
         files,
         runs,
+        runStore,
         events,
         new TransactionTemplate(transactionManager));
   }
@@ -90,7 +93,9 @@ class CodeConfig {
       CodePorts ports,
       AccessPorts access,
       AuditPorts audit,
-      RunProperties properties) {
-    return new CodeSubmissionService(runs, ports, access, audit, properties.claimTtl());
+      RunProperties properties,
+      FeatureProperties features) {
+    return new CodeSubmissionService(
+        runs, ports, access, audit, properties.claimTtl(), features.sandbox());
   }
 }

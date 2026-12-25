@@ -45,6 +45,11 @@ allowed_groups := {
 	"tools.jackson.dataformat",
 	# WebAuthn4J verifies passkeys (DEC-025 006-1).
 	"com.webauthn4j",
+	# The sandbox runner's Docker Engine transport, the tar archives that the engine takes and gives,
+	# and the annotations that transport is compiled against (DEC-025 009-9).
+	"com.github.docker-java",
+	"org.apache.commons",
+	"org.immutables",
 }
 
 relational_dependencies := {

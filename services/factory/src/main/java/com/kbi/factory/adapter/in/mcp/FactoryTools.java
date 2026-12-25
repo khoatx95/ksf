@@ -6,6 +6,7 @@ import com.kbi.factory.application.model.query.RunHistoryQuery;
 import com.kbi.factory.application.model.query.TaskQuery;
 import com.kbi.factory.application.model.result.AgentTask;
 import com.kbi.factory.application.model.result.ProjectFile;
+import com.kbi.factory.application.port.in.ReadBuildUseCase;
 import com.kbi.factory.domain.model.ClaimId;
 import com.kbi.factory.domain.model.Run;
 import com.kbi.factory.domain.model.RunId;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.json.JsonMapper;
 
 /** The five tools of PRD-004 FR-001. */
@@ -32,10 +34,19 @@ public final class FactoryTools {
   private final ToolDefinitions definitions;
   private final JsonMapper mapper;
   private final boolean designStages;
+  private final @Nullable ReadBuildUseCase builds;
 
-  /** Answers tool calls with the use cases; {@code designStages} as PRD-005 sets it. */
+  /**
+   * Answers tool calls with the use cases; {@code designStages} as PRD-005 sets it, and {@code
+   * builds} only with the sandbox of PRD-009.
+   */
   public FactoryTools(
-      FactoryUseCases useCases, McpCallContext calls, JsonMapper mapper, boolean designStages) {
+      FactoryUseCases useCases,
+      McpCallContext calls,
+      JsonMapper mapper,
+      boolean designStages,
+      @Nullable ReadBuildUseCase builds) {
+    this.builds = builds;
     this.designStages = designStages;
     this.useCases = useCases;
     this.definitions = new ToolDefinitions(calls);
@@ -130,8 +141,17 @@ public final class FactoryTools {
   private McpSyncTool getReport() {
     return definitions.tool(
         "get_report",
-        "Reports the state of a run and its history, with what people and agents wrote.",
-        ToolDefinitions.schema(Map.of("runId", RUN_ID, "claimId", CLAIM_ID), List.of("runId")),
+        "Reports the state of a run and its history, with what people and agents wrote, and the"
+            + " build of its latest code version.",
+        ToolDefinitions.schema(
+            Map.of(
+                "runId",
+                RUN_ID,
+                "claimId",
+                CLAIM_ID,
+                "fullLog",
+                Map.of("type", "boolean", "description", "Also give the log of the build")),
+            List.of("runId")),
         true,
         (agent, arguments) -> {
           useCases
@@ -148,6 +168,12 @@ public final class FactoryTools {
                   .items();
           Map<String, Object> report = ToolAnswers.summary(run);
           report.put("history", history.stream().map(ToolAnswers::entry).toList());
+          if (builds != null) {
+            boolean fullLog = arguments.flag("fullLog");
+            builds
+                .latest(agent.caller(), agent.projectId(), runId)
+                .ifPresent(build -> report.put("build", ToolAnswers.build(build, fullLog)));
+          }
           return List.of(json(report));
         });
   }

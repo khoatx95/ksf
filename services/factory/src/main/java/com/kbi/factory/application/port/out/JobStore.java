@@ -21,6 +21,12 @@ public interface JobStore {
    */
   void retry(ClaimedJob job, Instant now, Instant availableAt);
 
+  /**
+   * Queues the job again from {@code availableAt} without counting anything: the step waits. Does
+   * nothing when this worker no longer holds it.
+   */
+  void defer(ClaimedJob job, Instant now, Instant availableAt);
+
   /** How many attempts of this step of the run have failed. */
   int failedAttempts(RunId runId, FactoryStep step);
 

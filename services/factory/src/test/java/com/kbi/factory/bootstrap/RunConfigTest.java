@@ -12,7 +12,8 @@ class RunConfigTest {
   void refusesScaffoldingWithoutTheConsole() {
     assertThatIllegalStateException()
         .isThrownBy(() ->
-            new RunConfig(new FeatureProperties(true, true, true, true, true, false, true, false)))
+            new RunConfig(
+                new FeatureProperties(true, true, true, true, true, false, true, false, false)))
         .withMessageContaining("factory.features.console");
   }
 }

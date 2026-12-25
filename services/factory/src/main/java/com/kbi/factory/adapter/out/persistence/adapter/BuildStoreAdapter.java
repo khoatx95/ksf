@@ -1,0 +1,65 @@
+package com.kbi.factory.adapter.out.persistence.adapter;
+
+import com.kbi.factory.adapter.out.persistence.entity.CodeBuildEntity;
+import com.kbi.factory.adapter.out.persistence.entity.SandboxRunnerEntity;
+import com.kbi.factory.adapter.out.persistence.mapping.BuildMapper;
+import com.kbi.factory.adapter.out.persistence.repository.CodeBuildRepository;
+import com.kbi.factory.adapter.out.persistence.repository.SandboxRunnerRepository;
+import com.kbi.factory.application.port.out.BuildStore;
+import com.kbi.factory.domain.model.BuildStatus;
+import com.kbi.factory.domain.model.CodeBuild;
+import com.kbi.factory.domain.model.RunId;
+import java.time.Instant;
+import java.util.Optional;
+import org.springframework.transaction.support.TransactionOperations;
+
+/** The builds of runs in PostgreSQL, as the factory steps see them. */
+public final class BuildStoreAdapter implements BuildStore {
+
+  private static final String ACTOR = "system:orchestrator";
+
+  private final CodeBuildRepository builds;
+  private final SandboxRunnerRepository runner;
+  private final TransactionOperations transactions;
+
+  /** Reads and queues builds through the repositories. */
+  public BuildStoreAdapter(
+      CodeBuildRepository builds,
+      SandboxRunnerRepository runner,
+      TransactionOperations transactions) {
+    this.builds = builds;
+    this.runner = runner;
+    this.transactions = transactions;
+  }
+
+  @Override
+  public Optional<CodeBuild> latest(RunId runId) {
+    return builds
+        .findFirstByRunIdOrderByVersionNumberDescCreatedAtDesc(runId.value())
+        .map(BuildMapper::toBuild);
+  }
+
+  @Override
+  public int outages(RunId runId, int codeVersion) {
+    return builds.countByRunIdAndVersionNumberAndBuildStatus(
+        runId.value(), codeVersion, BuildStatus.OUTAGE.name());
+  }
+
+  @Override
+  public void add(CodeBuild build) {
+    transactions.executeWithoutResult(status ->
+        builds.save(
+            new CodeBuildEntity(
+                build.id(),
+                build.projectId().value(),
+                build.runId().value(),
+                build.codeVersion(),
+                build.times().availableAt(),
+                ACTOR)));
+  }
+
+  @Override
+  public Optional<Instant> runnerSeen() {
+    return runner.findById(1).map(SandboxRunnerEntity::getSeenAt);
+  }
+}

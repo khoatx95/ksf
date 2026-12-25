@@ -1,0 +1,28 @@
+# Service level objectives of sandbox-runner (DEC-013 K38 Q1). Sloth generates slo-rules.yaml from
+# this file: python3 scripts/check-slo.py --generate
+version: prometheus/v1
+service: sandbox-runner
+labels:
+  owner: factory
+slos:
+  - name: builds-judged
+    objective: 99
+    description: 99% of builds end with a verdict on the code, not with a sandbox outage, over 30 days.
+    sli:
+      events:
+        # "or vector(0)": without any outage there is no such series, and the ratio is 0.
+        error_query: >-
+          sum(rate(kbi_sandbox_builds_milliseconds_count{job="kbi/sandbox-runner",outcome="outage"}[{{.window}}]))
+          or vector(0)
+        total_query: >-
+          sum(rate(kbi_sandbox_builds_milliseconds_count{job="kbi/sandbox-runner"}[{{.window}}]))
+    alerting:
+      name: SandboxOutages
+      annotations:
+        summary: the sandbox cannot judge too many builds
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

@@ -1,8 +1,10 @@
 package com.kbi.factory.application.service;
 
+import com.kbi.factory.application.model.command.CodeRecordCommand;
 import com.kbi.factory.application.model.command.CodeRequestCommand;
 import com.kbi.factory.application.model.command.NewCodeVersionCommand;
 import com.kbi.factory.application.model.command.NewSubmissionCommand;
+import com.kbi.factory.application.model.command.RunChangeCommand;
 import com.kbi.factory.application.model.identity.AgentCaller;
 import com.kbi.factory.application.model.result.CodeOutcome;
 import com.kbi.factory.application.model.result.SubmissionRecord;
@@ -12,10 +14,13 @@ import com.kbi.factory.domain.model.AuditEvent;
 import com.kbi.factory.domain.model.CodeChange;
 import com.kbi.factory.domain.model.CodeRules;
 import com.kbi.factory.domain.model.CodeVersion;
+import com.kbi.factory.domain.model.FactoryStep;
 import com.kbi.factory.domain.model.FileChange;
 import com.kbi.factory.domain.model.ProjectId;
 import com.kbi.factory.domain.model.ProjectTree;
 import com.kbi.factory.domain.model.Run;
+import com.kbi.factory.domain.model.RunEvent;
+import com.kbi.factory.domain.model.RunTransition;
 import com.kbi.factory.domain.model.Scaffold;
 import com.kbi.factory.domain.model.SubmissionError;
 import com.kbi.factory.domain.model.SubmissionKind;
@@ -24,6 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
+import org.jspecify.annotations.Nullable;
 
 /** Turns a complete change into a code version, or refuses it as a whole (PRD-008 FR-002). */
 final class CodeAcceptance {
@@ -33,13 +39,16 @@ final class CodeAcceptance {
   private final SubmissionRequests requests;
   private final CodeDigests digests;
   private final AuditTrail audit;
+  private final boolean builds;
 
   CodeAcceptance(
       CodePorts ports,
       CodeClaim claims,
       SubmissionRequests requests,
       CodeDigests digests,
-      AuditTrail audit) {
+      AuditTrail audit,
+      boolean builds) {
+    this.builds = builds;
     this.ports = ports;
     this.claims = claims;
     this.requests = requests;
@@ -115,6 +124,22 @@ final class CodeAcceptance {
     return ports.code().find(projectId, version).map(CodeVersion::libraries).orElse(List.of());
   }
 
+  /** With the sandbox, the factory takes the run to build the version (PRD-009 FR-004). */
+  private @Nullable RunChangeCommand handover(Run run, AuditEvent event) {
+    if (!builds) {
+      return null;
+    }
+    Run after = run.on(RunEvent.SUBMIT, event.occurredAt());
+    return new RunChangeCommand(
+        after,
+        RunTransition.of(run, RunEvent.SUBMIT, after, event.actor()),
+        event,
+        FactoryStep.BUILD,
+        null,
+        null,
+        false);
+  }
+
   private CodeOutcome append(
       NewSubmissionCommand submission, Run run, NewCodeVersionCommand version) {
     SubmissionRecord request = submission.request();
@@ -136,7 +161,7 @@ final class CodeAcceptance {
                           "project/" + projectId.value() + "/code/" + number,
                           submission.at());
                   recorded.set(event);
-                  return event;
+                  return new CodeRecordCommand(event, handover(run, event));
                 });
     SubmissionRequests.requireSame(stored, request);
     requests.published(SubmissionKind.CODE, recorded.get());

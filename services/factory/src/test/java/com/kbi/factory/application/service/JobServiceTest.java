@@ -57,6 +57,7 @@ class JobServiceTest {
         new RunPorts(queue, queue, queue, new InMemoryStorage(), queue),
         executor,
         run -> StepOutcome.passed(RunEvent.NEEDS_AGENT),
+        run -> StepOutcome.passed(RunEvent.COMPLETE),
         new AuditPorts(published::add, () -> "trace", Clock.fixed(NOW, ZoneOffset.UTC)),
         new JobSettings(3, Duration.ofSeconds(60), Duration.ofMinutes(20), Duration.ofSeconds(2)));
   }
@@ -117,6 +118,18 @@ class JobServiceTest {
   }
 
   @Test
+  void looksAgainLaterAtWaitingStepWithoutCountingAnything() {
+    queue.enqueue(false);
+    script.add(() -> StepOutcome.waiting(Duration.ofSeconds(5)));
+
+    service.runDueJobs();
+
+    assertThat(queue.deferred).containsExactly(NOW.plusSeconds(5));
+    assertThat(queue.applied).isEmpty();
+    assertThat(queue.retried).isZero();
+  }
+
+  @Test
   void pausesWithoutRunningStepWhoseAttemptsAreUsedUp() {
     queue.failed = 3;
     queue.enqueue(true);
@@ -164,6 +177,7 @@ class JobServiceTest {
     private final Queue<ClaimedJob> due = new ArrayDeque<>();
     private final List<RunChangeCommand> applied = new ArrayList<>();
     private final List<Instant> retries = new ArrayList<>();
+    private final List<Instant> deferred = new ArrayList<>();
     private final List<Instant> renewals = new ArrayList<>();
     private int failed;
     private int retried;
@@ -190,6 +204,11 @@ class JobServiceTest {
     @Override
     public Optional<ClaimedJob> claim(Instant now, Instant leasedUntil) {
       return Optional.ofNullable(due.poll());
+    }
+
+    @Override
+    public void defer(ClaimedJob job, Instant now, Instant availableAt) {
+      deferred.add(availableAt);
     }
 
     @Override

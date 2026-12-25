@@ -40,6 +40,9 @@ class WebConfig {
   /** One part of a code submission (PRD-008 NFR-001). */
   private static final int MAX_CODE_PART_BYTES = 1024 * 1024;
 
+  /** A build's verdict with the end of its log (PRD-009). */
+  private static final int MAX_REPORT_BYTES = 4 * 1024 * 1024;
+
   private static final Pattern INPUT_SUBMISSION = Pattern.compile("/v1/projects/[^/]+/inputs");
 
   @Bean
@@ -111,6 +114,10 @@ class WebConfig {
             request -> {
               if (request.getRequestURI().startsWith("/mcp/")) {
                 return maxMcpBytes;
+              }
+              // Only the sandbox runner reaches these, after its token was checked.
+              if (request.getRequestURI().startsWith("/v1/internal/sandbox/builds/")) {
+                return MAX_REPORT_BYTES;
               }
               return "POST".equals(request.getMethod())
                       && INPUT_SUBMISSION.matcher(request.getRequestURI()).matches()

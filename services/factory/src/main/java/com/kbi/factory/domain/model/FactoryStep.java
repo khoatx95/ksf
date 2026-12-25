@@ -7,5 +7,7 @@ public enum FactoryStep {
   /** Delivers what a person approved, which completes the run. */
   DELIVER,
   /** Turns the approved design into a project for the agent to write code in (PRD-007). */
-  SCAFFOLD
+  SCAFFOLD,
+  /** Has the sandbox build and test the code the agent submitted (PRD-009). */
+  BUILD
 }

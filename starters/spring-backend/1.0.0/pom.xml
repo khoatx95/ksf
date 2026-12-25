@@ -75,6 +75,8 @@
       <version>1.5.1</version>
       <scope>test</scope>
     </dependency>
+    <!-- Libraries that a run asked for; the factory adds them here (PRD-009 FR-002). -->
+    <!-- factory:libraries -->
   </dependencies>
 
   <build>

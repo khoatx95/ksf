@@ -29,13 +29,29 @@ final class ToolArguments {
     throw new InvalidToolArgumentException(name + " is required and must be a positive integer");
   }
 
+  /** A yes or no; no when the call leaves it out. */
+  boolean flag(String name) {
+    Object value = values.get(name);
+    if (value == null) {
+      return false;
+    }
+    if (value instanceof Boolean flag) {
+      return flag;
+    }
+    throw new InvalidToolArgumentException(name + " must be true or false");
+  }
+
   /** The argument as it came; null when the call has none of that name. */
   @Nullable Object value(String name) {
     return values.get(name);
   }
 
   UUID id(String name) {
-    return parse(name, text(name));
+    try {
+      return UUID.fromString(text(name));
+    } catch (IllegalArgumentException e) {
+      throw new InvalidToolArgumentException(name + " must be a UUID", e);
+    }
   }
 
   @Nullable UUID optionalId(String name) {
@@ -80,13 +96,5 @@ final class ToolArguments {
       }
     });
     return members;
-  }
-
-  private static UUID parse(String name, String value) {
-    try {
-      return UUID.fromString(value);
-    } catch (IllegalArgumentException e) {
-      throw new InvalidToolArgumentException(name + " must be a UUID", e);
-    }
   }
 }

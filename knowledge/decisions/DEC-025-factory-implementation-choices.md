@@ -134,6 +134,24 @@ DEC-022's condition is met: `scripts/check-starter.py` shows PIT 1.30.2 with its
 | 008-8 | A code version leaves the run with the agent; handing it to the build is PRD-009 | Move the run to the factory with no step to run |
 | 008-9 | A version records every `@Tag("BR-nnn")` under `src/test/`. The task requires the tag on each test; the factory does not refuse a test without one, as it cannot tell which classes are rule tests | Refuse untagged test classes |
 
+### PRD-009: build sandbox, tests and reports
+
+**Read 009-1 and 009-7 first**: they decide how far the isolation reaches.
+
+| ID | Choice | Alternatives |
+|---|---|---|
+| 009-1 | `sandbox-runner` has no API. It asks the factory for builds over `/v1/internal/sandbox`, signing in as its own confidential client whose tokens carry the audience `factory-sandbox`, and reports each verdict until the factory has it | The factory calls the runner, which then serves requests while it holds the Docker socket |
+| 009-2 | The `BUILD` step queues a build and looks for its result at intervals, so a long build holds no job worker; a runner that stops naming a build for 60 s, or holds one for 20 minutes, has lost it | A worker that waits for the whole build |
+| 009-3 | The third outage of one code version pauses the run, which AC-005 states; NFR-003 can be read as three retries after the first outage, a fourth attempt | Pause after the fourth |
+| 009-4 | The build runs in one container and the API tests in a second, fresh one that gets the project's files again and the built jar, so the first build cannot change the tests. The application still runs as a process beside the API tests that call it | Run everything in one container; run the application and the tests in separate containers, which the starter's test harness does not do |
+| 009-5 | Each build gets an internal Docker network in isolated gateway mode, without even the host's address, with the mirror and a throwaway PostgreSQL that trusts connections from that network | A shared network with firewall rules |
+| 009-6 | The mirror is Reposilite with an allow list of Maven groups in `deploy/sandbox/mirror/shared.json`, narrowed to named owners in namespaces that anyone may publish under. A failed fetch from Maven Central is an outage, not a missing library | A list of single artifacts, which every version change of a dependency would break |
+| 009-7 | The runner mounts the Docker socket, joins its group, and is the one exception that the Compose policy allows. Whoever controls the runner controls the machine | A socket proxy that limits the calls; a rootless engine for builds only. Both are worth doing before the factory serves people who are not trusted |
+| 009-8 | A passed build completes the run until PRD-010 and PRD-011 add their steps | Leave the run waiting at a step that does not exist yet |
+| 009-9 | The groups `com.github.docker-java`, `org.apache.commons` (`commons-compress`) and `org.immutables` join the approved dependencies | The `docker` command line in the image; an own tar writer |
+| 009-10 | The requested libraries are inserted into the starter's `pom.xml` at a marker line. A missing library is named in the report and the log; the console does not show builds yet | Let the agent edit the build file, which is locked |
+| 009-11 | A library that is missing or an outage pauses the run, and no endpoint resumes a paused run yet: the person stops it and starts another. Follow-up: a resume endpoint | Add the endpoint now |
+
 ## Trade-offs
 
 Going on without asking finishes the milestones sooner; a choice the owner rejects later has to be

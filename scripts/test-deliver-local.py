@@ -136,6 +136,8 @@ class FakeShell:
         elif "restore-drill.py" in joined:
             code = self.drill_status
             out = f"Restore drill of demo: {'failed' if code else 'passed'} (1 attempt(s))\n  recovery time 0.4 s\n"
+        elif command[:2] == ["docker", "run"] and "stat" in command:
+            out = "997\n"
         elif command[:2] == ["docker", "create"]:
             out = "container1"
         elif command[:2] == ["docker", "cp"]:
@@ -177,13 +179,13 @@ class FakeShell:
         return [c for c in self.commands if all(p in c for p in parts)]
 
 
-def run_delivery(sh, version="0.1.0"):
+def run_delivery(sh, version="0.1.0", config=DEMO):
     output = io.StringIO()
     with patch.object(rv, "last_release", return_value=(None, None)), \
             patch.object(rv, "commits_since", return_value=[("feat(demo): x", "")]), \
             patch.object(rv, "pom_version", return_value="0.1.0"), \
             patch.object(rv, "next_version", return_value=version), \
-            patch.dict(deliver.SERVICES, {"demo": DEMO}, clear=True), \
+            patch.dict(deliver.SERVICES, {"demo": config}, clear=True), \
             patch.object(deliver, "REPO", FIXTURE), redirect_stdout(output):
         try:
             return deliver.deliver("demo", sh=sh, say=print), output.getvalue()
@@ -264,8 +266,24 @@ expect(archive.extractfile("rules/demo.yaml").read() == (FIXTURE / "services/dem
 expect(any(c[-1] == "prometheus" and "--force-recreate" in c for c in sh.commands[copies[0]:]),
        "Prometheus restarts with the new files")
 for service, config in DEPLOYED.items():
+    if "database" not in config:
+        continue
     expect(f"  {config['database']['network']}:\n    internal: true" in compose_text,
            f"{service}'s database network is declared internal in the Compose file")
+
+# A service without a database that mounts the engine's socket (the sandbox runner).
+WORKER = {key: value for key, value in DEMO.items() if key != "database"} | {"socket": True}
+worker = FakeShell(state={"current": OLD})
+result, text = run_delivery(worker, config=WORKER)
+expect(result == 0 and not worker.ran("restore-drill.py") and not any("pg_dump" in str(c) for c in worker.commands),
+       f"nothing to back up without a database\n{text}")
+expect(all(env.get("DOCKER_SOCKET_GID") == "997"
+           for c, env in zip(worker.commands, worker.envs) if c[:2] == ["docker", "compose"] and "up" in c),
+       "the service joins the group of the engine's socket")
+stopped = FakeShell(state={"current": OLD}, healthy=False)
+result, text = run_delivery(stopped, config=WORKER)
+expect(isinstance(result, deliver.DeliveryError) and f"roll back to {OLD}\n" in text,
+       f"a rollback without a backup names none\n{text}")
 
 # A second delivery reuses the Keychain entries.
 again = FakeShell(state={"current": OLD})
@@ -401,10 +419,29 @@ with tempfile.TemporaryDirectory(prefix="kbi zap ") as temporary:
     except ValueError:
         pass
 
+# A service without an API of its own is tested in the stack of the service that uses it.
+with patch.dict(deployed.deliver.SERVICES, {"worker": {"test": {"port": "1", "testedBy": "demo"}}}):
+    test_service, redirected = deployed.test_service, []
+    with patch.object(deployed, "test_service", lambda *args, **kwargs: redirected.append((args, kwargs)) or 0), \
+            redirect_stdout(io.StringIO()):
+        test_service("worker", "worker:1", True, False, previous="worker:0")
+expect(redirected == [(("demo", None, False, False), {"given": {"worker": "worker:1"}})],
+       f"the tester's stack runs the given image, without fuzzing or a previous release: {redirected}")
+
+# What only the running stack shows is asked of the database until it holds.
+checks = {"test": {"checks": [{"name": "the worker asked", "sql": "select true"}]}, "database": DEMO["database"]}
+with patch.dict(deployed.deliver.SERVICES, {"demo": checks}), redirect_stdout(io.StringIO()):
+    answers = iter(["f", "t"])
+    with patch.object(deployed.deliver, "psql", lambda *args, **kwargs: next(answers)):
+        expect(deployed.stack_checks("demo", "p", {}, None, wait=lambda seconds: None) == [], "a later yes passes")
+    with patch.object(deployed.deliver, "psql", lambda *args, **kwargs: "f"):
+        expect(deployed.stack_checks("demo", "p", {}, None, wait=lambda seconds: None, attempts=2)
+               == ["the worker asked"], "a check that never holds fails")
+
 print("Delivery checks passed: release versions from commit types and per-service tags; build once, check, "
       "sign and attest before deploying by digest; secrets only in the Keychain and never on a command line; "
       "the runtime role, a backup and its restore drill before deploying; rollback to the previous digest keeping "
       "the data, or a stop; no tag after a failure; "
       "refusal with uncommitted changes, a failing image check, failing end-to-end tests or a failed restore drill, and in warning mode "
       "(DEC-012) a reported warning instead; "
-      "the ZAP gate of the deployed-service tests; release notes and version consistency.")
+      "the ZAP gate and the stack checks of the deployed-service tests; release notes and version consistency.")

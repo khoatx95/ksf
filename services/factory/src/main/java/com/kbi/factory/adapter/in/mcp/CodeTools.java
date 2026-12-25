@@ -30,12 +30,16 @@ public final class CodeTools {
   private final ToolDefinitions definitions;
   private final JsonMapper mapper;
 
-  /** Answers the tool with the use cases. */
+  private final boolean builds;
+
+  /** Answers the tool with the use cases; {@code builds} when the factory builds each version. */
   public CodeTools(
       SubmitCodeUseCase submitCode,
       RenewClaimsUseCase renewClaims,
       McpCallContext calls,
-      JsonMapper mapper) {
+      JsonMapper mapper,
+      boolean builds) {
+    this.builds = builds;
     this.submitCode = submitCode;
     this.renewClaims = renewClaims;
     this.definitions = new ToolDefinitions(calls);
@@ -122,7 +126,12 @@ public final class CodeTools {
       case CodeOutcome.Stored stored -> {
         answer.put("codeVersion", stored.codeVersion());
         answer.put("rules", stored.rules());
-        answer.put("next", "Submit further changes against this codeVersion.");
+        answer.put(
+            "next",
+            builds
+                ? "The factory builds it now. get_report tells the result; after a failed build,"
+                    + " take the run again with get_task."
+                : "Submit further changes against this codeVersion.");
       }
       case CodeOutcome.Incomplete incomplete -> {
         answer.put("missingParts", incomplete.missingParts());

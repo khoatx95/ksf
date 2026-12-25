@@ -54,7 +54,9 @@ def refused(action, error, message):
 
 CONFIG = deliver.SERVICES["factory"]
 OBJECTS = CONFIG["objects"]
-SECRETS = {name: f"value-of-{index}" for index, name in enumerate(CONFIG["secrets"])}
+# Compose reads the whole file, so the secrets of every service are in the Keychain.
+SECRETS = {name: f"value-of-{index}"
+           for index, name in enumerate(name for config in deliver.SERVICES.values() for name in config["secrets"])}
 ID = "0b0e2c6e-1111-4222-8333-944445555666"
 KEY = f"projects/{ID}/artifacts/{ID}"
 DIGEST = "a" * 64

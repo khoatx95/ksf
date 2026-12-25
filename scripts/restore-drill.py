@@ -260,8 +260,9 @@ def secret(sh, name):
 
 def drill(service, backup=None, sh=None, say=print, now=lambda: datetime.now(timezone.utc)):
     sh = sh or deliver.Shell()
-    if service not in deliver.SERVICES:
-        raise DrillError(f"unknown service {service}; deployed: {', '.join(deliver.SERVICES)}")
+    databases = [name for name, config in deliver.SERVICES.items() if "database" in config]
+    if service not in databases:
+        raise DrillError(f"unknown service {service}; with a database: {', '.join(databases)}")
     database = deliver.SERVICES[service]["database"]
     objects = deliver.SERVICES[service].get("objects")
     env = {"PGPASSWORD": secret(sh, database["ownerSecret"]), "RUNTIME_PASSWORD": secret(sh, database["runtimeSecret"])}

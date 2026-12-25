@@ -1,6 +1,6 @@
 # Settings shared by every environment; environments differ only through environment variables
 # (SPRING_DATASOURCE_*, SPRING_FLYWAY_*, FACTORY_SECURITY_*, FACTORY_FEATURES_*, FACTORY_STORAGE_*,
-# FACTORY_RUNS_*, FACTORY_SUBMISSIONS_*, FACTORY_MCP_*, FACTORY_IDENTITY_*, FACTORY_CONSOLE_*)
+# FACTORY_RUNS_*, FACTORY_SANDBOX_*, FACTORY_SUBMISSIONS_*, FACTORY_MCP_*, FACTORY_IDENTITY_*, FACTORY_CONSOLE_*)
 # (DEC-013 K11 Q13c).
 spring:
   application:
@@ -110,6 +110,7 @@ factory:
     console: false
     scaffolding: false
     code-submission: false
+    sandbox: false
   runs:
     # Only an operator changes these two limits (DEC-019): FACTORY_RUNS_MAX_ATTEMPTS, _MAX_ACTIVE.
     max-attempts: 3
@@ -123,6 +124,17 @@ factory:
     # PRD-004 NFR-002.
     claim-ttl: 15m
     claim-expiry-interval: 10s
+  sandbox:
+    # The sandbox runner's tokens; no person's token is accepted there (PRD-009 FR-007).
+    audience: factory-sandbox
+    poll-delay: 2s
+    # The runner asks for work every 2 seconds; a minute of silence means it is gone.
+    lost-after: 60s
+    # Above the runner's limit of 15 minutes (NFR-001).
+    longest-build: 20m
+    # NFR-003 and AC-005: the third outage of a code version pauses the run.
+    outage-limit: 3
+    retry-delay: 30s
   submissions:
     # A spec, or a contract with its migrations (PRD-005 NFR-001).
     max-bytes: 1048576

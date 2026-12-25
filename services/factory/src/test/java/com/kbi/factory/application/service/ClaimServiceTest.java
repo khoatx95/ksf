@@ -440,6 +440,11 @@ class ClaimServiceTest {
   private static final class NoJobs implements JobStore {
 
     @Override
+    public void defer(ClaimedJob job, Instant now, Instant availableAt) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
     public Optional<ClaimedJob> claim(Instant now, Instant leasedUntil) {
       return Optional.empty();
     }

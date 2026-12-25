@@ -13,12 +13,13 @@ import com.kbi.factory.application.service.ports.RunPorts;
 import com.kbi.factory.domain.exception.ConcurrentRunChangeException;
 import com.kbi.factory.domain.model.AuditAction;
 import com.kbi.factory.domain.model.AuditEvent;
-import com.kbi.factory.domain.model.FactoryStep;
 import com.kbi.factory.domain.model.Run;
 import com.kbi.factory.domain.model.RunEvent;
 import com.kbi.factory.domain.model.RunState;
 import com.kbi.factory.domain.model.RunTransition;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,6 +41,7 @@ public final class JobService implements RunDueJobsUseCase, RenewJobLeasesUseCas
   private final RunPorts ports;
   private final StepExecutor executor;
   private final ScaffoldWork scaffolding;
+  private final CodeBuilding building;
   private final AuditTrail audit;
   private final JobSettings settings;
 
@@ -48,9 +50,11 @@ public final class JobService implements RunDueJobsUseCase, RenewJobLeasesUseCas
       RunPorts ports,
       StepExecutor executor,
       ScaffoldWork scaffolding,
+      CodeBuilding building,
       AuditPorts auditPorts,
       JobSettings settings) {
     this.scaffolding = scaffolding;
+    this.building = building;
     this.ports = ports;
     this.executor = executor;
     this.audit = new AuditTrail(auditPorts);
@@ -102,9 +106,11 @@ public final class JobService implements RunDueJobsUseCase, RenewJobLeasesUseCas
     StepOutcome outcome;
     try {
       outcome =
-          job.step() == FactoryStep.SCAFFOLD
-              ? scaffolding.scaffold(run)
-              : executor.execute(run, job.step());
+          switch (job.step()) {
+            case SCAFFOLD -> scaffolding.scaffold(run);
+            case BUILD -> building.build(run);
+            case CHECK_SUBMISSION, DELIVER -> executor.execute(run, job.step());
+          };
     } catch (RuntimeException e) {
       LOG.atWarn()
           .addKeyValue("run.id", job.runId().value())
@@ -114,10 +120,18 @@ public final class JobService implements RunDueJobsUseCase, RenewJobLeasesUseCas
       fail(run, job, failed + 1);
       return;
     }
-    if (outcome.failed() && failed + 1 >= settings.maxAttempts()) {
+    apply(run, job, outcome, failed);
+  }
+
+  private void apply(Run run, ClaimedJob job, StepOutcome outcome, int failed) {
+    Duration again = outcome.again();
+    if (again != null) {
+      Instant now = audit.now();
+      ports.jobs().defer(job, now, now.plus(again));
+    } else if (outcome.failed() && failed + 1 >= settings.maxAttempts()) {
       pause(run, job, true);
     } else {
-      finish(run, job, outcome.event(), outcome.failed());
+      finish(run, job, Objects.requireNonNull(outcome.event()), outcome.failed());
     }
   }
 

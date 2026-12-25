@@ -1,6 +1,7 @@
 package com.kbi.factory.adapter.in.web.error;
 
 import com.kbi.factory.domain.exception.ActiveRunLimitException;
+import com.kbi.factory.domain.exception.BuildNotFoundException;
 import com.kbi.factory.domain.exception.ConcurrentRunChangeException;
 import com.kbi.factory.domain.exception.InvalidRunTransitionException;
 import com.kbi.factory.domain.exception.RunNotFoundException;
@@ -19,6 +20,11 @@ public class RunExceptionHandler {
   @ExceptionHandler(RunNotFoundException.class)
   ProblemDetail runNotFound() {
     return Problems.of(HttpStatus.NOT_FOUND, "RUN_NOT_FOUND", "Run not found");
+  }
+
+  @ExceptionHandler(BuildNotFoundException.class)
+  ProblemDetail buildNotFound() {
+    return Problems.of(HttpStatus.NOT_FOUND, "BUILD_NOT_FOUND", "No build waits for this result");
   }
 
   @ExceptionHandler(InvalidRunTransitionException.class)

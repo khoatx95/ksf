@@ -196,7 +196,27 @@ scaffolded run delivers code and tests with the tool `submit_code` (PRD-008):
   as `code/<version>/<path>`. Each version records the rules that the tests name with `@Tag`.
 
 Code is stored as text in the database and kept with the project; it is not scanned for malware
-(DEC-018). The factory does not compile or test it yet.
+(DEC-018).
+
+## Build sandbox
+
+With `factory.features.sandbox` on, which needs code submission, submitted code is built and tested
+before the run goes on (PRD-009). The factory never runs it: [sandbox-runner](../sandbox-runner/README.md)
+does, the only service with the Docker socket.
+
+- After `submit_code` the run is the factory's. The `BUILD` step queues one build of the latest code
+  version and looks for its result, so a long build holds no job worker.
+- The runner asks for work over `/v1/internal/sandbox/**`, which takes only tokens of the audience
+  `factory-sandbox` and no person's. It gets the whole project, with the wanted libraries added to
+  `pom.xml` at the line `<!-- factory:libraries -->`.
+- A passed build completes the run (until the checks of PRD-010 and the delivery of PRD-011). A failed
+  one gives it back to the agent, using one of the step's attempts: `get_report` answers the errors,
+  the failed tests first, and with `fullLog` the log. Errors and log come from untrusted code and are
+  marked as such.
+- A library the mirror does not have pauses the run and is named in the report.
+- An outage, or a runner that stops answering, is tried again without using an attempt; the third
+  outage of one code version pauses the run.
+- No endpoint resumes a paused run yet: stop it and start another.
 
 ## Artifacts and retention
 
@@ -241,6 +261,11 @@ storing, replacing, naming or deleting an artifact write one too.
 | `FACTORY_FEATURES_CONSOLE` | Whether the console, the review, decisions and passkeys exist; needs `FACTORY_FEATURES_DESIGN_STAGES` | `false` (`true` in the local deployment) |
 | `FACTORY_FEATURES_SCAFFOLDING` | Whether an approved design becomes a project; needs `FACTORY_FEATURES_CONSOLE` | `false` (`true` in the local deployment) |
 | `FACTORY_FEATURES_CODE_SUBMISSION` | Whether agents can submit code; needs `FACTORY_FEATURES_SCAFFOLDING` | `false` (`true` in the local deployment) |
+| `FACTORY_FEATURES_SANDBOX` | Whether submitted code is built; needs `FACTORY_FEATURES_CODE_SUBMISSION` | `false` (`true` in the local deployment) |
+| `FACTORY_SANDBOX_AUDIENCE` | Audience of the sandbox runner's tokens | `factory-sandbox` |
+| `FACTORY_SANDBOX_POLL_DELAY`, `_RETRY_DELAY` | How often a waiting build is looked at; pause before a retry after an outage | `2s`, `30s` |
+| `FACTORY_SANDBOX_LOST_AFTER`, `_LONGEST_BUILD` | Silence after which the runner counts as gone; longest a claimed build may take | `60s`, `20m` |
+| `FACTORY_SANDBOX_OUTAGE_LIMIT` | Outages of one code version that pause the run | `3` |
 | `FACTORY_CONSOLE_PUBLIC_URL` | Where people open the service; passkeys are bound to its host name, which cannot be an IP address | none (needed with the console) |
 | `FACTORY_CONSOLE_CLIENT_ID` | The provider's client of the console | `factory-console` |
 | `FACTORY_SUBMISSIONS_MAX_BYTES` | Largest spec, or contract with its migrations, at most 4 MiB | 1048576 |

@@ -60,6 +60,12 @@ public final class JobStoreAdapter implements JobStore {
   }
 
   @Override
+  public void defer(ClaimedJob job, Instant now, Instant availableAt) {
+    transactions.executeWithoutResult(
+        status -> jobs.release(job.id(), job.leaseToken(), "QUEUED", availableAt, now, ACTOR));
+  }
+
+  @Override
   public int failedAttempts(RunId runId, FactoryStep step) {
     return steps
         .findById(new RunStepKey(runId.value(), step.name()))

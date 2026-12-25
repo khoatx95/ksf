@@ -10,13 +10,14 @@ import com.kbi.factory.adapter.out.persistence.repository.CodeFileRepository;
 import com.kbi.factory.adapter.out.persistence.repository.CodeVersionRepository;
 import com.kbi.factory.adapter.out.persistence.repository.RunRepository;
 import com.kbi.factory.adapter.out.persistence.repository.SubmissionRequestRepository;
+import com.kbi.factory.application.model.command.CodeRecordCommand;
 import com.kbi.factory.application.model.command.NewCodeVersionCommand;
 import com.kbi.factory.application.model.command.NewSubmissionCommand;
 import com.kbi.factory.application.model.result.SubmissionRecord;
 import com.kbi.factory.application.port.out.CodeStore;
+import com.kbi.factory.application.port.out.RunStore;
 import com.kbi.factory.application.port.out.SubmissionStore;
 import com.kbi.factory.domain.exception.ConcurrentRunChangeException;
-import com.kbi.factory.domain.model.AuditEvent;
 import com.kbi.factory.domain.model.CodeVersion;
 import com.kbi.factory.domain.model.ContentDigest;
 import com.kbi.factory.domain.model.FileChange;
@@ -44,6 +45,7 @@ public final class CodeStoreAdapter implements CodeStore {
   private final CodeVersionRepository versions;
   private final CodeFileRepository files;
   private final RunRepository runs;
+  private final RunStore runStore;
   private final AuditEventRepository events;
   private final TransactionOperations transactions;
 
@@ -54,6 +56,7 @@ public final class CodeStoreAdapter implements CodeStore {
       CodeVersionRepository versions,
       CodeFileRepository files,
       RunRepository runs,
+      RunStore runStore,
       AuditEventRepository events,
       TransactionOperations transactions) {
     this.requests = requests;
@@ -61,6 +64,7 @@ public final class CodeStoreAdapter implements CodeStore {
     this.versions = versions;
     this.files = files;
     this.runs = runs;
+    this.runStore = runStore;
     this.events = events;
     this.transactions = transactions;
   }
@@ -107,7 +111,7 @@ public final class CodeStoreAdapter implements CodeStore {
       NewSubmissionCommand submission,
       Run run,
       NewCodeVersionCommand version,
-      IntFunction<AuditEvent> audit) {
+      IntFunction<CodeRecordCommand> written) {
     SubmissionRecord request = submission.request();
     return Objects.requireNonNull(
         transactions.execute(status -> {
@@ -124,14 +128,25 @@ public final class CodeStoreAdapter implements CodeStore {
                 .orElseThrow();
           }
           // The number locks the project's code submissions, so the latest version stands now.
-          if (runs.lockIfUnchanged(run.id().value(), run.version()) == 0
-              || latestVersion(run.id()) != version.baseVersion()) {
+          if (latestVersion(run.id()) != version.baseVersion()) {
             throw new ConcurrentRunChangeException();
           }
+          record(run, written.apply(number));
           save(submission, number, version);
-          events.save(ProjectMapper.toEntity(audit.apply(number)));
           return request.stored(number);
         }));
+  }
+
+  /** Changes the run, or keeps it as it is; fails when it changed in the meantime. */
+  private void record(Run run, CodeRecordCommand written) {
+    if (written.handover() != null) {
+      runStore.apply(written.handover());
+      return;
+    }
+    if (runs.lockIfUnchanged(run.id().value(), run.version()) == 0) {
+      throw new ConcurrentRunChangeException();
+    }
+    events.save(ProjectMapper.toEntity(written.event()));
   }
 
   /** False when the request ID has a record already. */

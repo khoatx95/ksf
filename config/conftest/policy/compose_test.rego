@@ -114,3 +114,25 @@ test_another_service_on_the_data_network_is_denied if {
 test_another_service_naming_the_database_is_denied if {
 	compose.deny["other: SPRING_DATASOURCE_URL names app-db, which belongs to app (DEC-013 K9)"] with input as json.patch(owned, [{"op": "add", "path": "/services/other/environment", "value": {"SPRING_DATASOURCE_URL": "jdbc:postgresql://app-db:5432/app"}}])
 }
+
+socket := "/var/run/docker.sock:/var/run/docker.sock"
+
+test_sandbox_runner_mounts_the_engine_socket if {
+	count(compose.deny) == 0 with input as {"services": {"sandbox-runner": object.union(service, {
+		"volumes": [socket],
+		"environment": {},
+	})}}
+}
+
+test_no_other_service_mounts_the_engine_socket if {
+	some message in compose.deny with input as with_service({"volumes": [socket]})
+	contains(message, "mounts a host directory")
+}
+
+test_sandbox_runner_mounts_no_other_host_path if {
+	some message in compose.deny with input as {"services": {"sandbox-runner": object.union(service, {
+		"volumes": ["/var/run:/var/run"],
+		"environment": {},
+	})}}
+	contains(message, "mounts a host directory")
+}

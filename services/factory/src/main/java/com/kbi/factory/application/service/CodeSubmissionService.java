@@ -31,20 +31,24 @@ public final class CodeSubmissionService implements SubmitCodeUseCase, DiscardCo
   private final CodeAcceptance acceptance;
   private final CodeUploads uploads;
 
-  /** Wires the use case; a claim that late work renews lasts {@code claimTtl}. */
+  /**
+   * Wires the use case; a claim that late work renews lasts {@code claimTtl}, and {@code builds}
+   * says whether the factory builds each version.
+   */
   public CodeSubmissionService(
       RunPorts runs,
       CodePorts ports,
       AccessPorts accessPorts,
       AuditPorts auditPorts,
-      Duration claimTtl) {
+      Duration claimTtl,
+      boolean builds) {
     AuditTrail audit = new AuditTrail(auditPorts);
     this.access = new ProjectAccess(accessPorts.projects(), accessPorts.metrics());
     this.requests = new SubmissionRequests(ports.submissions(), ports.metrics(), audit);
     this.digests = new CodeDigests(ports.digester());
     RunChanges changes = new RunChanges(runs.runs(), audit);
     CodeClaim claims = new CodeClaim(runs, changes, new ClaimLifetime(runs, changes, claimTtl));
-    this.acceptance = new CodeAcceptance(ports, claims, requests, digests, audit);
+    this.acceptance = new CodeAcceptance(ports, claims, requests, digests, audit, builds);
     this.uploads = new CodeUploads(ports, claims, acceptance, digests, audit);
   }
 

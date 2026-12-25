@@ -137,7 +137,7 @@ def unschedule(service, sh=None, say=print, directory=AGENTS):
 
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("service", choices=sorted(deliver.SERVICES))
+    parser.add_argument("service", choices=sorted(n for n, c in deliver.SERVICES.items() if "database" in c))
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--if-older-than", type=float, metavar="HOURS")
     action.add_argument("--restore-objects", metavar="MANIFEST")

@@ -205,6 +205,7 @@ services:
       FACTORY_FEATURES_CONSOLE: ${FACTORY_FEATURES_CONSOLE:-false}
       FACTORY_FEATURES_SCAFFOLDING: ${FACTORY_FEATURES_SCAFFOLDING:-false}
       FACTORY_FEATURES_CODE_SUBMISSION: ${FACTORY_FEATURES_CODE_SUBMISSION:-false}
+      FACTORY_FEATURES_SANDBOX: ${FACTORY_FEATURES_SANDBOX:-false}
       # A name, not an address: passkeys are bound to a host name.
       FACTORY_CONSOLE_PUBLIC_URL: http://localhost:${FACTORY_PORT:-18100}
       # Agents run on this machine, so they reach the factory at its published port.
@@ -254,6 +255,94 @@ services:
       - services
       - factory-data
       - factory-objects
+
+  # Builds and tests submitted code in sandboxes (services/sandbox-runner, PRD-009, DEC-023). It has
+  # no API: it asks the factory for builds. Deployed by digest by scripts/deliver-local.py.
+  sandbox-runner:
+    image: ${SANDBOX_RUNNER_IMAGE}
+    environment:
+      SANDBOX_RUNNER_FACTORY_URL: http://factory:8080
+      SANDBOX_RUNNER_IDENTITY_TOKEN_URI: http://keycloak:8080/realms/factory/protocol/openid-connect/token
+      SANDBOX_RUNNER_IDENTITY_CLIENT_ID: sandbox-runner
+      SANDBOX_RUNNER_IDENTITY_CLIENT_SECRET: ${SANDBOX_RUNNER_KEYCLOAK_CLIENT_SECRET}
+      SANDBOX_RUNNER_MIRROR_URL: http://sandbox-mirror:8080
+      # The mirror joins the network of each sandbox, so the runner names its container.
+      SANDBOX_RUNNER_MIRROR_CONTAINER: ${COMPOSE_PROJECT_NAME:-kbi-local}-sandbox-mirror-1
+      # Marks the containers of this deployment's sandboxes.
+      SANDBOX_RUNNER_SCOPE: ${COMPOSE_PROJECT_NAME:-kbi-local}
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+      MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "true"
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://prometheus:9090/api/v1/otlp/v1/metrics
+    ports:
+      - "127.0.0.1:${SANDBOX_RUNNER_PORT:-18110}:8080"
+    depends_on:
+      sandbox-mirror:
+        condition: service_healthy
+    # The one mount of the engine's socket (PRD-009 FR-007); compose.rego allows it here only.
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    # The group that owns the socket inside a container; delivery finds it.
+    group_add:
+      - "${DOCKER_SOCKET_GID:-0}"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "/opt/java/bin/java", "-XX:TieredStopAtLevel=1", "-cp", "/probe", "HealthProbe",
+             "http://127.0.0.1:8080/actuator/health/readiness"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "1"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - services
+      - sandbox-mirror
+
+  # The only source of libraries of a build (PRD-009 FR-002): Maven Central, for the approved groups
+  # of deploy/sandbox/mirror/shared.json.
+  sandbox-mirror:
+    image: ${SANDBOX_MIRROR_IMAGE:-kbi-local/sandbox-mirror:local}
+    build: ../sandbox/mirror
+    pull_policy: build
+    read_only: true
+    tmpfs:
+      # Its database library unpacks native code into /tmp and loads it from there.
+      - /tmp:exec
+      - /var/log/reposilite:uid=977,gid=977
+      # A volume of the base image that the mirror does not use.
+      - /app/data:uid=977,gid=977
+    volumes:
+      - sandbox-mirror-data:/app/mirror
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "-o", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "1"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - sandbox-mirror
 
   # Object storage of the factory's artifacts (DEC-017): SeaweedFS behind its S3 API, on a network
   # that only the factory joins. Its master, volume and filer servers listen on loopback, so only the
@@ -343,6 +432,8 @@ services:
       KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
       # The secret of the factory's client, filled into the realm on import.
       KEYCLOAK_FACTORY_CLIENT_SECRET: ${FACTORY_KEYCLOAK_CLIENT_SECRET}
+      # The secret of the sandbox runner's client (PRD-009).
+      KEYCLOAK_SANDBOX_RUNNER_CLIENT_SECRET: ${SANDBOX_RUNNER_KEYCLOAK_CLIENT_SECRET}
       # Where the web console is served, filled into its client on import (PRD-006).
       KEYCLOAK_FACTORY_CONSOLE_URL: http://localhost:${FACTORY_PORT:-18100}
     ports:
@@ -418,6 +509,8 @@ services:
 # and registers itself in SERVICES of scripts/deliver-local.py.
 networks:
   services:
+  # The runner and the mirror; the mirror reaches Maven Central from here.
+  sandbox-mirror:
   events:
   factory-data:
     internal: true
@@ -430,6 +523,8 @@ volumes:
   factory-db-data:
   factory-db-backups:
   factory-store-data:
+  # A cache of the libraries that builds used.
+  sandbox-mirror-data:
   keycloak-db-data:
   registry-data:
   # 30 days of metrics (DEC-013 K38 Q2).

@@ -1,9 +1,9 @@
 package com.kbi.factory.application.port.out;
 
+import com.kbi.factory.application.model.command.CodeRecordCommand;
 import com.kbi.factory.application.model.command.NewCodeVersionCommand;
 import com.kbi.factory.application.model.command.NewSubmissionCommand;
 import com.kbi.factory.application.model.result.SubmissionRecord;
-import com.kbi.factory.domain.model.AuditEvent;
 import com.kbi.factory.domain.model.CodeVersion;
 import com.kbi.factory.domain.model.FileChange;
 import com.kbi.factory.domain.model.ProjectId;
@@ -29,14 +29,14 @@ public interface CodeStore {
   Optional<FileChange> latestChange(RunId runId, int upToVersion, String path);
 
   /**
-   * Saves the version under the project's next code version, with the record of its request and its
-   * audit event, unless the request ID stored something already: then that record is returned and
-   * nothing is written. Fails with a concurrent change error when the run changed or has a version
-   * after the base one.
+   * Saves the version under the project's next code version, with the record of its request, its
+   * audit event and the change of the run that hands it over, unless the request ID stored
+   * something already: then that record is returned and nothing is written. Fails with a concurrent
+   * change error when the run changed or has a version after the base one.
    */
   SubmissionRecord append(
       NewSubmissionCommand submission,
       Run run,
       NewCodeVersionCommand version,
-      IntFunction<AuditEvent> audit);
+      IntFunction<CodeRecordCommand> written);
 }

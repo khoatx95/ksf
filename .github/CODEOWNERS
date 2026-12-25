@@ -1,3 +1,8 @@
 # The factory releases a new or changed starter only after the operator approved its pull request
 # (PRD-007 FR-001). Require the review of code owners on main for this to be enforced.
 /starters/ @khoatx95
+
+# The libraries that builds may use are extended only by a reviewed pull request (PRD-009 FR-002),
+# and the runner holds the Docker socket (DEC-023).
+/deploy/sandbox/ @khoatx95
+/services/sandbox-runner/ @khoatx95

@@ -1,0 +1,13 @@
+{
+  "basePackage": "com.kbi.sandbox",
+  "buildCommand": ["./mvnw", "--batch-mode", "--no-transfer-progress", "clean", "process-classes"],
+  "classDirectories": ["target/classes"],
+  "communication": [],
+  "data": [],
+  "patterns": [
+    "application/dependency-injection",
+    "application/service-layer",
+    "application/ports-and-adapters",
+    "resilience/timeout"
+  ]
+}

@@ -13,4 +13,5 @@ public record FeatureProperties(
     @DefaultValue("false") boolean designStages,
     @DefaultValue("false") boolean console,
     @DefaultValue("false") boolean scaffolding,
-    @DefaultValue("false") boolean codeSubmission) {}
+    @DefaultValue("false") boolean codeSubmission,
+    @DefaultValue("false") boolean sandbox) {}
