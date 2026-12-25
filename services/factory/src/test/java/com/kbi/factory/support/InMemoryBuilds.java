@@ -13,6 +13,7 @@ import com.kbi.factory.domain.model.BuildResult;
 import com.kbi.factory.domain.model.BuildStatus;
 import com.kbi.factory.domain.model.BuildTimes;
 import com.kbi.factory.domain.model.CodeBuild;
+import com.kbi.factory.domain.model.CodeReview;
 import com.kbi.factory.domain.model.CodeVersion;
 import com.kbi.factory.domain.model.FileChange;
 import com.kbi.factory.domain.model.ProjectId;
@@ -22,7 +23,9 @@ import com.kbi.factory.domain.model.Scaffold;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.IntFunction;
@@ -37,6 +40,9 @@ public final class InMemoryBuilds
 
   /** Outages that the metrics counted. */
   public int outagesCounted;
+
+  /** Reviews that were stored with a finished build, by build. */
+  public final Map<UUID, CodeReview> reviews = new HashMap<>();
 
   private final List<CodeBuild> builds = new ArrayList<>();
   private @Nullable Instant seen;
@@ -63,6 +69,16 @@ public final class InMemoryBuilds
             .filter(build -> build.codeVersion() == codeVersion)
             .filter(build -> build.status() == BuildStatus.OUTAGE)
             .count();
+  }
+
+  @Override
+  public Optional<CodeReview> review(UUID buildId) {
+    return Optional.ofNullable(reviews.get(buildId));
+  }
+
+  @Override
+  public Optional<CodeReview> latestReview(RunId runId) {
+    return builds.isEmpty() ? Optional.empty() : review(latest().id());
   }
 
   @Override
@@ -119,9 +135,12 @@ public final class InMemoryBuilds
   }
 
   @Override
-  public boolean finish(UUID buildId, BuildResult result, Instant at) {
+  public boolean finish(UUID buildId, BuildResult result, @Nullable CodeReview review, Instant at) {
     Optional<CodeBuild> open = find(buildId).filter(build -> build.status().isOpen());
     open.ifPresent(build -> replace(build, result.status(), build.times(), result));
+    if (open.isPresent() && review != null) {
+      reviews.put(buildId, review);
+    }
     return open.isPresent();
   }
 
@@ -144,6 +163,9 @@ public final class InMemoryBuilds
   public void built(BuildStatus status, Duration took) {}
 
   @Override
+  public void reviewed(CodeReview review) {}
+
+  @Override
   public void outage() {
     outagesCounted++;
   }
@@ -155,6 +177,11 @@ public final class InMemoryBuilds
 
   @Override
   public List<FileChange> changes(RunId runId) {
+    throw new UnsupportedOperationException();
+  }
+
+  @Override
+  public List<FileChange> testChanges(RunId runId, int upToVersion) {
     throw new UnsupportedOperationException();
   }
 

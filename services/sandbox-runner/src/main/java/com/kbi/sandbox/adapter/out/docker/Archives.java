@@ -1,5 +1,6 @@
 package com.kbi.sandbox.adapter.out.docker;
 
+import com.kbi.sandbox.domain.exception.SandboxUnavailableException;
 import com.kbi.sandbox.domain.model.ProjectFile;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -24,6 +25,8 @@ final class Archives {
 
   private static final int DIRECTORY = 0755;
   private static final int FILE = 0644;
+  private static final String SCAN_IGNORE = ".semgrepignore";
+  private static final int LONGEST_FILE = 32 * 1024 * 1024;
 
   private Archives() {}
 
@@ -32,6 +35,17 @@ final class Archives {
     Map<String, byte[]> entries = new LinkedHashMap<>();
     files.forEach(
         file -> entries.put("work/" + file.path(), file.text().getBytes(StandardCharsets.UTF_8)));
+    return entries;
+  }
+
+  /**
+   * The project as the security scanner reads it: the project's own lists of files to skip are left
+   * out, and an empty one replaces the scanner's default list, which skips tests and more.
+   */
+  static Map<String, byte[]> scanned(List<ProjectFile> files) {
+    Map<String, byte[]> entries =
+        project(files.stream().filter(file -> !file.path().endsWith(SCAN_IGNORE)).toList());
+    entries.put("work/" + SCAN_IGNORE, new byte[0]);
     return entries;
   }
 
@@ -57,6 +71,9 @@ final class Archives {
     try (TarArchiveInputStream tar = new TarArchiveInputStream(archive)) {
       for (TarArchiveEntry entry = tar.getNextEntry(); entry != null; entry = tar.getNextEntry()) {
         if (entry.isFile()) {
+          if (entry.getSize() > LONGEST_FILE) {
+            throw new SandboxUnavailableException("A file of the sandbox is too large to read");
+          }
           return Optional.of(tar.readAllBytes());
         }
       }

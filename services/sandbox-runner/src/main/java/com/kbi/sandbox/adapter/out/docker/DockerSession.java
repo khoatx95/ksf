@@ -2,11 +2,11 @@ package com.kbi.sandbox.adapter.out.docker;
 
 import com.kbi.sandbox.application.port.out.SandboxSession;
 import com.kbi.sandbox.domain.exception.SandboxUnavailableException;
+import com.kbi.sandbox.domain.model.MutationResult;
 import com.kbi.sandbox.domain.model.PhaseResult;
 import com.kbi.sandbox.domain.model.ProjectFile;
-import java.nio.charset.StandardCharsets;
+import com.kbi.sandbox.domain.model.ScanResult;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,7 +23,8 @@ public final class DockerSession implements SandboxSession {
   private final SandboxSettings settings;
   private final String name;
   private final Specifications specifications;
-  private final List<String> created = new ArrayList<>();
+  private final BuildContainers own;
+  private final ReviewPhases review;
   private Optional<byte[]> artifact = Optional.empty();
 
   /** The session of the build with this name, which names everything the build makes. */
@@ -34,6 +35,8 @@ public final class DockerSession implements SandboxSession {
     this.settings = settings;
     this.name = name;
     this.specifications = new Specifications(settings, containers, name);
+    this.own = new BuildContainers(docker, containers, settings.mirrorUrl(), name);
+    this.review = new ReviewPhases(own, containers, settings, specifications);
   }
 
   /** The network with the mirror, and the database, ready. */
@@ -57,36 +60,46 @@ public final class DockerSession implements SandboxSession {
             settings.mirrorContainer(),
             "EndpointConfig",
             Map.of("Aliases", List.of("mirror"))));
-    String database = create("-database", specifications.database());
+    String database = own.create("-database", specifications.database());
     containers.start(database);
     containers.awaitHealthy(database);
   }
 
   @Override
   public PhaseResult build(List<ProjectFile> files, Duration limit) {
-    String id = create("-build", specifications.builder(settings.buildCommand()));
-    copy(id, Archives.project(files));
+    String id = own.create("-build", specifications.builder(settings.commands().build()));
+    own.copy(id, Archives.project(files));
     containers.start(id);
     PhaseResult result = containers.finish(id, limit);
     if (result.succeeded()) {
-      artifact = read(id, "/tmp/work/" + settings.artifact());
+      artifact = own.read(id, "/tmp/work/" + settings.commands().artifact());
     }
     return result;
   }
 
   @Override
   public PhaseResult test(List<ProjectFile> files, Duration limit) {
-    String id = create("-test", specifications.builder(settings.testCommand()));
+    String id = own.create("-test", specifications.builder(settings.commands().test()));
     Map<String, byte[]> entries = Archives.project(files);
-    artifact.ifPresent(bytes -> entries.put("work/" + settings.artifact(), bytes));
-    copy(id, entries);
+    artifact.ifPresent(bytes -> entries.put("work/" + settings.commands().artifact(), bytes));
+    own.copy(id, entries);
     containers.start(id);
     return containers.finish(id, limit);
   }
 
   @Override
+  public ScanResult scan(List<ProjectFile> files, Duration limit) {
+    return review.scan(files, limit);
+  }
+
+  @Override
+  public MutationResult mutate(List<ProjectFile> files, List<String> rules, Duration limit) {
+    return review.mutate(files, rules, limit);
+  }
+
+  @Override
   public void close() {
-    created.forEach(id -> attempt("container " + id, () -> containers.remove(id)));
+    own.ids().forEach(id -> attempt("container " + id, () -> containers.remove(id)));
     attempt(
         "network " + name,
         () -> {
@@ -102,25 +115,5 @@ public final class DockerSession implements SandboxSession {
       // The next start of the service removes it.
       LOG.atWarn().addKeyValue("sandbox.part", what).setCause(e).log("not removed");
     }
-  }
-
-  private String create(String part, Map<String, Object> specification) {
-    String id = containers.create(name + part, specification);
-    created.add(id);
-    return id;
-  }
-
-  private void copy(String id, Map<String, byte[]> entries) {
-    String mirror =
-        "<settings><mirrors><mirror><id>sandbox</id><mirrorOf>*</mirrorOf><url>"
-            + settings.mirrorUrl()
-            + "/central</url></mirror></mirrors></settings>";
-    entries.put("settings.xml", mirror.getBytes(StandardCharsets.UTF_8));
-    docker.putArchive("/containers/" + id + "/archive?path=/tmp", Archives.tar(entries));
-  }
-
-  private Optional<byte[]> read(String id, String path) {
-    String archive = "/containers/" + id + "/archive?path=" + path;
-    return docker.exists(archive) ? docker.stream(archive, Archives::firstFile) : Optional.empty();
   }
 }

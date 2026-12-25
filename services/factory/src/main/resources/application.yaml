@@ -111,6 +111,7 @@ factory:
     scaffolding: false
     code-submission: false
     sandbox: false
+    review: false
   runs:
     # Only an operator changes these two limits (DEC-019): FACTORY_RUNS_MAX_ATTEMPTS, _MAX_ACTIVE.
     max-attempts: 3
@@ -130,8 +131,9 @@ factory:
     poll-delay: 2s
     # The runner asks for work every 2 seconds; a minute of silence means it is gone.
     lost-after: 60s
-    # Above the runner's limit of 15 minutes (NFR-001).
-    longest-build: 20m
+    # Above the runner's limits of 15 minutes for a build (PRD-009 NFR-001) and 10 for its
+    # review (PRD-010 NFR-001).
+    longest-build: 30m
     # NFR-003 and AC-005: the third outage of a code version pauses the run.
     outage-limit: 3
     retry-delay: 30s

@@ -13,7 +13,8 @@ class RunConfigTest {
     assertThatIllegalStateException()
         .isThrownBy(() ->
             new RunConfig(
-                new FeatureProperties(true, true, true, true, true, false, true, false, false)))
+                new FeatureProperties(
+                    true, true, true, true, true, false, true, false, false, false)))
         .withMessageContaining("factory.features.console");
   }
 }

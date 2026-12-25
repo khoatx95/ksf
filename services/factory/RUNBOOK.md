@@ -232,6 +232,9 @@ To stop building, set `FACTORY_FEATURES_SANDBOX=false`: code is then accepted wi
 the run stays with the agent. A run that already waits at the build step pauses, as after three
 outages: no runner can take its build.
 
+To stop reviewing, set `FACTORY_FEATURES_REVIEW=false`: a passing build then completes its run, and
+stored reviews are kept but not served.
+
 To stop taking code, set `FACTORY_FEATURES_CODE_SUBMISSION=false`: stored code versions stay
 readable and incomplete uploads are still discarded.
 

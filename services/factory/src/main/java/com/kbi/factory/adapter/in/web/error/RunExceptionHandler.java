@@ -4,6 +4,7 @@ import com.kbi.factory.domain.exception.ActiveRunLimitException;
 import com.kbi.factory.domain.exception.BuildNotFoundException;
 import com.kbi.factory.domain.exception.ConcurrentRunChangeException;
 import com.kbi.factory.domain.exception.InvalidRunTransitionException;
+import com.kbi.factory.domain.exception.ReviewNotFoundException;
 import com.kbi.factory.domain.exception.RunNotFoundException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -25,6 +26,11 @@ public class RunExceptionHandler {
   @ExceptionHandler(BuildNotFoundException.class)
   ProblemDetail buildNotFound() {
     return Problems.of(HttpStatus.NOT_FOUND, "BUILD_NOT_FOUND", "No build waits for this result");
+  }
+
+  @ExceptionHandler(ReviewNotFoundException.class)
+  ProblemDetail reviewNotFound() {
+    return Problems.of(HttpStatus.NOT_FOUND, "REVIEW_NOT_FOUND", "The run has no code review");
   }
 
   @ExceptionHandler(InvalidRunTransitionException.class)

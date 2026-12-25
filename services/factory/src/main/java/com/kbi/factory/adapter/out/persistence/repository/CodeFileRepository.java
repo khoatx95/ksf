@@ -24,6 +24,12 @@ public interface CodeFileRepository extends Repository<CodeFileEntity, CodeFileK
           + " order by f.id.filePath")
   List<CodeFileEntity> of(@Param("runId") UUID runId, Limit limit);
 
+  /** The changes of the run's versions up to this one to files under src/test/, oldest first. */
+  @Query(
+      "select f from CodeFileEntity f where f.runId = :runId and f.id.versionNumber <= :upTo"
+          + " and f.id.filePath like 'src/test/%' order by f.id.versionNumber, f.id.filePath")
+  List<CodeFileEntity> tests(@Param("runId") UUID runId, @Param("upTo") int upTo, Limit limit);
+
   /** What the run's versions up to this one did last to the file. */
   Optional<CodeFileEntity>
       findFirstByRunIdAndIdFilePathAndIdVersionNumberLessThanEqualOrderByIdVersionNumberDesc(

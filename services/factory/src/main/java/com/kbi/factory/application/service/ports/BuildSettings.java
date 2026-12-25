@@ -10,10 +10,12 @@ import java.time.Duration;
  * @param longestBuild the longest a claimed build may take, above the runner's own limit
  * @param outageLimit outages of one code version after which a person has to look
  * @param retryDelay the pause before a build is tried again after an outage
+ * @param review whether a passing build is also reviewed (PRD-010)
  */
 public record BuildSettings(
     Duration pollDelay,
     Duration lostAfter,
     Duration longestBuild,
     int outageLimit,
-    Duration retryDelay) {}
+    Duration retryDelay,
+    boolean review) {}

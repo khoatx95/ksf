@@ -206,6 +206,7 @@ services:
       FACTORY_FEATURES_SCAFFOLDING: ${FACTORY_FEATURES_SCAFFOLDING:-false}
       FACTORY_FEATURES_CODE_SUBMISSION: ${FACTORY_FEATURES_CODE_SUBMISSION:-false}
       FACTORY_FEATURES_SANDBOX: ${FACTORY_FEATURES_SANDBOX:-false}
+      FACTORY_FEATURES_REVIEW: ${FACTORY_FEATURES_REVIEW:-false}
       # A name, not an address: passkeys are bound to a host name.
       FACTORY_CONSOLE_PUBLIC_URL: http://localhost:${FACTORY_PORT:-18100}
       # Agents run on this machine, so they reach the factory at its published port.

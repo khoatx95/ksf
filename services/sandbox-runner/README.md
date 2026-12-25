@@ -16,6 +16,22 @@ For each build the runner makes a Docker network with no route out, and on it:
    which runs `mvn -f api-tests/pom.xml verify`: nothing the first build left in its container can
    influence the API tests.
 
+## The review of a build that passed
+
+When the factory asks for it (PRD-010), three more containers follow, each with the project's files:
+
+1. gitleaks, over everything, with the starter's `quality/gitleaks.toml`;
+2. Semgrep, over `src/main`, with the starter's `quality/semgrep` rules;
+3. the build image running PIT once for each rule named, with only the tests tagged with that rule.
+
+The scanners have no network at all, and inline suppressions and `.semgrepignore` files do not count.
+The review is stopped after `sandbox.runner.limits.review-time`, at most 10 minutes. A scan that
+cannot run is an `OUTAGE`; mutation testing that fails or runs out of time is the code's `FAILED`.
+The mutation reports come from a container that runs the project's tests, so code that means to cheat
+could forge its scores (DEC-025).
+
+## Every container
+
 Every container runs without capabilities and with `no-new-privileges`, under memory, CPU and process
 limits; the build containers run as a user that is not root. None has a secret or the Docker socket.
 The build is stopped after `sandbox.runner.limits.time`, at most 15 minutes, and the network and
@@ -63,7 +79,10 @@ Each setting is an environment variable too: `sandbox.runner.factory-url` is
 | `docker.runtime` | engine's default | for example `runsc` (gVisor) on a Linux host |
 | `docker.build-image`, `docker.database-image` | pinned by digest | what builds and what stores |
 | `docker.build-command`, `docker.test-command`, `docker.artifact` | Maven | what runs, and what the first run hands to the second |
+| `docker.gitleaks-image`, `docker.semgrep-image` | pinned by digest | the scanners of the review |
+| `docker.gitleaks-command`, `docker.semgrep-command`, `docker.mutation-command` | | what the review runs |
 | `limits.time` | `15m` | the longest build, at most 15 minutes |
+| `limits.review-time` | `10m` | the longest review, at most 10 minutes |
 | `limits.memory`, `limits.cpus`, `limits.processes` | `2GB`, `2`, `2048` | of each container |
 | `limits.database-start` | `60s` | how long the database may take to start |
 

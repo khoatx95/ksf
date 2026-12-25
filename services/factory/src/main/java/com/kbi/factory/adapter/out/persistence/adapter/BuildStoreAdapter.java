@@ -3,14 +3,18 @@ package com.kbi.factory.adapter.out.persistence.adapter;
 import com.kbi.factory.adapter.out.persistence.entity.CodeBuildEntity;
 import com.kbi.factory.adapter.out.persistence.entity.SandboxRunnerEntity;
 import com.kbi.factory.adapter.out.persistence.mapping.BuildMapper;
+import com.kbi.factory.adapter.out.persistence.mapping.ReviewMapper;
 import com.kbi.factory.adapter.out.persistence.repository.CodeBuildRepository;
+import com.kbi.factory.adapter.out.persistence.repository.CodeReviewRepository;
 import com.kbi.factory.adapter.out.persistence.repository.SandboxRunnerRepository;
 import com.kbi.factory.application.port.out.BuildStore;
 import com.kbi.factory.domain.model.BuildStatus;
 import com.kbi.factory.domain.model.CodeBuild;
+import com.kbi.factory.domain.model.CodeReview;
 import com.kbi.factory.domain.model.RunId;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.transaction.support.TransactionOperations;
 
 /** The builds of runs in PostgreSQL, as the factory steps see them. */
@@ -19,15 +23,18 @@ public final class BuildStoreAdapter implements BuildStore {
   private static final String ACTOR = "system:orchestrator";
 
   private final CodeBuildRepository builds;
+  private final CodeReviewRepository reviews;
   private final SandboxRunnerRepository runner;
   private final TransactionOperations transactions;
 
   /** Reads and queues builds through the repositories. */
   public BuildStoreAdapter(
       CodeBuildRepository builds,
+      CodeReviewRepository reviews,
       SandboxRunnerRepository runner,
       TransactionOperations transactions) {
     this.builds = builds;
+    this.reviews = reviews;
     this.runner = runner;
     this.transactions = transactions;
   }
@@ -43,6 +50,18 @@ public final class BuildStoreAdapter implements BuildStore {
   public int outages(RunId runId, int codeVersion) {
     return builds.countByRunIdAndVersionNumberAndBuildStatus(
         runId.value(), codeVersion, BuildStatus.OUTAGE.name());
+  }
+
+  @Override
+  public Optional<CodeReview> review(UUID buildId) {
+    return reviews.findById(buildId).map(ReviewMapper::toReview);
+  }
+
+  @Override
+  public Optional<CodeReview> latestReview(RunId runId) {
+    return reviews
+        .findFirstByRunIdOrderByVersionNumberDescCreatedAtDesc(runId.value())
+        .map(ReviewMapper::toReview);
   }
 
   @Override

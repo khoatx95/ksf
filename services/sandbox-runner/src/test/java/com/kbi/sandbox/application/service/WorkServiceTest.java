@@ -27,13 +27,18 @@ class WorkServiceTest {
       new WorkService(
           queue,
           sandbox,
-          new BuildService(sandbox, sandbox, sandbox, Clock.systemUTC(), Duration.ofMinutes(1)),
+          new BuildService(
+              sandbox,
+              sandbox,
+              sandbox,
+              Clock.systemUTC(),
+              new BuildService.Limits(Duration.ofMinutes(1), Duration.ofMinutes(1))),
           submitted::add,
           1);
 
   @Test
   void holdsEachBuildUntilTheFactoryHasItsVerdict() {
-    BuildWork build = new BuildWork(UUID.randomUUID(), List.of(), List.of());
+    BuildWork build = new BuildWork(UUID.randomUUID(), List.of(), List.of(), null);
     queue.waiting.add(build);
 
     work.takeWork();

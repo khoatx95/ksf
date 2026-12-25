@@ -8,8 +8,14 @@ import com.kbi.factory.application.port.in.ClaimBuildUseCase;
 import com.kbi.factory.application.port.in.ReportBuildUseCase;
 import com.kbi.factory.domain.model.BuildResult;
 import com.kbi.factory.domain.model.BuildStatus;
+import com.kbi.factory.domain.model.Finding;
+import com.kbi.factory.domain.model.FindingKind;
+import com.kbi.factory.domain.model.RuleMutants;
+import com.kbi.factory.domain.model.ScanReport;
+import com.kbi.factory.domain.model.Severity;
 import jakarta.validation.Valid;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -56,7 +62,8 @@ public class SandboxController {
             BuildStatus.valueOf(request.outcome()),
             request.errors(),
             request.missingLibraries(),
-            request.log()));
+            request.log()),
+        scan(request.review()));
     return ResponseEntity.noContent().build();
   }
 
@@ -66,6 +73,29 @@ public class SandboxController {
         assignment.files().stream()
             .map(file -> new SandboxBuildResponse.File(file.path(), file.text()))
             .toList(),
-        assignment.libraries());
+        assignment.libraries(),
+        assignment.reviewRules() == null
+            ? null
+            : new SandboxBuildResponse.Review(assignment.reviewRules()));
+  }
+
+  private static @Nullable ScanReport scan(ReportBuildRequest.@Nullable Review review) {
+    if (review == null) {
+      return null;
+    }
+    return new ScanReport(
+        review.findings().stream()
+            .map(finding ->
+                new Finding(
+                    FindingKind.valueOf(finding.kind()),
+                    finding.rule(),
+                    Severity.valueOf(finding.severity()),
+                    finding.path(),
+                    finding.line(),
+                    finding.message()))
+            .toList(),
+        review.rules().stream()
+            .map(rule -> new RuleMutants(rule.rule(), rule.covered(), rule.detected()))
+            .toList());
   }
 }

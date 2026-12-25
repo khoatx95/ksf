@@ -76,6 +76,11 @@ record RunnerProperties(
    * @param buildCommand the script that builds the project
    * @param testCommand the script that runs the API tests
    * @param artifact what the build hands to the tests
+   * @param gitleaksImage the image of the secret scanner, pinned by digest
+   * @param semgrepImage the image of the security scanner, pinned by digest
+   * @param gitleaksCommand the script that looks for secrets
+   * @param semgrepCommand the script that looks for security defects
+   * @param mutationCommand the script that mutation tests each rule
    */
   record Docker(
       @NotNull URI host,
@@ -84,7 +89,12 @@ record RunnerProperties(
       @NotBlank String databaseImage,
       @NotBlank String buildCommand,
       @NotBlank String testCommand,
-      @NotBlank String artifact) {}
+      @NotBlank String artifact,
+      @NotBlank String gitleaksImage,
+      @NotBlank String semgrepImage,
+      @NotBlank String gitleaksCommand,
+      @NotBlank String semgrepCommand,
+      @NotBlank String mutationCommand) {}
 
   /**
    * The library mirror.
@@ -103,11 +113,13 @@ record RunnerProperties(
    * @param cpus of each container
    * @param processes of each container, threads included
    * @param databaseStart how long the throwaway database may take to start
+   * @param reviewTime the longest a review of built code may run (PRD-010 NFR-001)
    */
   record Limits(
       @NotNull @DurationMin(seconds = 1) @DurationMax(minutes = 15) Duration time,
       @NotNull DataSize memory,
       @Min(1) @Max(16) int cpus,
       @Min(64) int processes,
-      @NotNull @DurationMin(seconds = 1) Duration databaseStart) {}
+      @NotNull @DurationMin(seconds = 1) Duration databaseStart,
+      @NotNull @DurationMin(seconds = 1) @DurationMax(minutes = 10) Duration reviewTime) {}
 }

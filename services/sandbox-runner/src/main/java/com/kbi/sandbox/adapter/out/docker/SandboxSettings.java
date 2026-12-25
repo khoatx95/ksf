@@ -11,9 +11,7 @@ import java.util.List;
  * @param limits what a container may use
  * @param mirrorContainer the library mirror, which joins each sandbox's network as "mirror"
  * @param mirrorUrl the mirror as a build sees it
- * @param buildCommand the script that builds the project in /tmp/work
- * @param testCommand the script that tests what was built from outside
- * @param artifact the file, below the project, that the first container hands to the second
+ * @param commands what runs in the containers
  */
 public record SandboxSettings(
     String scope,
@@ -21,12 +19,28 @@ public record SandboxSettings(
     Limits limits,
     String mirrorContainer,
     String mirrorUrl,
-    String buildCommand,
-    String testCommand,
-    String artifact) {
+    Commands commands) {
 
   /** The images of the containers, pinned by digest. */
-  public record Images(String build, String database) {}
+  public record Images(String build, String database, String secrets, String security) {}
+
+  /**
+   * The scripts of the containers, each run with {@code sh -c} on the project in /tmp/work.
+   *
+   * @param build builds the project
+   * @param test tests what was built from outside
+   * @param secrets looks for secrets and writes /tmp/report.json
+   * @param security looks for security defects and writes /tmp/report.json
+   * @param mutation mutation tests once for each rule in $RULES, each report in /tmp/mutations
+   * @param artifact the file, below the project, that the first container hands to the second
+   */
+  public record Commands(
+      String build,
+      String test,
+      String secrets,
+      String security,
+      String mutation,
+      String artifact) {}
 
   /**
    * What one container may use.
@@ -38,6 +52,6 @@ public record SandboxSettings(
 
   /** Every image a sandbox needs. */
   List<String> needed() {
-    return List.of(images.build(), images.database());
+    return List.of(images.build(), images.database(), images.secrets(), images.security());
   }
 }

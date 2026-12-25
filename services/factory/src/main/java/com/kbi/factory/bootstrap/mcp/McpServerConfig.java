@@ -12,6 +12,7 @@ import com.kbi.factory.application.port.in.GetRunUseCase;
 import com.kbi.factory.application.port.in.GetTaskUseCase;
 import com.kbi.factory.application.port.in.ReadBuildUseCase;
 import com.kbi.factory.application.port.in.ReadProjectFilesUseCase;
+import com.kbi.factory.application.port.in.ReadReviewUseCase;
 import com.kbi.factory.application.port.in.ReadRunHistoryUseCase;
 import com.kbi.factory.application.port.in.RenewClaimsUseCase;
 import com.kbi.factory.application.port.in.ReportProblemUseCase;
@@ -119,9 +120,16 @@ class McpServerConfig {
       ObjectProvider<SubmissionTools> submissions,
       ObjectProvider<CodeTools> code,
       ObjectProvider<ReadBuildUseCase> builds,
+      ObjectProvider<ReadReviewUseCase> reviews,
       FeatureProperties features) {
     FactoryTools factory =
-        new FactoryTools(useCases, calls, mapper, features.designStages(), builds.getIfAvailable());
+        new FactoryTools(
+            useCases,
+            calls,
+            mapper,
+            features.designStages(),
+            builds.getIfAvailable(),
+            features.review() ? reviews.getIfAvailable() : null);
     List<McpSyncTool> tools = new ArrayList<>(factory.tools());
     submissions.ifAvailable(found -> tools.addAll(found.tools()));
     code.ifAvailable(found -> tools.addAll(found.tools()));

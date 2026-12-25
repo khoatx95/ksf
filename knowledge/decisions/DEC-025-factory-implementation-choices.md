@@ -24,7 +24,11 @@ For PRD-006 to PRD-014 the owner instructed on 2026-12-24: "Implement turn by tu
 Commit and push once each prd is done. Go ahead with your suggestion and record decisions along the
 way".
 
-Both instructions cover choices of design and scope. They do not cover spending, publishing outside
+For PRD-010 to PRD-014 the owner instructed again on 2026-12-25: "Implement turn by turn for prd
+010-014. Commit and push whenever each is done. Go ahead with your suggestion and record your
+decisions".
+
+These instructions cover choices of design and scope. They do not cover spending, publishing outside
 this repository, using an account or credential, or deleting anything that is not the session's own.
 
 ## Where
@@ -151,6 +155,24 @@ DEC-022's condition is met: `scripts/check-starter.py` shows PIT 1.30.2 with its
 | 009-9 | The groups `com.github.docker-java`, `org.apache.commons` (`commons-compress`) and `org.immutables` join the approved dependencies | The `docker` command line in the image; an own tar writer |
 | 009-10 | The requested libraries are inserted into the starter's `pom.xml` at a marker line. A missing library is named in the report and the log; the console does not show builds yet | Let the agent edit the build file, which is locked |
 | 009-11 | A library that is missing or an outage pauses the run, and no endpoint resumes a paused run yet: the person stops it and starts another. Follow-up: a resume endpoint | Add the endpoint now |
+
+### PRD-010: automated review
+
+**Read 010-5 and 010-9 first**: they decide what a mutation score means and how far it can be trusted.
+
+| ID | Choice | Alternatives |
+|---|---|---|
+| 010-1 | The review is three more phases of the same build work item: the runner runs them after the tests pass and reports them with the verdict | A factory step and a queue of its own, which would send the project to the runner twice |
+| 010-2 | Secrets: gitleaks. Security: Semgrep. Both run with the starter's locked rules, outside the built code's reach. The static analysis of FR-001 is the checks the build already fails on. The scan of dependencies for known vulnerabilities stays in the product's own CI: the sandbox has no network to fetch advisories | A vulnerability database mirrored into the sandbox |
+| 010-3 | A Semgrep `ERROR` counts as High and blocks, `WARNING` as Medium, anything else Low; every secret is blocking. A file that Semgrep could not parse is a Medium finding | Ask each rule for its own severity |
+| 010-4 | `nosemgrep`, `gitleaks:allow` and `.semgrepignore` in submitted code are ignored (a `.gitleaksignore` is already refused). Semgrep looks at `src/main`, gitleaks at everything | Honour suppressions and show them to the approver |
+| 010-5 | A rule's score is the mutants killed over the mutants covered, by the tests tagged with the rule alone, in the packages the starter mutates (`domain`, `application`). A tagged rule whose tests cover no mutant there is weak, so a rule tested only through an adapter needs a test of the domain or application too. PIT's annotation filter is off, so `@Generated` cannot hide code | Count such a rule as tested; mutate every package |
+| 010-6 | A test counts as deleted when the scaffolded project or any earlier version of the run had it and the reviewed version does not: removed, renamed, moved or disabled. It is listed and does not block | Compare with the previous version only, which forgets a test after one more version |
+| 010-7 | The review is read through REST and `get_report`; its console page is built with the code approval of PRD-011 | A page now that PRD-011 replaces |
+| 010-8 | The review has 10 minutes of its own after the 15 of the build (NFR-001), and the factory now waits 30 minutes for a claimed build before it counts the runner as lost (replacing the 20 of 009-2) | One limit for both |
+| 010-9 | Mutation reports come out of a container that runs the agent's tests, so code written to cheat could forge its scores. Secrets and security findings come from containers that run nothing of the project | Run PIT under a separate user from the tests, which PIT's own test processes do not allow |
+| 010-10 | The gitleaks image comes from Docker Hub (`zricethezav/gitleaks`, the publisher's), pinned by digest | GitHub's registry |
+| 010-11 | The library mirror also serves the old reporting libraries and the Spock BOM that PIT's Maven plugin needs: one artifact each, and the group `javax.annotation`, whose artifact name the mirror cannot list alone. Agents may then use them too | Run PIT without its Maven plugin, with a class path the runner would have to assemble |
 
 ## Trade-offs
 

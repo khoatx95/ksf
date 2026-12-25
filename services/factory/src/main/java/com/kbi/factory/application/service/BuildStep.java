@@ -40,10 +40,14 @@ public final class BuildStep implements CodeBuilding {
     if (latest.isEmpty()) {
       return queue(run, version, now);
     }
-    CodeBuild build = latest.get();
+    return judge(run, latest.get(), now);
+  }
+
+  private StepOutcome judge(Run run, CodeBuild build, Instant now) {
+    int version = build.codeVersion();
     return switch (build.status()) {
       case QUEUED, CLAIMED -> watch(build, now);
-      case PASSED -> StepOutcome.passed(RunEvent.COMPLETE);
+      case PASSED -> settings.review() ? reviewed(run, build, now) : completed();
       case FAILED -> StepOutcome.sentBack();
       case LIBRARY_MISSING -> StepOutcome.needsPerson();
       case OUTAGE ->
@@ -51,6 +55,22 @@ public final class BuildStep implements CodeBuilding {
               ? StepOutcome.needsPerson()
               : queue(run, version, now.plus(settings.retryDelay()));
     };
+  }
+
+  /**
+   * A passing build completes the run only with a review that blocks nothing (PRD-010 FR-002). One
+   * that was built without review, before reviews were turned on, is built again.
+   */
+  private StepOutcome reviewed(Run run, CodeBuild build, Instant now) {
+    return ports
+        .builds()
+        .review(build.id())
+        .map(review -> review.blocks() ? StepOutcome.sentBack() : completed())
+        .orElseGet(() -> queue(run, build.codeVersion(), now));
+  }
+
+  private static StepOutcome completed() {
+    return StepOutcome.passed(RunEvent.COMPLETE);
   }
 
   private StepOutcome queue(Run run, int version, Instant availableAt) {
@@ -63,7 +83,8 @@ public final class BuildStep implements CodeBuilding {
     if (isLost(build, now)
         && ports
             .queue()
-            .finish(build.id(), BuildResult.outage("The sandbox runner did not answer"), now)) {
+            .finish(
+                build.id(), BuildResult.outage("The sandbox runner did not answer"), null, now)) {
       ports.metrics().outage();
     }
     return StepOutcome.waiting(settings.pollDelay());

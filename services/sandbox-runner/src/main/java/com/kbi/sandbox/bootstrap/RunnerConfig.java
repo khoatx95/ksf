@@ -27,7 +27,11 @@ class RunnerConfig {
       Clock clock,
       RunnerProperties properties) {
     return new BuildService(
-        sandbox, mirror, new MicrometerBuildMetrics(registry), clock, properties.limits().time());
+        sandbox,
+        mirror,
+        new MicrometerBuildMetrics(registry),
+        clock,
+        new BuildService.Limits(properties.limits().time(), properties.limits().reviewTime()));
   }
 
   @Bean(destroyMethod = "shutdownNow")

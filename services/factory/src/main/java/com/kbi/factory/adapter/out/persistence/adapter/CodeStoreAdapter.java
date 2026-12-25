@@ -99,6 +99,16 @@ public final class CodeStoreAdapter implements CodeStore {
   }
 
   @Override
+  public List<FileChange> testChanges(RunId runId, int upToVersion) {
+    List<CodeFileEntity> found = files.tests(runId.value(), upToVersion, MOST);
+    if (found.size() >= MOST.max()) {
+      // A cut list would hide deleted tests.
+      throw new IllegalStateException("The run's versions changed too many test files");
+    }
+    return found.stream().map(CodeStoreAdapter::change).toList();
+  }
+
+  @Override
   public Optional<FileChange> latestChange(RunId runId, int upToVersion, String path) {
     return files
         .findFirstByRunIdAndIdFilePathAndIdVersionNumberLessThanEqualOrderByIdVersionNumberDesc(

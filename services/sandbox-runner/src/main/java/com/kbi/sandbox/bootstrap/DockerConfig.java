@@ -40,7 +40,11 @@ class DockerConfig {
     RunnerProperties.Limits limits = properties.limits();
     return new SandboxSettings(
         properties.scope(),
-        new SandboxSettings.Images(engine.buildImage(), engine.databaseImage()),
+        new SandboxSettings.Images(
+            engine.buildImage(),
+            engine.databaseImage(),
+            engine.gitleaksImage(),
+            engine.semgrepImage()),
         new SandboxSettings.Limits(
             engine.runtime(),
             limits.memory().toBytes(),
@@ -49,9 +53,13 @@ class DockerConfig {
             limits.databaseStart()),
         properties.mirror().container(),
         properties.mirror().sandboxUrl().toString(),
-        engine.buildCommand(),
-        engine.testCommand(),
-        engine.artifact());
+        new SandboxSettings.Commands(
+            engine.buildCommand(),
+            engine.testCommand(),
+            engine.gitleaksCommand(),
+            engine.semgrepCommand(),
+            engine.mutationCommand(),
+            engine.artifact()));
   }
 
   @Bean

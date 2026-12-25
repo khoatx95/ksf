@@ -7,7 +7,9 @@ import com.kbi.factory.application.model.query.TaskQuery;
 import com.kbi.factory.application.model.result.AgentTask;
 import com.kbi.factory.application.model.result.ProjectFile;
 import com.kbi.factory.application.port.in.ReadBuildUseCase;
+import com.kbi.factory.application.port.in.ReadReviewUseCase;
 import com.kbi.factory.domain.model.ClaimId;
+import com.kbi.factory.domain.model.CodeBuild;
 import com.kbi.factory.domain.model.Run;
 import com.kbi.factory.domain.model.RunId;
 import com.kbi.factory.domain.model.RunTransition;
@@ -35,18 +37,21 @@ public final class FactoryTools {
   private final JsonMapper mapper;
   private final boolean designStages;
   private final @Nullable ReadBuildUseCase builds;
+  private final @Nullable ReadReviewUseCase reviews;
 
   /**
-   * Answers tool calls with the use cases; {@code designStages} as PRD-005 sets it, and {@code
-   * builds} only with the sandbox of PRD-009.
+   * Answers tool calls with the use cases; {@code designStages} as PRD-005 sets it, {@code builds}
+   * only with the sandbox of PRD-009 and {@code reviews} only with the review of PRD-010.
    */
   public FactoryTools(
       FactoryUseCases useCases,
       McpCallContext calls,
       JsonMapper mapper,
       boolean designStages,
-      @Nullable ReadBuildUseCase builds) {
+      @Nullable ReadBuildUseCase builds,
+      @Nullable ReadReviewUseCase reviews) {
     this.builds = builds;
+    this.reviews = reviews;
     this.designStages = designStages;
     this.useCases = useCases;
     this.definitions = new ToolDefinitions(calls);
@@ -99,7 +104,7 @@ public final class FactoryTools {
                           ToolDefinitions.claim(arguments.optionalId("claimId"))));
           return List.of(
               json(
-                  task.map(found -> ToolAnswers.task(found, designStages))
+                  task.map(found -> ToolAnswers.task(found, designStages, reviews != null))
                       .orElseGet(ToolAnswers::noTask)));
         });
   }
@@ -142,7 +147,7 @@ public final class FactoryTools {
     return definitions.tool(
         "get_report",
         "Reports the state of a run and its history, with what people and agents wrote, and the"
-            + " build of its latest code version.",
+            + " build of its latest code version and the review of that build.",
         ToolDefinitions.schema(
             Map.of(
                 "runId",
@@ -170,9 +175,16 @@ public final class FactoryTools {
           report.put("history", history.stream().map(ToolAnswers::entry).toList());
           if (builds != null) {
             boolean fullLog = arguments.flag("fullLog");
-            builds
-                .latest(agent.caller(), agent.projectId(), runId)
-                .ifPresent(build -> report.put("build", ToolAnswers.build(build, fullLog)));
+            Optional<CodeBuild> latest = builds.latest(agent.caller(), agent.projectId(), runId);
+            latest.ifPresent(build -> report.put("build", ToolAnswers.build(build, fullLog)));
+            if (reviews != null) {
+              // A review of an older version would read as the verdict on the latest one.
+              reviews
+                  .review(agent.caller(), agent.projectId(), runId)
+                  .filter(review ->
+                      latest.map(CodeBuild::id).filter(review.buildId()::equals).isPresent())
+                  .ifPresent(review -> report.put("review", ToolAnswers.review(review)));
+            }
           }
           return List.of(json(report));
         });

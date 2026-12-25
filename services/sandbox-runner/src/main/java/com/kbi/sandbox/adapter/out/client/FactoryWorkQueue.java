@@ -6,6 +6,7 @@ import com.kbi.sandbox.domain.model.BuildVerdict;
 import com.kbi.sandbox.domain.model.BuildWork;
 import com.kbi.sandbox.domain.model.Library;
 import com.kbi.sandbox.domain.model.ProjectFile;
+import com.kbi.sandbox.domain.model.ReviewOrder;
 import java.net.URI;
 import java.util.Collection;
 import java.util.List;
@@ -80,15 +81,22 @@ public final class FactoryWorkQueue implements WorkQueue {
   }
 
   /** The factory's answer to a claim. */
-  private record Claimed(UUID buildId, List<ClaimedFile> files, @Nullable List<String> libraries) {
+  private record Claimed(
+      UUID buildId,
+      List<ClaimedFile> files,
+      @Nullable List<String> libraries,
+      @Nullable ClaimedReview review) {
 
     private BuildWork work() {
       return new BuildWork(
           buildId,
           files.stream().map(file -> new ProjectFile(file.path(), file.text())).toList(),
-          libraries == null ? List.of() : libraries.stream().map(Library::parse).toList());
+          libraries == null ? List.of() : libraries.stream().map(Library::parse).toList(),
+          review == null ? null : new ReviewOrder(review.rules()));
     }
   }
 
   private record ClaimedFile(String path, String text) {}
+
+  private record ClaimedReview(List<String> rules) {}
 }

@@ -13,7 +13,8 @@ class SandboxConfigTest {
     assertThatIllegalStateException()
         .isThrownBy(() ->
             new SandboxConfig(
-                new FeatureProperties(true, true, true, true, true, true, true, false, true)))
+                new FeatureProperties(
+                    true, true, true, true, true, true, true, false, true, false)))
         .withMessageContaining("factory.features.code-submission");
   }
 }

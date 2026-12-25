@@ -79,6 +79,8 @@ Delivery rolls back by itself when the new version is unhealthy. By hand: take `
 `SANDBOX_RUNNER_IMAGE=<digest> docker compose -f deploy/local/compose.yaml up -d --wait sandbox-runner`,
 with the other variables set as `scripts/deliver-local.py` sets them.
 
+To stop reviewing, set `FACTORY_FEATURES_REVIEW=false` on the factory.
+
 To stop building without a rollback, set `FACTORY_FEATURES_SANDBOX=false` on the factory: code is
 then accepted without a build. A run that already waits at the build step pauses, as after three
 outages: no runner can take its build.

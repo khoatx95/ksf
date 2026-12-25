@@ -537,6 +537,34 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
+  /v1/projects/{projectId}/runs/{runId}/code-review:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [runs]
+      operationId: readCodeReview
+      summary: Read the automated review of a run's code
+      description: >-
+        Members of the project only. The review of the latest code version of the run that was
+        reviewed (PRD-010): the findings of the secret and security scanners, the mutation score of
+        each numbered rule and the deleted tests, with the digest of the reviewed version. Present
+        only with factory.features.review. Answers 404 while nothing was reviewed.
+      responses:
+        '200':
+          description: The review.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodeReview'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /v1/projects/{projectId}/runs/{runId}/decision-challenges:
     parameters:
       - $ref: '#/components/parameters/ProjectId'
@@ -1048,6 +1076,17 @@ components:
           items:
             type: string
           description: Libraries wanted beyond the starter's, as group:artifact[:version].
+        review:
+          type: object
+          required: [rules]
+          properties:
+            rules:
+              type: array
+              maxItems: 200
+              items:
+                type: string
+              description: Numbered rules whose tagged tests are mutation tested.
+          description: Present when a passing build is to be reviewed (PRD-010).
     ReportBuildRequest:
       type: object
       required: [outcome, errors, missingLibraries, log]
@@ -1071,6 +1110,132 @@ components:
         log:
           type: string
           maxLength: 1048576
+        review:
+          type: object
+          required: [findings, rules]
+          additionalProperties: false
+          properties:
+            findings:
+              type: array
+              maxItems: 500
+              items:
+                $ref: '#/components/schemas/ReportedFinding'
+            rules:
+              type: array
+              maxItems: 200
+              items:
+                type: object
+                required: [rule, covered, detected]
+                additionalProperties: false
+                properties:
+                  rule:
+                    type: string
+                    pattern: '^BR-[0-9]{3,9}$'
+                  covered:
+                    type: integer
+                    format: int32
+                    minimum: 0
+                  detected:
+                    type: integer
+                    format: int32
+                    minimum: 0
+          description: >-
+            What the scanners and the mutation tests found in a build that passed and was to be
+            reviewed. A pass without it, when one was asked for, counts as an outage.
+    ReportedFinding:
+      type: object
+      required: [kind, rule, severity, path, line, message]
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          enum: [SECRET, SECURITY]
+        rule:
+          type: string
+          maxLength: 200
+        severity:
+          type: string
+          enum: [CRITICAL, HIGH, MEDIUM, LOW]
+        path:
+          type: string
+          maxLength: 300
+        line:
+          type: integer
+          format: int32
+          minimum: 0
+        message:
+          type: string
+          maxLength: 500
+    CodeReview:
+      type: object
+      required: [codeVersion, treeDigest, blocking, findings, rules, deletedTests, reviewedAt]
+      properties:
+        codeVersion:
+          type: integer
+          format: int32
+          minimum: 1
+        treeDigest:
+          type: string
+          description: SHA-256 of the reviewed project.
+        blocking:
+          type: boolean
+          description: Whether the run went back to the agent.
+        findings:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            required: [kind, rule, severity, path, line, message, blocking]
+            properties:
+              kind:
+                type: string
+                enum: [SECRET, SECURITY]
+              rule:
+                type: string
+              severity:
+                type: string
+                enum: [CRITICAL, HIGH, MEDIUM, LOW]
+              path:
+                type: string
+              line:
+                type: integer
+                format: int32
+              message:
+                type: string
+              blocking:
+                type: boolean
+        rules:
+          type: array
+          items:
+            type: object
+            required: [rule, status, score, covered, detected]
+            properties:
+              rule:
+                type: string
+              status:
+                type: string
+                enum: [TESTED, WEAK, UNTESTED]
+              score:
+                type: integer
+                format: int32
+                minimum: 0
+                maximum: 100
+              covered:
+                type: integer
+                format: int32
+                description: Mutants in the code that the rule's tests run.
+              detected:
+                type: integer
+                format: int32
+                description: Mutants that made one of those tests fail.
+        deletedTests:
+          type: array
+          items:
+            type: string
+          description: Tests that the scaffolded project or an earlier version had and this one does not.
+        reviewedAt:
+          type: string
+          format: date-time
     Version:
       type: integer
       format: int64

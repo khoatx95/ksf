@@ -66,14 +66,12 @@ class DockerSandboxIT {
         Engine.api(host),
         new SandboxSettings(
             scope,
-            new SandboxSettings.Images(Engine.IMAGE, Engine.IMAGE),
+            new SandboxSettings.Images(Engine.IMAGE, Engine.IMAGE, Engine.IMAGE, Engine.IMAGE),
             new SandboxSettings.Limits(
                 "", 256L * 1024 * 1024, 1_000_000_000L, 256, Duration.ofSeconds(60)),
             MIRROR.getContainerId(),
             "http://mirror:8080",
-            build,
-            test,
-            "target/app.jar"));
+            new SandboxSettings.Commands(build, test, "true", "true", "true", "target/app.jar")));
   }
 
   private static String scope() {

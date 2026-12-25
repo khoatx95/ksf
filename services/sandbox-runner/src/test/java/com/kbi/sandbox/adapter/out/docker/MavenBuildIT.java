@@ -9,6 +9,7 @@ import com.kbi.sandbox.domain.model.BuildVerdict;
 import com.kbi.sandbox.domain.model.BuildWork;
 import com.kbi.sandbox.domain.model.Library;
 import com.kbi.sandbox.domain.model.ProjectFile;
+import com.kbi.sandbox.domain.model.RuleMutants;
 import com.kbi.sandbox.support.Engine;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -92,31 +93,40 @@ class MavenBuildIT {
   private static final String STATUS = "class Status { static final int CREATED = 200; }";
 
   private static BuildService builds;
+  private static DockerSandbox sandbox;
 
   @BeforeAll
   static void start() {
     MIRROR.start();
     String mirror = "http://" + MIRROR.getHost() + ":" + MIRROR.getMappedPort(8080);
-    DockerSandbox sandbox =
+    sandbox =
         Engine.sandbox(
             Engine.api(Engine.host()),
             new SandboxSettings(
                 SCOPE,
-                new SandboxSettings.Images(setting("build-image"), setting("database-image")),
+                new SandboxSettings.Images(
+                    setting("build-image"),
+                    setting("database-image"),
+                    setting("gitleaks-image"),
+                    setting("semgrep-image")),
                 new SandboxSettings.Limits(
                     "", 1024L * 1024 * 1024, 2_000_000_000L, 1024, Duration.ofSeconds(60)),
                 MIRROR.getContainerId(),
                 "http://mirror:8080",
-                setting("build-command"),
-                setting("test-command"),
-                setting("artifact")));
+                new SandboxSettings.Commands(
+                    setting("build-command"),
+                    setting("test-command"),
+                    setting("gitleaks-command"),
+                    setting("semgrep-command"),
+                    setting("mutation-command"),
+                    setting("artifact"))));
     builds =
         new BuildService(
             sandbox,
             new ReposiliteMirror(RestClient.create(), mirror),
             (outcome, took) -> {},
             Clock.systemUTC(),
-            Duration.ofMinutes(10));
+            new BuildService.Limits(Duration.ofMinutes(10), Duration.ofMinutes(10)));
   }
 
   @AfterAll
@@ -149,7 +159,7 @@ class MavenBuildIT {
   }
 
   private static BuildVerdict build(List<ProjectFile> files, List<Library> libraries) {
-    return builds.build(new BuildWork(UUID.randomUUID(), files, libraries));
+    return builds.build(new BuildWork(UUID.randomUUID(), files, libraries, null));
   }
 
   /** PRD-009 FR-002, FR-004. */
@@ -194,5 +204,100 @@ class MavenBuildIT {
     assertThat(found.missingLibraries()).contains("io.github.nobody:unapproved:jar:1.0");
     assertThat(asked.missingLibraries()).containsExactly("io.github.nobody:unapproved:1.0");
     assertThat(Engine.leftovers(SCOPE)).isEmpty();
+  }
+
+  private static final String PIT =
+      """
+      <plugin>
+        <groupId>org.pitest</groupId>
+        <artifactId>pitest-maven</artifactId>
+        <version>1.30.2</version>
+        <dependencies>
+          <dependency>
+            <groupId>org.pitest</groupId>
+            <artifactId>pitest-junit5-plugin</artifactId>
+            <version>1.2.3</version>
+          </dependency>
+        </dependencies>
+        <configuration>
+          <targetClasses><param>app.domain.*</param></targetClasses>
+          <outputFormats><param>XML</param></outputFormats>
+          <timestampedReports>false</timestampedReports>
+          <failWhenNoMutations>false</failWhenNoMutations>
+        </configuration>
+      </plugin>
+      """;
+
+  /** An annotation of the code's own that PIT would, unless told not to, skip code for. */
+  private static final String HIDING = "package app.domain; public @interface Generated {}";
+
+  private static final String QUANTITY =
+      """
+      package app.domain;
+
+      public final class Quantity {
+        private Quantity() {}
+
+        @Generated
+        public static int checked(int quantity) {
+          if (quantity < 1) {
+            throw new IllegalArgumentException("A quantity is positive");
+          }
+          return quantity;
+        }
+      }
+      """;
+
+  private static final String RULE_TESTS =
+      """
+      package app.adapter;
+
+      import static org.junit.jupiter.api.Assertions.assertEquals;
+      import static org.junit.jupiter.api.Assertions.assertThrows;
+
+      import app.domain.Quantity;
+      import org.junit.jupiter.api.Tag;
+      import org.junit.jupiter.api.Test;
+
+      class QuantityTest {
+        @Test
+        @Tag("%1$s")
+        void refusesBelowOne() {
+          assertThrows(IllegalArgumentException.class, () -> Quantity.checked(0));
+          assertEquals(1, Quantity.checked(1));
+        }
+
+        @Test
+        @Tag("%2$s")
+        void assertsNothing() {
+          Quantity.checked(2);
+        }
+      }
+      """
+          .formatted("BR-001", "BR-002");
+
+  /** PRD-010 AC-003, FR-003, NFR-003: the score of each rule, from the tests tagged with it. */
+  @Test
+  void mutationTestsEachRuleWithItsOwnTests() {
+    String pom = POM.formatted("").replace("</plugins>", PIT + "</plugins>");
+    List<ProjectFile> files =
+        List.of(
+            new ProjectFile("pom.xml", pom),
+            new ProjectFile("src/main/java/app/domain/Generated.java", HIDING),
+            new ProjectFile("src/main/java/app/domain/Quantity.java", QUANTITY),
+            new ProjectFile("src/test/java/app/adapter/QuantityTest.java", RULE_TESTS));
+
+    try (var session = sandbox.open(UUID.randomUUID())) {
+      var result =
+          session.mutate(files, List.of("BR-001", "BR-002", "BR-003"), Duration.ofMinutes(10));
+
+      assertThat(result.phase().succeeded()).as(result.phase().log()).isTrue();
+      RuleMutants asserted = result.rules().get(0);
+      assertThat(asserted.covered()).isPositive();
+      assertThat(asserted.detected()).isEqualTo(asserted.covered());
+      assertThat(result.rules().get(1).covered()).isEqualTo(asserted.covered());
+      assertThat(result.rules().get(1).detected()).isLessThan(asserted.covered() * 60 / 100 + 1);
+      assertThat(result.rules().get(2)).isEqualTo(new RuleMutants("BR-003", 0, 0));
+    }
   }
 }

@@ -1,6 +1,7 @@
 package com.kbi.sandbox.adapter.out.docker;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -40,21 +41,52 @@ final class Specifications {
   }
 
   Map<String, Object> builder(String script) {
-    return Map.of(
-        "Image", settings.images().build(),
-        "User", Archives.USER + ":" + Archives.USER,
-        "Cmd", List.of("sh", "-c", script),
-        "Env",
+    return builder(script, List.of());
+  }
+
+  /** A builder that also gets the variables, each written NAME=value. */
+  Map<String, Object> builder(String script, List<String> variables) {
+    List<String> environment =
+        new ArrayList<>(
             List.of(
                 "HOME=/tmp",
                 // The Maven image copies its defaults there at the start.
                 "MAVEN_CONFIG=/tmp/.m2",
                 "SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/postgres",
-                "SPRING_DATASOURCE_USERNAME=postgres"),
+                "SPRING_DATASOURCE_USERNAME=postgres"));
+    environment.addAll(variables);
+    return Map.of(
+        "Image",
+        settings.images().build(),
+        "User",
+        Archives.USER + ":" + Archives.USER,
+        "Cmd",
+        List.of("sh", "-c", script),
+        "Env",
+        environment,
+        "WorkingDir",
+        "/tmp",
+        "Tty",
+        true,
+        "Labels",
+        labels(),
+        "HostConfig",
+        containers.hostConfig(name, Map.of()));
+  }
+
+  /** A scanner reads the files and nothing else: it has no network. */
+  Map<String, Object> scanner(String image, String script) {
+    return Map.of(
+        "Image", image,
+        "User", Archives.USER + ":" + Archives.USER,
+        // The images have their tool as the entry point.
+        "Entrypoint", List.of("sh", "-c"),
+        "Cmd", List.of(script),
+        "Env", List.of("HOME=/tmp"),
         "WorkingDir", "/tmp",
         "Tty", true,
         "Labels", labels(),
-        "HostConfig", containers.hostConfig(name, Map.of()));
+        "HostConfig", containers.hostConfig("none", Map.of()));
   }
 
   Map<String, String> labels() {

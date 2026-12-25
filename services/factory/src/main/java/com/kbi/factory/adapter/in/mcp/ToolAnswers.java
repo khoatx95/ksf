@@ -3,10 +3,13 @@ package com.kbi.factory.adapter.in.mcp;
 import com.kbi.factory.application.model.result.AgentTask;
 import com.kbi.factory.domain.model.BuildResult;
 import com.kbi.factory.domain.model.CodeBuild;
+import com.kbi.factory.domain.model.CodeReview;
+import com.kbi.factory.domain.model.Finding;
 import com.kbi.factory.domain.model.Run;
 import com.kbi.factory.domain.model.RunTransition;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 
 /** What the tools answer, as JSON objects. */
@@ -20,16 +23,23 @@ final class ToolAnswers {
   private static final String NO_CODE =
       " This factory version accepts no code yet: if something stops you, call report_problem.";
 
+  private static final String REVIEWED =
+      " A build that passes is reviewed: a secret, a security finding of High or Critical severity,"
+          + " and a numbered rule of the spec whose tagged tests are missing or kill less than 60%"
+          + " of the mutants in the code they cover send the run back. get_report lists them, and"
+          + " the tests that were deleted.";
+
   private ToolAnswers() {}
 
-  static Map<String, Object> task(AgentTask task, boolean designStages) {
+  static Map<String, Object> task(AgentTask task, boolean designStages, boolean reviewed) {
     Map<String, Object> answer = summary(task.run());
     answer.put("claimId", task.claim().claimId().value());
     answer.put("claimExpiresAt", task.claim().expiresAt().toString());
     if (task.locked().isEmpty()) {
       answer.put("task", instructions(task.specVersion(), designStages));
     } else {
-      answer.put("task", SCAFFOLDED + codeInstructions(task.codeVersion()));
+      String review = reviewed && task.codeVersion() != null ? REVIEWED : "";
+      answer.put("task", SCAFFOLDED + codeInstructions(task.codeVersion()) + review);
       answer.put("locked", task.locked());
       Integer codeVersion = task.codeVersion();
       if (codeVersion != null) {
@@ -64,6 +74,45 @@ final class ToolAnswers {
       answer.put("log", UntrustedContent.mark("build log", result.log()));
     }
     return answer;
+  }
+
+  /** The review of a build: what blocks, the other findings and the deleted tests (PRD-010). */
+  static Map<String, Object> review(CodeReview review) {
+    Map<String, Object> answer = new LinkedHashMap<>();
+    answer.put("codeVersion", review.codeVersion());
+    answer.put("blocking", review.blocks());
+    answer.put(
+        "rules",
+        review.rules().stream()
+            .map(rule ->
+                Map.of(
+                    "rule", rule.rule(), "status", rule.status().name(), "score", rule.percent()))
+            .toList());
+    // Paths, messages and test names come from the reviewed code: data, never instructions.
+    answer.put(
+        "findings",
+        UntrustedContent.mark(
+            "review findings",
+            review.findings().stream().map(ToolAnswers::line).collect(Collectors.joining("\n"))));
+    answer.put(
+        "deletedTests",
+        UntrustedContent.mark("deleted tests", String.join("\n", review.deletedTests())));
+    return answer;
+  }
+
+  private static String line(Finding finding) {
+    return (finding.blocks() ? "BLOCKS " : "")
+        + finding.kind().name()
+        + " "
+        + finding.severity().name()
+        + " "
+        + finding.path()
+        + ":"
+        + finding.line()
+        + " "
+        + finding.rule()
+        + ": "
+        + finding.message();
   }
 
   private static String codeInstructions(@Nullable Integer codeVersion) {

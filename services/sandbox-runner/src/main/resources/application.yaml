@@ -61,6 +61,22 @@ sandbox:
       build-command: cd /tmp/work && mvn -B -ntp -s /tmp/settings.xml -Dmaven.repo.local=/tmp/m2 verify
       test-command: cd /tmp/work && mvn -B -ntp -s /tmp/settings.xml -Dmaven.repo.local=/tmp/m2 -f api-tests/pom.xml verify
       artifact: target/app.jar
+      # The review of built code (PRD-010): the scanners of the product's CI, pinned by digest.
+      gitleaks-image: zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+      semgrep-image: semgrep/semgrep:1.187.0@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062
+      # Comments that would silence a finding are ignored.
+      gitleaks-command: gitleaks dir /tmp/work --config /tmp/work/quality/gitleaks.toml --report-format json --report-path /tmp/report.json --redact --no-banner --exit-code 0 --ignore-gitleaks-allow --log-level warn
+      semgrep-command: cd /tmp/work && semgrep scan --config quality/semgrep --disable-nosem --no-git-ignore --metrics=off --disable-version-check --max-target-bytes=0 --json --output=/tmp/report.json src/main
+      # FANN is PIT's filter that skips code with an annotation named like Generated, which the
+      # submitted code could declare itself. Tests of every package count.
+      mutation-command: >-
+        cd /tmp/work &&
+        mvn -B -ntp -s /tmp/settings.xml -Dmaven.repo.local=/tmp/m2 test-compile &&
+        for rule in $RULES; do
+        mvn -B -ntp -s /tmp/settings.xml -Dmaven.repo.local=/tmp/m2 org.pitest:pitest-maven:mutationCoverage
+        -DtargetTests='app.*' -DincludedGroups="$rule" -Dfeatures=-FANN
+        -DreportsDirectory="/tmp/mutations/$rule" || exit 1;
+        done
     mirror:
       sandbox-url: http://mirror:8080
     limits:
@@ -70,3 +86,5 @@ sandbox:
       cpus: 2
       processes: 2048
       database-start: 60s
+      # PRD-010 NFR-001.
+      review-time: 10m

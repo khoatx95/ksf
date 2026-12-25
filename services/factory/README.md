@@ -209,7 +209,8 @@ does, the only service with the Docker socket.
 - The runner asks for work over `/v1/internal/sandbox/**`, which takes only tokens of the audience
   `factory-sandbox` and no person's. It gets the whole project, with the wanted libraries added to
   `pom.xml` at the line `<!-- factory:libraries -->`.
-- A passed build completes the run (until the checks of PRD-010 and the delivery of PRD-011). A failed
+- A passed build completes the run (with the review below, only when that blocks nothing; the
+  delivery comes with PRD-011). A failed
   one gives it back to the agent, using one of the step's attempts: `get_report` answers the errors,
   the failed tests first, and with `fullLog` the log. Errors and log come from untrusted code and are
   marked as such.
@@ -217,6 +218,26 @@ does, the only service with the Docker socket.
 - An outage, or a runner that stops answering, is tried again without using an attempt; the third
   outage of one code version pauses the run.
 - No endpoint resumes a paused run yet: stop it and start another.
+
+## Automated review
+
+With `factory.features.review` on, which needs the sandbox, a build that passes is also reviewed
+(PRD-010). The runner looks for secrets (gitleaks) and security defects (Semgrep) with the starter's
+locked rules, and runs PIT once for each rule of the spec that a test is tagged with.
+
+- Every secret, every security finding of High or Critical severity, and every numbered rule that no
+  test is tagged with or whose tagged tests kill less than 60% of the mutants they cover sends the run
+  back to the agent, using one of the step's attempts. Other findings are listed only.
+- The review also lists the tests that the scaffolded project or an earlier version had and this one
+  does not. A removed, renamed, moved or disabled test counts; it does not block.
+- It is stored once, with the digest of the reviewed version. `GET
+  /v1/projects/{id}/runs/{run}/code-review` answers the latest one to members, and `get_report` adds
+  it to the build it belongs to, with paths, messages and test names marked as data. The console page
+  comes with the code approval of PRD-011.
+- Suppression comments and `.semgrepignore` files in the code are ignored.
+- A pass that the runner reports without the review asked for counts as an outage.
+- Metric: `kbi.factory.reviews.findings`, tagged `kind` (`secret`, `security`, `untested`, `weak`)
+  and `blocking`.
 
 ## Artifacts and retention
 
@@ -262,9 +283,10 @@ storing, replacing, naming or deleting an artifact write one too.
 | `FACTORY_FEATURES_SCAFFOLDING` | Whether an approved design becomes a project; needs `FACTORY_FEATURES_CONSOLE` | `false` (`true` in the local deployment) |
 | `FACTORY_FEATURES_CODE_SUBMISSION` | Whether agents can submit code; needs `FACTORY_FEATURES_SCAFFOLDING` | `false` (`true` in the local deployment) |
 | `FACTORY_FEATURES_SANDBOX` | Whether submitted code is built; needs `FACTORY_FEATURES_CODE_SUBMISSION` | `false` (`true` in the local deployment) |
+| `FACTORY_FEATURES_REVIEW` | Whether built code is reviewed; needs `FACTORY_FEATURES_SANDBOX` | `false` (`true` in the local deployment) |
 | `FACTORY_SANDBOX_AUDIENCE` | Audience of the sandbox runner's tokens | `factory-sandbox` |
 | `FACTORY_SANDBOX_POLL_DELAY`, `_RETRY_DELAY` | How often a waiting build is looked at; pause before a retry after an outage | `2s`, `30s` |
-| `FACTORY_SANDBOX_LOST_AFTER`, `_LONGEST_BUILD` | Silence after which the runner counts as gone; longest a claimed build may take | `60s`, `20m` |
+| `FACTORY_SANDBOX_LOST_AFTER`, `_LONGEST_BUILD` | Silence after which the runner counts as gone; longest a claimed build may take | `60s`, `30m` |
 | `FACTORY_SANDBOX_OUTAGE_LIMIT` | Outages of one code version that pause the run | `3` |
 | `FACTORY_CONSOLE_PUBLIC_URL` | Where people open the service; passkeys are bound to its host name, which cannot be an IP address | none (needed with the console) |
 | `FACTORY_CONSOLE_CLIENT_ID` | The provider's client of the console | `factory-console` |

@@ -2,16 +2,20 @@ package com.kbi.factory.adapter.out.persistence.adapter;
 
 import com.kbi.factory.adapter.out.persistence.entity.CodeBuildEntity;
 import com.kbi.factory.adapter.out.persistence.mapping.BuildMapper;
+import com.kbi.factory.adapter.out.persistence.mapping.ReviewMapper;
 import com.kbi.factory.adapter.out.persistence.repository.CodeBuildRepository;
+import com.kbi.factory.adapter.out.persistence.repository.CodeReviewRepository;
 import com.kbi.factory.adapter.out.persistence.repository.SandboxRunnerRepository;
 import com.kbi.factory.application.port.out.BuildQueue;
 import com.kbi.factory.domain.model.BuildResult;
 import com.kbi.factory.domain.model.CodeBuild;
+import com.kbi.factory.domain.model.CodeReview;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Limit;
 import org.springframework.transaction.support.TransactionOperations;
 
@@ -24,15 +28,18 @@ public final class BuildQueueAdapter implements BuildQueue {
   private static final Limit CANDIDATES = Limit.of(10);
 
   private final CodeBuildRepository builds;
+  private final CodeReviewRepository reviews;
   private final SandboxRunnerRepository runner;
   private final TransactionOperations transactions;
 
   /** Takes and ends builds through the repositories. */
   public BuildQueueAdapter(
       CodeBuildRepository builds,
+      CodeReviewRepository reviews,
       SandboxRunnerRepository runner,
       TransactionOperations transactions) {
     this.builds = builds;
+    this.reviews = reviews;
     this.runner = runner;
     this.transactions = transactions;
   }
@@ -66,17 +73,22 @@ public final class BuildQueueAdapter implements BuildQueue {
   }
 
   @Override
-  public boolean finish(UUID buildId, BuildResult result, Instant at) {
+  public boolean finish(UUID buildId, BuildResult result, @Nullable CodeReview review, Instant at) {
     return Objects.requireNonNull(
-        transactions.execute(status ->
-            builds.finish(
-                    buildId,
-                    result.status().name(),
-                    String.join("\n", result.errors()),
-                    String.join("\n", result.missingLibraries()),
-                    result.log(),
-                    at,
-                    ACTOR)
-                == 1));
+        transactions.execute(status -> {
+          int ended =
+              builds.finish(
+                  buildId,
+                  result.status().name(),
+                  String.join("\n", result.errors()),
+                  String.join("\n", result.missingLibraries()),
+                  result.log(),
+                  at,
+                  ACTOR);
+          if (ended == 1 && review != null) {
+            reviews.save(ReviewMapper.toRow(review, ACTOR));
+          }
+          return ended == 1;
+        }));
   }
 }

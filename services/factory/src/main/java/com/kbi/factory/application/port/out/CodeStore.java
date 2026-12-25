@@ -25,6 +25,9 @@ public interface CodeStore {
   /** What the run's versions did last to each file they touched. */
   List<FileChange> changes(RunId runId);
 
+  /** Every change that the run's versions up to this one made under src/test/, oldest first. */
+  List<FileChange> testChanges(RunId runId, int upToVersion);
+
   /** What the run's versions up to this one did last to the file; empty when they did nothing. */
   Optional<FileChange> latestChange(RunId runId, int upToVersion, String path);
 
