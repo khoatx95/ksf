@@ -10,6 +10,8 @@ import org.jspecify.annotations.Nullable;
  * @param commits what was put on the branch
  * @param pullRequest the pull request; null until one exists
  * @param problem why publishing did not go on; null when it did
+ * @param unreviewedCommit a commit on the branch that the factory did not make, which the team has
+ *     to review; null when there is none. It is noted by itself and no save changes it.
  */
 public record Publication(
     RunId runId,
@@ -20,6 +22,7 @@ public record Publication(
     Commits commits,
     @Nullable PullRequest pullRequest,
     @Nullable String problem,
+    @Nullable String unreviewedCommit,
     Instant updatedAt) {
 
   /**
@@ -51,6 +54,7 @@ public record Publication(
         branch,
         PublicationState.PUBLISHING,
         new Commits(0, null, null, null),
+        null,
         null,
         null,
         now);
@@ -91,6 +95,7 @@ public record Publication(
         commits,
         request,
         null,
+        unreviewedCommit,
         now);
   }
 
@@ -102,6 +107,6 @@ public record Publication(
   private Publication with(
       PublicationState next, Commits held, @Nullable String text, Instant now) {
     return new Publication(
-        runId, projectId, repository, branch, next, held, pullRequest, text, now);
+        runId, projectId, repository, branch, next, held, pullRequest, text, unreviewedCommit, now);
   }
 }

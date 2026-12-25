@@ -25,5 +25,13 @@ public enum RunEvent {
   PROBLEM_REPORTED,
   DESIGN_WRONG,
   STOP,
-  COMPLETE
+  COMPLETE,
+  /** The pull request is open and the run ends with what happens to it (PRD-013). */
+  AWAIT_MERGE,
+  /** A CI check of the published code failed twice (PRD-013 FR-004). */
+  CHECKS_FAILED,
+  /** The run's pull request was merged (PRD-013 FR-003). */
+  MERGED,
+  /** The run's pull request was closed without a merge (PRD-013 FR-003). */
+  CLOSED
 }

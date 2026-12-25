@@ -74,7 +74,7 @@ abstract class SandboxApiTest extends ConsoleApiTest {
 
   @Autowired protected SubmitCodeUseCase submitCode;
   @Autowired private ReadBuildUseCase builds;
-  @LocalServerPort private int port;
+  @LocalServerPort protected int port;
 
   protected String project = "";
   protected String run = "";

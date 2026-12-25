@@ -213,6 +213,10 @@ services:
       FACTORY_PUBLISH_APP_ID: ${FACTORY_PUBLISH_APP_ID:-}
       FACTORY_PUBLISH_PRIVATE_KEY: ${FACTORY_PUBLISH_PRIVATE_KEY:-}
       FACTORY_PUBLISH_REPOSITORIES: ${FACTORY_PUBLISH_REPOSITORIES:-}
+      # Following pull requests needs publishing. GitHub cannot call a deployment on this machine,
+      # so its results are found by looking; the secret is still required.
+      FACTORY_FEATURES_WEBHOOKS: ${FACTORY_FEATURES_WEBHOOKS:-false}
+      FACTORY_WEBHOOKS_SECRET: ${FACTORY_WEBHOOKS_SECRET:-}
       # Reminders go to the stack's own mail server; nothing leaves the machine.
       SPRING_MAIL_HOST: mailpit
       SPRING_MAIL_PORT: "1025"

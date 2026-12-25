@@ -43,6 +43,20 @@ describe('the pull request of a run', () => {
     expect(screen.getByText(/did not make/)).toBeDefined();
   });
 
+  it('warns of a commit added after approval', async () => {
+    show({
+      state: 'PUBLISHED',
+      repository: 'acme/orders',
+      branch: 'factory/run-1-abc',
+      codeVersion: 1,
+      unreviewedCommit: 'abc123',
+      updatedAt: '2026-12-25T10:00:00Z',
+    });
+
+    const warning = await screen.findByRole('alert');
+    expect(warning.textContent).toContain('abc123');
+  });
+
   it('shows nothing before anything was published', async () => {
     show(null);
 

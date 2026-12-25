@@ -26,9 +26,11 @@ import com.kbi.factory.domain.model.RunId;
 import com.kbi.factory.domain.model.RunState;
 import com.kbi.factory.domain.model.RunTransition;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.domain.Limit;
 import org.springframework.transaction.support.TransactionOperations;
@@ -41,6 +43,10 @@ public final class RunStoreAdapter implements RunStore {
 
   private static final List<String> FINISHED =
       Arrays.stream(RunState.values()).filter(RunState::isTerminal).map(Enum::name).toList();
+
+  /** The events that end a run at any point; what is still queued for it is dropped. */
+  private static final Set<RunEvent> ENDING =
+      EnumSet.of(RunEvent.STOP, RunEvent.MERGED, RunEvent.CLOSED);
 
   private final RunRepository runs;
   private final RunTransitionRepository transitions;
@@ -111,7 +117,7 @@ public final class RunStoreAdapter implements RunStore {
         settle(settlement, change);
       }
       settleClaim(change);
-      if (transition.event() == RunEvent.STOP) {
+      if (ENDING.contains(transition.event())) {
         jobs.cancel(after.id().value(), transition.occurredAt(), transition.actor());
       }
       FactoryStep nextStep = change.nextStep();

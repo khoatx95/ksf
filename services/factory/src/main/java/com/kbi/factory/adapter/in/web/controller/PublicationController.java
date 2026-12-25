@@ -42,6 +42,7 @@ public class PublicationController {
         pull == null ? null : pull.number(),
         pull == null ? null : pull.url(),
         found.problem(),
+        found.unreviewedCommit(),
         found.updatedAt());
   }
 }

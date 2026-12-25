@@ -14,4 +14,5 @@ public record PublicationResponse(
     @Nullable Integer pullRequestNumber,
     @Nullable String pullRequestUrl,
     @Nullable String problem,
+    @Nullable String unreviewedCommit,
     Instant updatedAt) {}

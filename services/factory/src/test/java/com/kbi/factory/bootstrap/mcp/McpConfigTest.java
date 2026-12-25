@@ -14,7 +14,7 @@ class McpConfigTest {
             new McpConfig(
                 new FeatureProperties(
                     true, false, false, true, false, false, false, false, false, false, false,
-                    false)))
+                    false, false)))
         .withMessageContaining("factory.features.runs");
   }
 }

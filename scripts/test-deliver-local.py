@@ -193,6 +193,14 @@ def run_delivery(sh, version="0.1.0", config=DEMO):
             return error, output.getvalue()
 
 
+# A service with a command line releases it as a jar beside the deployment (PRD-013 FR-007).
+with_cli = FakeShell()
+result, text = run_delivery(with_cli, config=DEMO | {"cli": "/app/demo-cli.jar"})
+released = FIXTURE / "deploy/local/.state/releases/demo-cli-0.1.0.jar"
+expect(result == 0 and released.is_file() and str(released) in text,
+       f"the command line is copied out of the released image: {result}\n{text}")
+
+
 # A successful first delivery.
 sh = FakeShell()
 result, text = run_delivery(sh)

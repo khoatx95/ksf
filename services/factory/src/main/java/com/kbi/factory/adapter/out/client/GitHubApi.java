@@ -21,9 +21,23 @@ public final class GitHubApi {
 
   static final String REPOSITORY = "/repos/{owner}/{name}";
 
-  /** What the factory may do in a repository: the starter carries a workflow. */
-  private static final Map<String, String> PERMISSIONS =
+  /** What publishing needs in a repository: the starter carries a workflow. */
+  public static final Map<String, String> PUBLISHING =
       Map.of("contents", "write", "pull_requests", "write", "workflows", "write");
+
+  /** What following the published code needs besides: reading checks and running them again. */
+  public static final Map<String, String> FOLLOWING =
+      Map.of(
+          "contents",
+          "write",
+          "pull_requests",
+          "write",
+          "workflows",
+          "write",
+          "checks",
+          "write",
+          "actions",
+          "write");
 
   /** An installation token lives for an hour; it is replaced well before that. */
   private static final Duration TOKEN_KEPT = Duration.ofMinutes(50);
@@ -32,18 +46,26 @@ public final class GitHubApi {
   private final CircuitBreaker breaker;
   private final GitHubAppKey app;
   private final Clock clock;
+  private final Map<String, String> permissions;
   private final Cache<RepositoryName, String> tokens =
       Caffeine.newBuilder().expireAfterWrite(TOKEN_KEPT).maximumSize(1000).build();
 
   /**
    * Calls GitHub with {@code http}, whose base URL is the API's and which must not follow a
-   * redirect to another host, behind the circuit breaker.
+   * redirect to another host, behind the circuit breaker, with tokens that may do what {@code
+   * permissions} name.
    */
-  public GitHubApi(RestClient http, CircuitBreaker breaker, GitHubAppKey app, Clock clock) {
+  public GitHubApi(
+      RestClient http,
+      CircuitBreaker breaker,
+      GitHubAppKey app,
+      Clock clock,
+      Map<String, String> permissions) {
     this.http = http;
     this.breaker = breaker;
     this.app = app;
     this.clock = clock;
+    this.permissions = Map.copyOf(permissions);
   }
 
   <T> T guarded(Supplier<T> call) {
@@ -92,7 +114,7 @@ public final class GitHubApi {
                 .headers(headers -> headers.setBearerAuth(identity))
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(
-                    Map.of("repositories", List.of(repository.name()), "permissions", PERMISSIONS))
+                    Map.of("repositories", List.of(repository.name()), "permissions", permissions))
                 .retrieve()
                 .body(GitHubJson.OBJECT)),
         "token");

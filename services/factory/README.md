@@ -30,20 +30,21 @@ Base package `com.kbi.factory`, one Maven module,
 | `application.port.out`, `application.model` | What the use cases need and exchange |
 | `adapter.in.web` | REST controllers, request and response types, error answers, the request limit |
 | `adapter.in.mcp` | The tools and resources agents use |
-| `adapter.in.scheduling` | The hourly purge of expired artifact content, the worker of the job queue and the expiry of claims |
+| `adapter.in.scheduling` | The hourly purge of expired artifact content, the worker of the job queue, the expiry of claims and the looks at open pull requests |
+| `adapter.in.cli` | The command line, a client of the REST API |
 | `adapter.out.pipeline` | The work of the factory steps |
 | `adapter.out.client` | The client scopes of agent access, through Keycloak's admin API, and publishing through GitHub's REST API |
 | `adapter.out.rules` | The coding rules agents read |
 | `adapter.out.validation` | The checks of submissions and the comparison of contracts; its `grammar` package is generated from `src/main/antlr4` |
 | `adapter.out.webauthn` | The verification of passkeys, with WebAuthn4J |
 | `adapter.out.persistence` | JPA entities, repositories, the transactional stores and object storage over the S3 API |
-| `adapter.out.crypto`, `.logging`, `.metrics`, `.tracing` | SHA-256 digests, audit log lines, business counters, the trace ID |
+| `adapter.out.crypto`, `.logging`, `.metrics`, `.tracing` | SHA-256 digests and webhook signatures, audit log lines, business counters, the trace ID |
 | `bootstrap` | Entry point, configuration, security and wiring |
 
 Data: PostgreSQL tables `project`, `project_member`, `input_sequence`, `input_version`, `artifact`,
 `run_sequence`, `pipeline_run`, `run_transition`, `run_job`, `run_step`, `run_claim`,
 `submission_sequence`, `submission_request`, `spec_version`, `design_version`, `design_file`,
-`passkey`, `passkey_challenge`, `run_decision`, `run_publication` and the append-only `audit_event`, changed only by the Flyway migrations in
+`passkey`, `passkey_challenge`, `run_decision`, `run_publication`, `run_check_failure` and the append-only `audit_event`, changed only by the Flyway migrations in
 `src/main/resources/db/migration`; artifact content in object storage
 ([DEC-017](../../knowledge/decisions/DEC-017-factory-object-storage-and-retention.md)), under
 `projects/<project id>/artifacts/<artifact id>`.
@@ -66,6 +67,8 @@ Contract: [api/openapi.yaml](api/openapi.yaml).
 | `POST .../runs/{run}/decision-challenges`, `.../approval`, `.../rejection` | `APPROVER` in the console, while the run waits for approval |
 | `POST .../runs/{run}/resume`, `.../design-redo` | `DEVELOPER` or `ADMINISTRATOR` in the console, while the run is paused |
 | `POST .../runs/{run}/cleared-alarms` | `APPROVER` in the console, while the run is paused or waits for an agent |
+| `POST .../runs/{run}/results` | `DEVELOPER` or `ADMINISTRATOR` |
+| `POST /v1/webhooks/github` | GitHub, by the signature of the body |
 | `GET /v1/reminders` | The person: the runs that wait for them |
 | `GET /v1/passkeys`, `POST /v1/passkeys/challenges`, `POST /v1/passkeys`, `DELETE /v1/passkeys/{id}` | The person, in the console |
 | `PUT /v1/projects/{id}/agent-access` | `DEVELOPER` or `ADMINISTRATOR` |
@@ -287,8 +290,47 @@ request (PRD-012).
 - The branch only moves forward. A commit that the factory did not make pauses the run: remove it or
   delete the branch, then resume. A closed pull request pauses the run too.
 - A step that runs again after a crash finds the commit and the pull request it made before.
-- Until PRD-013, a run is complete once its pull request is open.
+- Without `factory.features.webhooks`, a run is complete once its pull request is open.
 - Metrics: `kbi.factory.publishes.completed`, `kbi.factory.publishes.conflicted`.
+
+## Following pull requests
+
+With `factory.features.webhooks` on, which needs publishing, a published run waits in
+`WAITING_FOR_MERGE` for what becomes of its pull request (PRD-013).
+
+- The factory reads the pull request, the branch and the failed check runs from GitHub. It looks at
+  each open one at least every five minutes, and within 30 seconds of a webhook about its repository.
+  A lost, repeated or forged webhook therefore changes no run.
+- For webhooks, set the App's webhook URL to `https://<factory>/v1/webhooks/github`, its content type
+  to `application/json` and its secret to `FACTORY_WEBHOOKS_SECRET`, and subscribe it to pull
+  request, push and check run events. Without them the factory only looks every five minutes.
+- The App also needs write access to checks and actions.
+- A merge completes the run; a close without a merge stops it. Both apply in whatever state the run
+  is, for example while the agent fixes a failed check.
+- A failed check runs once more: GitHub Actions' failed jobs are run again by the factory, and for
+  another CI it comments on the pull request if GitHub does not let it ask. A second failure of the
+  same check on the same commit returns the run to the agent. Commit statuses are not read.
+- A commit that the factory did not make is shown on the run's page and in a comment on the pull
+  request, for the team to review.
+- No Git event starts a run.
+- Metrics: `kbi.factory.webhooks.received`, `kbi.factory.webhooks.rejected`.
+
+### Command line
+
+`kbi-factory-cli.jar` needs Java alone. A release leaves it in
+`deploy/local/.state/releases/`; a build leaves it in `target/`.
+
+```sh
+export KBI_FACTORY_URL=https://factory.example
+export KBI_FACTORY_TOKEN=...   # your access token, with your rights and no more
+java -jar kbi-factory-cli.jar start <project-id> --input <version>
+java -jar kbi-factory-cli.jar result <project-id> <run-id> merged
+java -jar kbi-factory-cli.jar result <project-id> <run-id> check-failed --check <name> --attempt <id>
+```
+
+It posts to the REST API, so the API's access checks apply: `POST .../runs/{run}/results` needs
+`DEVELOPER` or `ADMINISTRATOR`. A recorded failure counts once for each attempt; the second for one
+check returns the run. It exits with 0 when done, 1 when refused and 2 when misused.
 
 ## Artifacts and retention
 
@@ -341,6 +383,9 @@ storing, replacing, naming or deleting an artifact write one too.
 | `FACTORY_PUBLISH_PRIVATE_KEY` | The App's private key in PEM, as GitHub hands it out; a secret. `\n` may stand for a line break | none (needed with publishing) |
 | `FACTORY_PUBLISH_REPOSITORIES` | `projectName=owner/name` for each project that is published | empty |
 | `FACTORY_PUBLISH_API_URL` | GitHub's REST API | `https://api.github.com` |
+| `FACTORY_FEATURES_WEBHOOKS` | Whether a published run waits for its pull request's merge, with webhooks and CI results; needs `FACTORY_FEATURES_PUBLISH` | `false` |
+| `FACTORY_WEBHOOKS_SECRET` | The webhook secret of the GitHub App, 16 characters or more; a secret | none (needed with webhooks) |
+| `FACTORY_WEBHOOKS_CHECK_INTERVAL`, `_STALE_AFTER` | How often due pull requests are looked for, and how long after a look one is looked at again without a webhook; 10 minutes at most | `30s`, `5m` |
 | `SPRING_MAIL_HOST`, `_PORT`, `_USERNAME`, `_PASSWORD` | The mail server of the reminders | none (needed with code approval) |
 | `FACTORY_REMINDERS_FROM` | Sender of the reminders | `factory@localhost` |
 | `FACTORY_REMINDERS_AFTER`, `_EVERY` | Wait before the first reminder, and between reminders; 24 hours at most | `23h`, `24h` |

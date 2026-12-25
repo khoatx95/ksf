@@ -11,6 +11,12 @@ public interface PullRequestHost {
   /** The pull request of the branch into {@code main}, open or closed. */
   Optional<RemotePullRequest> pullRequest(RepositoryName repository, String branch);
 
+  /** The pull request with this number. */
+  Optional<RemotePullRequest> pullRequest(RepositoryName repository, int number);
+
+  /** Writes a comment on the pull request, for the team. */
+  void comment(RepositoryName repository, int number, String text);
+
   /** Opens a pull request, or returns the one the branch already has. */
   RemotePullRequest openPullRequest(RepositoryName repository, PullRequestCommand request);
 

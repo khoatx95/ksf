@@ -160,7 +160,11 @@ public final class ClaimService
     // The latest reason the work came back: a rejection, the verdict that the design is wrong
     // (PRD-011) or a conflict with main (PRD-012).
     String rejection =
-        Stream.of(RunEvent.REJECT, RunEvent.DESIGN_WRONG, RunEvent.PUBLISH_CONFLICT)
+        Stream.of(
+                RunEvent.REJECT,
+                RunEvent.DESIGN_WRONG,
+                RunEvent.PUBLISH_CONFLICT,
+                RunEvent.CHECKS_FAILED)
             .flatMap(event -> ports.runs().latest(run.id(), event).stream())
             .max(Comparator.comparingLong(RunTransition::number))
             .map(RunTransition::note)

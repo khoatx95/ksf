@@ -1,6 +1,6 @@
 # Settings shared by every environment; environments differ only through environment variables
 # (SPRING_DATASOURCE_*, SPRING_FLYWAY_*, FACTORY_SECURITY_*, FACTORY_FEATURES_*, FACTORY_STORAGE_*,
-# FACTORY_RUNS_*, FACTORY_SANDBOX_*, FACTORY_REMINDERS_*, FACTORY_PUBLISH_*, FACTORY_SUBMISSIONS_*,
+# FACTORY_RUNS_*, FACTORY_SANDBOX_*, FACTORY_REMINDERS_*, FACTORY_PUBLISH_*, FACTORY_WEBHOOKS_*, FACTORY_SUBMISSIONS_*,
 # FACTORY_MCP_*, FACTORY_IDENTITY_*, FACTORY_CONSOLE_*)
 # (DEC-013 K11 Q13c).
 spring:
@@ -127,6 +127,14 @@ factory:
     review: false
     code-approval: false
     publish: false
+    webhooks: false
+  webhooks:
+    # The shared secret comes from FACTORY_WEBHOOKS_SECRET (PRD-013). A lost or missed event is
+    # found by looking again after stale-after, which NFR-002 bounds to 15 minutes.
+    check-interval: 30s
+    stale-after: 5m
+    batch: 50
+    requests-per-minute: 600
   publish:
     # The App and its repositories come from FACTORY_PUBLISH_APP_ID, _PRIVATE_KEY (a secret) and
     # _REPOSITORIES, a comma-separated list of projectName=owner/name (PRD-012).

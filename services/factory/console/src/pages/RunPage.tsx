@@ -127,6 +127,12 @@ function Published({ publication }: { publication: Publication }) {
         )}
       </p>
       {publication.problem !== undefined && <blockquote>{publication.problem}</blockquote>}
+      {publication.unreviewedCommit !== undefined && (
+        <p role="alert">
+          Commit {publication.unreviewedCommit} was added after the code was approved. The team needs
+          to review it.
+        </p>
+      )}
     </>
   );
 }

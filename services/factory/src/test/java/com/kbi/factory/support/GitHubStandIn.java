@@ -32,9 +32,9 @@ import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The parts of GitHub's REST API that publishing calls: an App's installation tokens, each good for
- * the repositories it was asked for only, the Git database and pull requests. No request leaves the
- * machine, and no account or credential of GitHub is used.
+ * The parts of GitHub's REST API that the factory calls: an App's installation tokens, each good
+ * for the repositories it was asked for only, the Git database, pull requests and check runs. No
+ * request leaves the machine, and no account or credential of GitHub is used.
  */
 public final class GitHubStandIn {
 
@@ -50,6 +50,7 @@ public final class GitHubStandIn {
   private final List<Map<String, Object>> tokenRequests = new CopyOnWriteArrayList<>();
   private final AtomicInteger refusedPulls = new AtomicInteger();
   private final AtomicInteger lostAnswers = new AtomicInteger();
+  private final AtomicInteger checkIds = new AtomicInteger(1000);
 
   /** A commit: its tree, what it follows and its message. */
   private record Commit(String tree, List<String> parents, String message) {}
@@ -57,8 +58,22 @@ public final class GitHubStandIn {
   /** A file of a tree. */
   private record Entry(String blob, String mode) {}
 
-  /** A pull request of a branch. */
-  public record Pull(int number, String head, String title, String body, boolean open) {}
+  /**
+   * A pull request of a branch.
+   *
+   * @param ended the commit it had when it was merged or closed; empty while it is open
+   */
+  public record Pull(
+      int number,
+      String head,
+      String title,
+      String body,
+      boolean open,
+      boolean merged,
+      String ended) {}
+
+  /** A check run of a commit. */
+  private record Check(long id, String name, String app) {}
 
   private static final class Repository {
     final Map<String, String> blobs = new ConcurrentHashMap<>();
@@ -66,6 +81,9 @@ public final class GitHubStandIn {
     final Map<String, Commit> commits = new ConcurrentHashMap<>();
     final Map<String, String> branches = new ConcurrentHashMap<>();
     final List<Pull> pulls = new CopyOnWriteArrayList<>();
+    final Map<String, List<Check>> failedChecks = new ConcurrentHashMap<>();
+    final List<String> comments = new CopyOnWriteArrayList<>();
+    final List<String> reruns = new CopyOnWriteArrayList<>();
   }
 
   private record Answer(int status, Object body) {}
@@ -151,6 +169,43 @@ public final class GitHubStandIn {
   /** The pull requests of the repository. */
   public List<Pull> pulls(String name) {
     return List.copyOf(repository(name).pulls);
+  }
+
+  /** Merges or closes the pull request, as a person would. */
+  public synchronized void end(String name, int number, boolean merged) {
+    Repository repository = repository(name);
+    Pull pull = repository.pulls.get(number - 1);
+    repository.pulls.set(
+        number - 1,
+        new Pull(
+            number,
+            pull.head(),
+            pull.title(),
+            pull.body(),
+            false,
+            merged,
+            some(repository.branches.get(pull.head()))));
+  }
+
+  /**
+   * Has a check of the commit fail, run by {@code github-actions} in workflow run 77 or by another
+   * App.
+   */
+  public void failCheck(String name, String commit, String check, String app) {
+    repository(name)
+        .failedChecks
+        .computeIfAbsent(commit, unused -> new CopyOnWriteArrayList<>())
+        .add(new Check(checkIds.incrementAndGet(), check, app));
+  }
+
+  /** The paths that were asked to run again, such as {@code /actions/runs/77/rerun-failed-jobs}. */
+  public List<String> reruns(String name) {
+    return List.copyOf(repository(name).reruns);
+  }
+
+  /** The comments written on the repository's pull requests. */
+  public List<String> comments(String name) {
+    return List.copyOf(repository(name).comments);
   }
 
   /** The bodies of the requests for installation tokens. */
@@ -239,6 +294,20 @@ public final class GitHubStandIn {
   @SuppressWarnings("unchecked")
   private Answer api(
       Repository repository, String method, String path, String query, Map<String, Object> body) {
+    if (path.startsWith("/commits/") && path.endsWith("/check-runs")) {
+      return checks(repository, path.substring("/commits/".length(), path.lastIndexOf('/')));
+    }
+    if (path.startsWith("/issues/") && path.endsWith("/comments")) {
+      repository.comments.add(text(body, "body"));
+      return new Answer(201, Map.of("id", repository.comments.size()));
+    }
+    if (path.startsWith("/actions/runs/") || path.startsWith("/check-runs/")) {
+      repository.reruns.add(path);
+      // Only the App that made a check run may ask for it again.
+      return path.startsWith("/actions/")
+          ? new Answer(201, Map.of())
+          : new Answer(403, Map.of("message", "Resource not accessible by integration"));
+    }
     if (path.startsWith("/git/ref/heads/")) {
       String head = repository.branches.get(path.substring("/git/ref/heads/".length()));
       return head == null ? notFound() : new Answer(200, Map.of("object", Map.of("sha", head)));
@@ -286,12 +355,43 @@ public final class GitHubStandIn {
     if (path.startsWith("/pulls/")) {
       int number = Integer.parseInt(path.substring("/pulls/".length()));
       Pull pull = repository.pulls.get(number - 1);
+      if ("GET".equals(method)) {
+        return new Answer(200, described(repository, pull));
+      }
       repository.pulls.set(
           number - 1,
-          new Pull(number, pull.head(), text(body, "title"), text(body, "body"), pull.open()));
+          new Pull(
+              number,
+              pull.head(),
+              text(body, "title"),
+              text(body, "body"),
+              pull.open(),
+              pull.merged(),
+              pull.ended()));
       return new Answer(200, Map.of());
     }
     return notFound();
+  }
+
+  private static Answer checks(Repository repository, String commit) {
+    List<Map<String, Object>> runs =
+        repository.failedChecks.getOrDefault(commit, List.of()).stream()
+            .map(check ->
+                Map.of(
+                    "id",
+                    check.id(),
+                    "name",
+                    check.name(),
+                    "conclusion",
+                    "failure",
+                    "details_url",
+                    "https://github.test/actions/runs/77/job/" + check.id(),
+                    "html_url",
+                    "https://github.test/runs/" + check.id(),
+                    "app",
+                    Map.of("slug", check.app())))
+            .toList();
+    return new Answer(200, Map.of("total_count", runs.size(), "check_runs", runs));
   }
 
   private Answer listed(Repository repository, String tree) {
@@ -347,7 +447,7 @@ public final class GitHubStandIn {
         200,
         repository.pulls.stream()
             .filter(pull -> pull.head().equals(branch))
-            .map(GitHubStandIn::described)
+            .map(pull -> described(repository, pull))
             .toList());
   }
 
@@ -360,21 +460,29 @@ public final class GitHubStandIn {
       return unprocessable();
     }
     Pull pull =
-        new Pull(repository.pulls.size() + 1, head, text(body, "title"), text(body, "body"), true);
+        new Pull(
+            repository.pulls.size() + 1,
+            head,
+            text(body, "title"),
+            text(body, "body"),
+            true,
+            false,
+            "");
     repository.pulls.add(pull);
     return lostAnswers.getAndSet(0) > 0
         ? new Answer(502, Map.of("message", "Server error"))
-        : new Answer(201, described(pull));
+        : new Answer(201, described(repository, pull));
   }
 
-  private static Map<String, Object> described(Pull pull) {
-    return Map.of(
-        "number",
-        pull.number(),
-        "html_url",
-        "https://github.test/pull/" + pull.number(),
-        "state",
-        pull.open() ? "open" : "closed");
+  private static Map<String, Object> described(Repository repository, Pull pull) {
+    String head = pull.open() ? repository.branches.getOrDefault(pull.head(), "") : pull.ended();
+    Map<String, Object> described = new LinkedHashMap<>();
+    described.put("number", pull.number());
+    described.put("html_url", "https://github.test/pull/" + pull.number());
+    described.put("state", pull.open() ? "open" : "closed");
+    described.put("merged_at", pull.merged() ? "2026-12-25T10:00:00Z" : null);
+    described.put("head", Map.of("sha", head));
+    return described;
   }
 
   private Repository repository(String name) {

@@ -41,6 +41,30 @@ public final class GitHubPullRequests implements PullRequestHost {
   }
 
   @Override
+  public Optional<RemotePullRequest> pullRequest(RepositoryName repository, int number) {
+    return github.guarded(() ->
+        github
+            .request(repository, HttpMethod.GET, PULLS + "/" + number)
+            .exchange((sent, response) -> {
+              HttpStatusCode status = response.getStatusCode();
+              if (status.isSameCodeAs(HttpStatus.NOT_FOUND)) {
+                return Optional.<RemotePullRequest>empty();
+              }
+              GitHubJson.requireSuccess(status);
+              return Optional.of(pull(GitHubJson.required(response.bodyTo(GitHubJson.OBJECT))));
+            }));
+  }
+
+  @Override
+  public void comment(RepositoryName repository, int number, String text) {
+    github.guarded(() ->
+        github.post(
+            repository,
+            GitHubApi.REPOSITORY + "/issues/" + number + "/comments",
+            Map.of("body", text)));
+  }
+
+  @Override
   public RemotePullRequest openPullRequest(RepositoryName repository, PullRequestCommand request) {
     Map<String, Object> body =
         Map.of(
@@ -90,6 +114,10 @@ public final class GitHubPullRequests implements PullRequestHost {
       throw new IllegalStateException("GitHub named no pull request number");
     }
     return new RemotePullRequest(
-        number, GitHubJson.text(found, "html_url"), "open".equals(found.get("state")));
+        number,
+        GitHubJson.text(found, "html_url"),
+        "open".equals(found.get("state")),
+        found.get("merged_at") != null,
+        GitHubJson.text(GitHubJson.object(found, "head"), "sha"));
   }
 }

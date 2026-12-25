@@ -5,8 +5,11 @@ import com.kbi.factory.domain.model.RepositoryName;
 import java.util.Map;
 import java.util.Optional;
 
-/** The repository of each project that is published, by project name, as the operator set it. */
-public record PublishSettings(Map<ProjectName, RepositoryName> repositories) {
+/**
+ * How runs are published: the repository of each project, by project name, as the operator set it,
+ * and whether a published run waits for what becomes of its pull request (PRD-013).
+ */
+public record PublishSettings(Map<ProjectName, RepositoryName> repositories, boolean awaitsMerge) {
 
   /** Keeps its own copy. */
   public PublishSettings {

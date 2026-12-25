@@ -34,6 +34,8 @@ tags:
     description: What a person reads before deciding on a design, and the decision.
   - name: sandbox
     description: The internal API of the sandbox runner.
+  - name: webhooks
+    description: Word from the Git host.
   - name: passkeys
     description: The passkeys a person confirms decisions with.
 paths:
@@ -590,6 +592,92 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/projects/{projectId}/runs/{runId}/results:
+    parameters:
+      - $ref: '#/components/parameters/ProjectId'
+      - $ref: '#/components/parameters/RunId'
+    post:
+      tags: [runs]
+      operationId: recordResult
+      summary: Record a merge or CI result of a published run
+      description: >-
+        Developers and administrators of the project only. For results the factory cannot read itself
+        (PRD-013 FR-007). A merge completes the run, a close without one stops it, and a second
+        failure of a check sends it back to the agent. Present only with factory.features.webhooks.
+      x-idempotency: natural-key
+      x-idempotency-reason: >-
+        A run ends once, and a failure of a check counts once by its attempt.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordResultRequest'
+      responses:
+        '200':
+          description: Recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordedResult'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/webhooks/github:
+    post:
+      tags: [webhooks]
+      operationId: receiveGitHubWebhook
+      summary: Take a webhook of GitHub
+      description: >-
+        For GitHub only, authenticated by the signature of the body (PRD-013 FR-001). It only has the
+        factory look at the repository's pull requests again; it starts no run. Present only with
+        factory.features.webhooks.
+      security: []
+      x-idempotency: natural-key
+      x-idempotency-reason: The repository is looked at once however often it is named.
+      parameters:
+        - name: X-Hub-Signature-256
+          in: header
+          required: true
+          schema:
+            type: string
+            maxLength: 71
+          description: HMAC-SHA256 of the body with the webhook secret, as sha256=hex.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: GitHub's event; only repository.full_name is read.
+      responses:
+        '202':
+          description: Taken.
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
   /v1/projects/{projectId}/runs/{runId}/decision-challenges:
@@ -1190,8 +1278,18 @@ components:
             $ref: '#/components/schemas/Problem'
     TooLarge:
       description: >-
-        The request body is above 1 MiB for an input, 4 MiB for a build result, or 64 KiB for every
-        other request.
+        The request body is above 1 MiB for an input, 4 MiB for a build result, 512 KiB for a
+        webhook, or 64 KiB for every other request.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    TooManyRequests:
+      description: Too many requests from this address; try again after Retry-After.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
       content:
         application/problem+json:
           schema:
@@ -1632,6 +1730,7 @@ components:
         - FACTORY_RUNNING
         - WAITING_FOR_APPROVAL
         - PAUSED
+        - WAITING_FOR_MERGE
         - COMPLETED
         - STOPPED
     Run:
@@ -1961,9 +2060,42 @@ components:
           type: string
           maxLength: 4000
           description: Why publishing did not go on.
+        unreviewedCommit:
+          type: string
+          maxLength: 64
+          description: >-
+            A commit added to the branch after approval, which the team has to review (PRD-013).
         updatedAt:
           type: string
           format: date-time
+    RecordResultRequest:
+      type: object
+      required: [result]
+      additionalProperties: false
+      properties:
+        result:
+          type: string
+          enum: [MERGED, CLOSED, CHECK_FAILED]
+        check:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: The check that failed; with CHECK_FAILED only, and needed there.
+        attempt:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: '^[A-Za-z0-9._:/#-]+$'
+          description: >-
+            What tells this failure from another of the same check, such as the CI's build number;
+            with CHECK_FAILED only, and needed there.
+    RecordedResult:
+      type: object
+      required: [effect]
+      properties:
+        effect:
+          type: string
+          enum: [COMPLETED, STOPPED, RERUN_WANTED, RETURNED, NONE]
     Reminders:
       type: object
       required: [items]

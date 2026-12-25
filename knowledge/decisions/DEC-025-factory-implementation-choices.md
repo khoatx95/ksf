@@ -205,6 +205,20 @@ DEC-022's condition is met: `scripts/check-starter.py` shows PIT 1.30.2 with its
 | 012-8 | Until PRD-013 adds merge results, a run completes when its pull request is open | Leaving every run waiting for a result nothing sends |
 | 012-9 | Tested against a stand-in of GitHub's API; no App was created and no real repository was written | Using an account, which these instructions do not cover |
 
+### PRD-013: webhooks, CI results and the command line
+
+| ID | Choice | Alternatives |
+|---|---|---|
+| 013-1 | A webhook only marks its repository; the factory then reads pull requests and checks from GitHub, so duplicates, order and forged bodies change nothing and a lost event is found by the periodic look | Acting on the payload with an inbox of delivery IDs, which still needs the reads to recover lost events |
+| 013-2 | A published run waits in a new state `WAITING_FOR_MERGE`, only with the flag; a merge or close ends the run in any unfinished state (supersedes 012-8 with the flag on) | Completing at publish and reopening runs, which a finished run cannot |
+| 013-3 | A second failure is counted per check name and commit; the factory reruns GitHub Actions' failed jobs, and for another CI asks GitHub to and else comments, asking the team | Returning at once when a check cannot be rerun, which FR-004 does not allow |
+| 013-4 | Only check runs are read, not commit statuses | Reading both, which counts one CI twice |
+| 013-5 | A commit after approval is flagged on the run and commented once on the pull request; it pauses nothing | Stopping the run, which the team's review does not need |
+| 013-6 | The command line is a client of the REST API with the person's token from the environment, in a JDK-only jar built from the factory's module | A service of its own, with its gates and no work of its own; a token argument, which shell history keeps |
+| 013-7 | Recording a passed check is not offered: it would change nothing | An operation without effect |
+| 013-8 | The release copies the command line's jar out of the released image to `deploy/local/.state/releases/` | Publishing it to a package registry, which these instructions do not cover |
+| 013-9 | Tested against a stand-in of GitHub's API; no webhook was delivered by GitHub | Using an account, which these instructions do not cover |
+
 ## Trade-offs
 
 Going on without asking finishes the milestones sooner; a choice the owner rejects later has to be

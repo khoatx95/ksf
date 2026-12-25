@@ -21,7 +21,8 @@ Usage: python3 scripts/deliver-local.py <service>
    release was shown to handle (DEC-013 K32 Q3), and exits 1; the backup stays for a manual restore.
    A service with object storage (DEC-017) gets its bucket, its objects are backed up with the
    database (scripts/object_storage.py) and the restore drill restores both.
-7. Records the deployed and previous digest in deploy/local/.state/ and tags the commit
+7. Records the deployed and previous digest in deploy/local/.state/, copies the command line of a
+   service that has one to deploy/local/.state/releases/ and tags the commit
    `<service>-v<version>` in the local Git repository with an annotated tag that carries the
    release notes (scripts/changelog.py, DEC-013 K27); it pushes nothing.
 
@@ -102,6 +103,7 @@ SERVICES = {
                      "FACTORY_FEATURES_REVIEW": "true",
                      "FACTORY_FEATURES_CODE_APPROVAL": "true"},
         "sbom": "/app/META-INF/sbom/application.cdx.json",
+        "cli": "/app/kbi-factory-cli.jar",
         "health": "http://127.0.0.1:18100/actuator/health",
         "smoke": ["http://127.0.0.1:18100/actuator/health/readiness"],
         "database": {"container": "factory-db", "name": "factory", "owner": "factory",
@@ -423,6 +425,19 @@ def checked(name, status, output, refusal, say):
         say(f"  WARNING: {refusal.split(';')[0]} (DEC-012 warning mode)")
 
 
+def release_cli(sh, image, path, service, version):
+    """Copies the command line out of the released image (PRD-013 FR-007)."""
+    releases = REPO / "deploy/local/.state/releases"
+    releases.mkdir(parents=True, exist_ok=True)
+    jar = releases / f"{service}-cli-{version}.jar"
+    container = sh.run(["docker", "create", image]).stdout.strip()
+    try:
+        sh.run(["docker", "cp", f"{container}:{path}", str(jar)])
+    finally:
+        sh.run(["docker", "rm", container], check=False)
+    return jar
+
+
 def deliver(service, sh=None, say=print):
     sh = sh or Shell()
     if service not in SERVICES:
@@ -553,6 +568,8 @@ def deliver(service, sh=None, say=print):
 
     sh.save_state(service, {"current": image, "previous": previous, "version": version, "commit": commit,
                             "deployedAt": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+    if config.get("cli"):
+        say(f"- command line: {release_cli(sh, image, config['cli'], service, version)}")
     # An annotated tag carries the release notes from the commits (DEC-013 K27 Q1).
     release_notes = changelog.notes(release_version.commits_since(service, tag)) or "No releasable changes."
     sh.run(["git", "tag", "-a", "--cleanup=verbatim", f"{service}-v{version}", "-m", f"{service} {version}\n\n{release_notes}", commit])

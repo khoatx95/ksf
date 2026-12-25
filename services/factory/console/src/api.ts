@@ -119,6 +119,7 @@ export interface Publication {
   pullRequestNumber?: number;
   pullRequestUrl?: string;
   problem?: string;
+  unreviewedCommit?: string;
   updatedAt: string;
 }
 

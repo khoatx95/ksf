@@ -28,6 +28,8 @@ FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872
 COPY --from=build /jre /opt/java
 COPY --from=build /probe /probe
 COPY --from=build /repo/services/factory/target/factory-*.jar /app/application.jar
+# The command line of this release; delivery copies it out (PRD-013 FR-007).
+COPY --from=build /repo/services/factory/target/kbi-factory-cli.jar /app/kbi-factory-cli.jar
 # The SBOM that delivery attests (scripts/deliver-local.py).
 COPY --from=build /repo/services/factory/target/classes/META-INF/sbom/application.cdx.json /app/META-INF/sbom/application.cdx.json
 USER nonroot

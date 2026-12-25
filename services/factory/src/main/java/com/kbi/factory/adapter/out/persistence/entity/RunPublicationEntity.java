@@ -7,6 +7,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /** A row of {@code run_publication}, one for each run that began to publish. */
 @Entity
@@ -31,6 +32,10 @@ public class RunPublicationEntity {
   private String createdBy;
 
   private String updatedBy;
+
+  /** Written by the look at the pull request alone, never by publishing. */
+  @Column(insertable = false, updatable = false)
+  private @Nullable String unreviewedCommit;
 
   /** For JPA, which fills the fields after construction. */
   protected RunPublicationEntity() {
@@ -91,5 +96,9 @@ public class RunPublicationEntity {
 
   public String getUpdatedBy() {
     return updatedBy;
+  }
+
+  public @Nullable String getUnreviewedCommit() {
+    return unreviewedCommit;
   }
 }

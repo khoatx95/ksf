@@ -37,6 +37,9 @@ class WebConfig {
   /** No request of this API comes near this size, except the submission of an input. */
   private static final int MAX_REQUEST_BYTES = 64 * 1024;
 
+  /** GitHub sends the whole of a pull request with each event about it. */
+  private static final int MAX_WEBHOOK_BYTES = 512 * 1024;
+
   /** One part of a code submission (PRD-008 NFR-001). */
   private static final int MAX_CODE_PART_BYTES = 1024 * 1024;
 
@@ -114,6 +117,9 @@ class WebConfig {
             request -> {
               if (request.getRequestURI().startsWith("/mcp/")) {
                 return maxMcpBytes;
+              }
+              if (request.getRequestURI().startsWith("/v1/webhooks/")) {
+                return MAX_WEBHOOK_BYTES;
               }
               // Only the sandbox runner reaches these, after its token was checked.
               if (request.getRequestURI().startsWith("/v1/internal/sandbox/builds/")) {

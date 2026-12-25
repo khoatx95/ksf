@@ -253,6 +253,18 @@ after failed attempts usually means GitHub was unreachable or refused: look for 
 in the log, check that the App is installed on the repository with write access to contents, pull
 requests and workflows, then resume.
 
+A run that stays in `WAITING_FOR_MERGE` waits for its pull request to be merged or closed; it counts
+toward the project's limit of unfinished runs until then. If GitHub shows it merged and the run does
+not follow within ten minutes, look for `pull request look failed` in the log: GitHub may be
+unreachable, or the App may lack write access to checks or actions. A person can end it meanwhile
+with the command line (`result <project> <run> merged`) or stop it.
+
+To stop following pull requests, set `FACTORY_FEATURES_WEBHOOKS=false`: a newly published run
+completes at once. Runs already waiting stay so; stop them, or turn the flag on again.
+
+To rotate the webhook secret, set the new `FACTORY_WEBHOOKS_SECRET`, deploy, then enter it in the
+App's settings. Webhooks refused in between only delay a look by up to five minutes.
+
 To stop taking code, set `FACTORY_FEATURES_CODE_SUBMISSION=false`: stored code versions stay
 readable and incomplete uploads are still discarded.
 

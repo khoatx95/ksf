@@ -61,7 +61,7 @@ public final class PublicationStoreAdapter implements PublicationStore {
     transactions.executeWithoutResult(status -> publications.save(row));
   }
 
-  private static Publication toDomain(RunPublicationEntity row) {
+  static Publication toDomain(RunPublicationEntity row) {
     PublishedBranch branch = row.getBranch();
     PublishedOutcome outcome = row.getOutcome();
     Integer number = outcome.pullNumber();
@@ -79,6 +79,7 @@ public final class PublicationStoreAdapter implements PublicationStore {
             branch.baseCommit()),
         number == null || url == null ? null : new Publication.PullRequest(number, url),
         outcome.problem(),
+        row.getUnreviewedCommit(),
         row.getUpdatedAt());
   }
 }

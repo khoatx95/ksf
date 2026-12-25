@@ -71,7 +71,11 @@ class PublishConfig {
   }
 
   @Bean
-  GitHubApi gitHubApi(PublishProperties properties, ObservationRegistry observations, Clock clock) {
+  GitHubApi gitHubApi(
+      PublishProperties properties,
+      FeatureProperties features,
+      ObservationRegistry observations,
+      Clock clock) {
     String appId = properties.appId();
     String privateKey = properties.privateKey();
     if (appId == null || privateKey == null) {
@@ -104,7 +108,8 @@ class PublishConfig {
             .build(),
         breaker,
         GitHubAppKey.of(appId, privateKey),
-        clock);
+        clock,
+        features.webhooks() ? GitHubApi.FOLLOWING : GitHubApi.PUBLISHING);
   }
 
   @Bean
@@ -138,8 +143,13 @@ class PublishConfig {
 
   @Bean
   DeliveryWork publishStep(
-      PublishPorts ports, BuildPorts builds, PublishProperties properties, Clock clock) {
-    return new PublishStep(ports, builds, new PublishSettings(properties.mapping()), clock);
+      PublishPorts ports,
+      BuildPorts builds,
+      PublishProperties properties,
+      FeatureProperties features,
+      Clock clock) {
+    PublishSettings settings = new PublishSettings(properties.mapping(), features.webhooks());
+    return new PublishStep(ports, builds, settings, clock);
   }
 
   /** The delivery step publishes; every other step the stub ran stays as it was. */

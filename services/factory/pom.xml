@@ -263,6 +263,27 @@
         <configuration>
           <addDefaultExcludes>false</addDefaultExcludes>
         </configuration>
+        <!-- The command line, which needs the JDK alone, as a runnable jar of its own
+             (PRD-013 FR-007). Its name does not begin with the service's, which images copy. -->
+        <executions>
+          <execution>
+            <id>cli</id>
+            <goals><goal>jar</goal></goals>
+            <configuration>
+              <finalName>kbi-factory</finalName>
+              <classifier>cli</classifier>
+              <includes>
+                <include>com/kbi/factory/adapter/in/cli/*.class</include>
+                <include>com/kbi/factory/bootstrap/cli/*.class</include>
+              </includes>
+              <archive>
+                <manifest>
+                  <mainClass>com.kbi.factory.bootstrap.cli.FactoryCliMain</mainClass>
+                </manifest>
+              </archive>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
@@ -347,6 +368,9 @@
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
+        <configuration>
+          <mainClass>com.kbi.factory.bootstrap.FactoryApplication</mainClass>
+        </configuration>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>

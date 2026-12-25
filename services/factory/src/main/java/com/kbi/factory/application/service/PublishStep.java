@@ -137,7 +137,7 @@ public final class PublishStep implements DeliveryWork {
             held.published(
                 new Publication.PullRequest(pull.number(), pull.url()), clock.instant()));
     ports.metrics().completed();
-    return StepOutcome.passed(RunEvent.COMPLETE);
+    return StepOutcome.passed(settings.awaitsMerge() ? RunEvent.AWAIT_MERGE : RunEvent.COMPLETE);
   }
 
   private StepOutcome edited(Publication publication) {
