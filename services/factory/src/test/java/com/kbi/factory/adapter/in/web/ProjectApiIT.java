@@ -186,6 +186,17 @@ class ProjectApiIT extends ApiTest {
         .andExpect(status().isBadRequest());
   }
 
+  /** The database cannot store NUL, so it is the request that is wrong. */
+  @Test
+  void refusesSubjectWithTheNulCharacter() throws Exception {
+    String admin = unique("admin");
+    String id = createProject(admin);
+
+    putMembers(issuer.token(admin), id, members(0, admin, "a\\u0000b"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_MEMBERSHIP"));
+  }
+
   @Test
   @Tag("API-003")
   @Tag("ERR-001")

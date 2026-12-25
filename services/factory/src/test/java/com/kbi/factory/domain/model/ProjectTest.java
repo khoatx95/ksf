@@ -55,6 +55,8 @@ class ProjectTest {
         .isInstanceOf(InvalidMembershipException.class);
     assertThatThrownBy(() -> member("s".repeat(256), ProjectRole.DEVELOPER))
         .isInstanceOf(InvalidMembershipException.class);
+    assertThatThrownBy(() -> member("bo\0b", ProjectRole.DEVELOPER))
+        .isInstanceOf(InvalidMembershipException.class);
     assertThatThrownBy(() -> new Member("bob", Set.of()))
         .isInstanceOf(InvalidMembershipException.class);
   }

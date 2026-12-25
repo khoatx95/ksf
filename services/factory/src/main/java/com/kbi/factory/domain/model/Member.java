@@ -14,6 +14,9 @@ public record Member(String subject, Set<ProjectRole> roles) {
     if (subject.isBlank() || subject.length() > MAX_SUBJECT_LENGTH) {
       throw new InvalidMembershipException("A member needs a subject of 1 to 255 characters");
     }
+    if (subject.indexOf('\0') >= 0) {
+      throw new InvalidMembershipException("A member's subject cannot hold the NUL character");
+    }
     if (roles.isEmpty()) {
       throw new InvalidMembershipException("A member needs at least one role");
     }
