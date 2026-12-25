@@ -117,11 +117,11 @@ test_another_service_naming_the_database_is_denied if {
 
 socket := "/var/run/docker.sock:/var/run/docker.sock"
 
+# object.union merges nested objects, so the fixture's APP_ variables are removed first.
+runner(volumes) := {"services": {"sandbox-runner": object.union(object.remove(service, ["environment"]), {"volumes": volumes})}}
+
 test_sandbox_runner_mounts_the_engine_socket if {
-	count(compose.deny) == 0 with input as {"services": {"sandbox-runner": object.union(service, {
-		"volumes": [socket],
-		"environment": {},
-	})}}
+	count(compose.deny) == 0 with input as runner([socket])
 }
 
 test_no_other_service_mounts_the_engine_socket if {
@@ -130,9 +130,6 @@ test_no_other_service_mounts_the_engine_socket if {
 }
 
 test_sandbox_runner_mounts_no_other_host_path if {
-	some message in compose.deny with input as {"services": {"sandbox-runner": object.union(service, {
-		"volumes": ["/var/run:/var/run"],
-		"environment": {},
-	})}}
+	some message in compose.deny with input as runner(["/var/run:/var/run"])
 	contains(message, "mounts a host directory")
 }
