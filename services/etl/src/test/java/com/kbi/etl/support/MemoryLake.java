@@ -15,14 +15,24 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentSkipListMap;
 
 /** A lake in memory, whose clock the test sets. */
 public final class MemoryLake implements LakeStore {
 
-  private final Map<String, byte[]> objects = new ConcurrentSkipListMap<>();
-  private final Map<String, Instant> modified = new ConcurrentHashMap<>();
+  /** An object with its time, which others see together. */
+  private static final class Stored {
+
+    private final byte[] content;
+    private final Instant modifiedAt;
+
+    Stored(byte[] content, Instant modifiedAt) {
+      this.content = content;
+      this.modifiedAt = modifiedAt;
+    }
+  }
+
+  private final Map<String, Stored> objects = new ConcurrentSkipListMap<>();
   private final Clock clock;
 
   /** An empty lake. */
@@ -32,18 +42,13 @@ public final class MemoryLake implements LakeStore {
 
   @Override
   public LakeObject put(String key, byte[] content) {
-    objects.put(key, content);
-    modified.put(key, clock.instant());
+    objects.put(key, new Stored(content, clock.instant()));
     return describe(key, content);
   }
 
   @Override
   public boolean putNew(String key, byte[] content) {
-    if (objects.putIfAbsent(key, content) != null) {
-      return false;
-    }
-    modified.put(key, clock.instant());
-    return true;
+    return objects.putIfAbsent(key, new Stored(content, clock.instant())) == null;
   }
 
   @Override
@@ -60,7 +65,7 @@ public final class MemoryLake implements LakeStore {
 
   @Override
   public Optional<byte[]> read(String key) {
-    return Optional.ofNullable(objects.get(key));
+    return Optional.ofNullable(objects.get(key)).map(object -> object.content);
   }
 
   @Override
@@ -70,12 +75,11 @@ public final class MemoryLake implements LakeStore {
 
   @Override
   public List<StoredObject> objects(String prefix) {
-    return list(prefix).stream()
-        .map(key ->
+    return objects.entrySet().stream()
+        .filter(object -> object.getKey().startsWith(prefix))
+        .map(object ->
             new StoredObject(
-                key,
-                Objects.requireNonNull(objects.get(key)).length,
-                Objects.requireNonNull(modified.get(key))))
+                object.getKey(), object.getValue().content.length, object.getValue().modifiedAt))
         .toList();
   }
 
@@ -89,7 +93,7 @@ public final class MemoryLake implements LakeStore {
     for (String key : list(prefix)) {
       Path file = folder.resolve(key);
       Files.createDirectories(file.getParent());
-      Files.write(file, Objects.requireNonNull(objects.get(key)));
+      Files.write(file, Objects.requireNonNull(objects.get(key)).content);
     }
   }
 }
