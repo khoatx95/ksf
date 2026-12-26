@@ -1,64 +1,129 @@
 # Alerts of etl beside those of its objectives (slo-rules.yaml), written by hand. Tested by
-# alert-tests.yaml with scripts/check-slo.py; delivery loads them into Prometheus.
+# alert-tests.yaml with scripts/check-slo.py; delivery loads them into Prometheus. Alertmanager mails
+# them to the owner, by the label owner (PRD-023 FR-003). A mail leaves within 5 minutes: the service
+# looks every 30 seconds and sends its metrics every minute, and the rules are evaluated every 30 seconds.
 groups:
-  - name: etl-capture
+  - name: etl-quality
     rules:
-      # PRD-020 NFR-002: the slot keeps the log of the source database until the connector has read it.
-      - alert: EtlReplicationSlotGrows
-        expr: max by (source_name) (kbi_etl_cdc_slot_retained_bytes{job="kbi/etl"}) > 5e9
+      # PRD-023 AC-001. With severity blocking the data does not reach readers.
+      - alert: EtlDataRuleFailed
+        expr: max by (dataset_name, owner_name, rule_name, rule_severity) (kbi_etl_quality_rules_failed{job="kbi/etl",rule_name!="fresh"}) == 1
+        labels:
+          severity: ticket
+          dataset: "{{ $labels.dataset_name }}"
+          owner: "{{ $labels.owner_name }}"
+        annotations:
+          summary: The data of {{ $labels.dataset_name }} breaks its rule {{ $labels.rule_name }} ({{ $labels.rule_severity }}).
+          runbook: services/etl/RUNBOOK.md#a-data-rule-is-broken
+      # PRD-023 AC-002.
+      - alert: EtlDataStale
+        expr: max by (dataset_name, owner_name) (kbi_etl_quality_rules_failed{job="kbi/etl",rule_name="fresh"}) == 1
+        labels:
+          severity: ticket
+          dataset: "{{ $labels.dataset_name }}"
+          owner: "{{ $labels.owner_name }}"
+        annotations:
+          summary: No record of {{ $labels.dataset_name }} was received within its limit.
+          runbook: services/etl/RUNBOOK.md#data-is-stale
+      # PRD-021 AC-005 and PRD-023 FR-003; it ends with the next run that succeeds.
+      - alert: EtlJobFailed
+        expr: max by (dataset_name, owner_name, job_name) (kbi_etl_quality_jobs_failed{job="kbi/etl"}) == 1
+        labels:
+          severity: ticket
+          dataset: "{{ $labels.dataset_name }}"
+          owner: "{{ $labels.owner_name }}"
+        annotations:
+          summary: The last run of the job {{ $labels.job_name }} failed after all its attempts.
+          runbook: services/etl/RUNBOOK.md#a-job-fails
+      - alert: EtlEventsOverdue
+        expr: max by (dataset_name, owner_name, consumer_name) (kbi_etl_quality_events_overdue{job="kbi/etl"}) > 0
+        for: 1m
+        labels:
+          severity: ticket
+          dataset: "{{ $labels.dataset_name }}"
+          owner: "{{ $labels.owner_name }}"
+        annotations:
+          summary: Events of {{ $labels.dataset_name }} wait too long for the consumer {{ $labels.consumer_name }}.
+          runbook: services/etl/RUNBOOK.md#events-wait-too-long
+      - alert: EtlDeadLetters
+        expr: max by (dataset_name, owner_name) (kbi_etl_quality_dead_letters{job="kbi/etl"}) > 10
+        labels:
+          severity: ticket
+          dataset: "{{ $labels.dataset_name }}"
+          owner: "{{ $labels.owner_name }}"
+        annotations:
+          summary: More than 10 events of {{ $labels.dataset_name }} could not be processed in the last hour.
+          runbook: services/etl/RUNBOOK.md#work-with-dead-letters
+      - alert: EtlManifestMissing
+        expr: max by (dataset_name, owner_name, source_name) (kbi_etl_quality_manifests_missing{job="kbi/etl"}) == 1
+        labels:
+          severity: ticket
+          dataset: "{{ $labels.dataset_name }}"
+          owner: "{{ $labels.owner_name }}"
+        annotations:
+          summary: The last run of the source {{ $labels.source_name }} ended without its manifest in the lake.
+          runbook: services/etl/RUNBOOK.md#a-manifest-is-missing
+      # PRD-023 NFR-002 allows 14 days.
+      - alert: EtlErasureLate
+        expr: max (kbi_etl_quality_erasure_age_seconds{job="kbi/etl"}) > 12 * 86400
         labels:
           severity: page
           owner: etl
         annotations:
+          summary: A request to erase a person is open for {{ $value | humanizeDuration }}; the limit is 14 days.
+          runbook: services/etl/RUNBOOK.md#a-request-to-erase-a-person-is-late
+      # A round is an hour; a single failure is made up for by the next.
+      - alert: EtlDeletionFailed
+        expr: max by (store_name) (kbi_etl_quality_deletion_failed{job="kbi/etl"}) == 1
+        for: 3h
+        labels:
+          severity: ticket
+          owner: etl
+        annotations:
+          summary: The store {{ $labels.store_name }} was not cleaned in the last round.
+          runbook: services/etl/RUNBOOK.md#data-is-not-deleted
+  - name: etl-capture
+    rules:
+      # PRD-020 NFR-002: the slot keeps the log of the source database until the connector has read it.
+      - alert: EtlReplicationSlotGrows
+        expr: max by (dataset_name, owner_name, source_name) (kbi_etl_cdc_slot_retained_bytes{job="kbi/etl"}) > 5e9
+        labels:
+          severity: page
+          dataset: "{{ $labels.dataset_name }}"
+          owner: "{{ $labels.owner_name }}"
+        annotations:
           summary: The database of {{ $labels.source_name }} keeps {{ $value | humanize1024 }}B of its log for the capture.
           runbook: services/etl/RUNBOOK.md#a-replication-slot-grows
       - alert: EtlCaptureDown
-        expr: max by (source_name) (kbi_etl_cdc_down{job="kbi/etl"}) == 1
-        for: 10m
+        expr: max by (dataset_name, owner_name, source_name) (kbi_etl_cdc_down{job="kbi/etl"}) == 1
+        for: 2m
         labels:
           severity: ticket
-          owner: etl
+          dataset: "{{ $labels.dataset_name }}"
+          owner: "{{ $labels.owner_name }}"
         annotations:
-          summary: The source {{ $labels.source_name }} is registered but has not been captured for 10 minutes.
+          summary: The source {{ $labels.source_name }} is registered but has not been captured for 2 minutes.
           runbook: services/etl/RUNBOOK.md#a-source-is-not-captured
-  - name: etl-lakehouse
-    rules:
-      # PRD-021 AC-005: a run that used up its attempts, for example because a column changed its type.
-      - alert: EtlTransformFailed
-        expr: sum by (dataset_name) (increase(kbi_etl_lakehouse_runs_failed_total{job="kbi/etl"}[1h])) > 0
-        labels:
-          severity: ticket
-          owner: etl
-        annotations:
-          summary: The tables of {{ $labels.dataset_name }} are not up to date, because their transform failed.
-          runbook: services/etl/RUNBOOK.md#a-transform-fails
-      # PRD-021 AC-002: a file of a batch is not the one that its manifest names.
-      - alert: EtlBatchRefused
-        expr: sum by (dataset_name) (increase(kbi_etl_lakehouse_batches_refused_total{job="kbi/etl"}[1h])) > 0
-        labels:
-          severity: ticket
-          owner: etl
-        annotations:
-          summary: A batch of {{ $labels.dataset_name }} was not loaded, because a file does not match its manifest.
-          runbook: services/etl/RUNBOOK.md#a-batch-is-refused
   - name: etl-warehouse
     rules:
       # PRD-022 AC-003: the mart keeps its last version until a build passes its tests.
       - alert: EtlMartRefused
-        expr: max by (mart_name) (kbi_etl_warehouse_mart_refused{job="kbi/etl"}) == 1
+        expr: max by (mart_name, owner_name) (kbi_etl_warehouse_mart_refused{job="kbi/etl"}) == 1
         labels:
           severity: ticket
-          owner: etl
+          dataset: "{{ $labels.mart_name }}"
+          owner: "{{ $labels.owner_name }}"
         annotations:
-          summary: The mart {{ $labels.mart_name }} was not replaced by the last build, because a test failed.
+          summary: The mart {{ $labels.mart_name }} was not replaced by the last build, because a test or a rule of its data failed.
           runbook: services/etl/RUNBOOK.md#a-mart-is-refused
       # PRD-022 FR-005: the limit that the mart has in the dbt project.
       - alert: EtlMartOverdue
-        expr: max by (mart_name) (kbi_etl_warehouse_mart_overdue{job="kbi/etl"}) == 1
-        for: 5m
+        expr: max by (mart_name, owner_name) (kbi_etl_warehouse_mart_overdue{job="kbi/etl"}) == 1
+        for: 1m
         labels:
           severity: ticket
-          owner: etl
+          dataset: "{{ $labels.mart_name }}"
+          owner: "{{ $labels.owner_name }}"
         annotations:
           summary: The mart {{ $labels.mart_name }} is older than its limit.
           runbook: services/etl/RUNBOOK.md#a-mart-is-overdue

@@ -163,7 +163,8 @@ SERVICES = {
         "settings": {"ETL_FEATURES_SOURCE_REGISTRY": "true", "ETL_FEATURES_ORCHESTRATOR": "true",
                      "ETL_FEATURES_BATCH_EXTRACTION": "true", "ETL_FEATURES_EVENT_INGESTION": "true",
                      "ETL_FEATURES_STREAM_PROCESSING": "true", "ETL_FEATURES_CHANGE_CAPTURE": "true",
-                     "ETL_FEATURES_LAKEHOUSE": "true", "ETL_FEATURES_WAREHOUSE": "true"},
+                     "ETL_FEATURES_LAKEHOUSE": "true", "ETL_FEATURES_WAREHOUSE": "true",
+                     "ETL_FEATURES_DATA_QUALITY": "true"},
         # More containers of the same image, each with its own modules on (DEC-032 Q1).
         "containers": ["etl-extractor", "etl-ingest", "etl-stream", "etl-connect", "etl-transform",
                        "etl-spark", "etl-warehouse", "etl-dbt"],
@@ -196,7 +197,7 @@ SERVICES = {
             # Containers that answer some paths of the API, on ports of their own.
             "modules": [{"container": "etl-ingest", "port": "28121", "paths": "^/v1/events/"},
                         {"container": "etl-stream", "port": "28122", "paths": "^/v1/dead-letters/"},
-                        {"container": "etl-transform", "port": "28123", "paths": "^/v1/tables/"}],
+                        {"container": "etl-transform", "port": "28123", "paths": "^/v1/(tables/|quality-results|erasures)"}],
             # Credentials that the end-to-end tests need in the throwaway stack's Vault.
             "vault": {"container": "vault", "path": "etl/e2e/sender", "fields": ["signing_key", "key"]},
         },
@@ -206,6 +207,7 @@ PROJECT = "kbi-local"  # the Compose project name in deploy/local/compose.yaml
 # The PostgreSQL image of the databases, used to take and restore backups; the self-test keeps it in
 # step with deploy/local/compose.yaml.
 PROMETHEUS_IMAGE = "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06"
+ALERTMANAGER_IMAGE = "prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36"
 DATABASE_IMAGE = "postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73"
 BACKUPS_KEPT = 5
 COMMAND_TIMEOUT = 1800  # seconds; a Docker that stopped answering must not hang a run for hours
@@ -313,21 +315,33 @@ def prometheus_files():
     return files
 
 
-def provision_prometheus(sh, env, project=None):
-    """Copy Prometheus's files into its configuration volume, as a tar on stdin (no host mount), and
+def alertmanager_files():
+    """Whom Alertmanager mails, and what (PRD-023 FR-003)."""
+    return {name: (REPO / "deploy/local" / name).read_bytes() for name in ("alertmanager.yml", "alertmanager.tmpl")}
+
+
+def provision_monitoring(sh, env, project=None):
+    """Fill the configuration volumes of Prometheus and Alertmanager."""
+    provision(sh, env, "alertmanager", ALERTMANAGER_IMAGE, alertmanager_files(), project)
+    provision(sh, env, "prometheus", PROMETHEUS_IMAGE, prometheus_files(), project)
+
+
+def provision(sh, env, name, image, files, project):
+    """Copy the files into the container's configuration volume, as a tar on stdin (no host mount), and
     restart it so that it loads them."""
     buffer = io.BytesIO()
     with tarfile.open(fileobj=buffer, mode="w") as archive:
-        for path, data in sorted(prometheus_files().items()):
+        for path, data in sorted(files.items()):
             info = tarfile.TarInfo(path)
             info.size, info.mode = len(data), 0o444
             archive.addfile(info, io.BytesIO(data))
-    compose(sh, env, "create", "prometheus", project=project)
+    compose(sh, env, "create", name, project=project)
+    old = " ".join(sorted({f"/etc/{name}/{path.split('/')[0]}" for path in files}))
     sh.run(["docker", "run", "--rm", "-i", "--network", "none", "--entrypoint", "sh",
-            "-v", f"{project or PROJECT}_prometheus-config:/etc/prometheus", PROMETHEUS_IMAGE, "-c",
-            "rm -rf /etc/prometheus/rules /etc/prometheus/prometheus.yml && base64 -d | tar -x -C /etc/prometheus"],
+            "-v", f"{project or PROJECT}_{name}-config:/etc/{name}", image, "-c",
+            f"rm -rf {old} && base64 -d | tar -x -C /etc/{name}"],
            input=base64.b64encode(buffer.getvalue()).decode("ascii"))
-    compose(sh, env, "up", "-d", "--force-recreate", "--wait", "prometheus", project=project)
+    compose(sh, env, "up", "-d", "--force-recreate", "--wait", name, project=project)
 
 
 def ensure_secrets(sh, say):
@@ -642,8 +656,8 @@ def deliver(service, sh=None, say=print):
         checked(f"restore drill {service}", result.returncode, result.stdout,
                 f"backup {saved} failed its restore drill (scripts/restore-drill.py); nothing was deployed", say)
 
-    say("- metrics: Prometheus configuration and SLO rules")
-    provision_prometheus(sh, env)
+    say("- metrics: configuration of Prometheus and Alertmanager, SLO rules and alerts")
+    provision_monitoring(sh, env)
 
     say("- deploy by digest")
     env[config["image"]] = image

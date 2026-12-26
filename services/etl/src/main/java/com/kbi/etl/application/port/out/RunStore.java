@@ -31,6 +31,9 @@ public interface RunStore {
   /** The newest run of a job. */
   Optional<Run> latest(JobName job);
 
+  /** The newest run of each job that is not live any more. */
+  List<Run> latestFinished();
+
   /** Whether a run of the job already reads the other run. */
   boolean isRead(JobName reader, UUID input);
 

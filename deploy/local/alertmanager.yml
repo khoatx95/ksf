@@ -1,0 +1,28 @@
+# Alertmanager of the local deployment (PRD-023 FR-003, DEC-033 023-5): mails each alert to its owner.
+# Delivery copies this file and alertmanager.tmpl into the configuration volume. Mailpit catches every
+# mail, so nothing leaves this machine. For Slack, add a receiver with slack_configs whose
+# api_url_file is a secret, and a route with matchers for its owners.
+global:
+  smtp_smarthost: mailpit:1025
+  smtp_from: alerts@kbi.example
+  smtp_require_tls: false
+  # Prometheus sends each alert again every minute; one that is silent for so long has ended.
+  resolve_timeout: 5m
+templates:
+  - /etc/alertmanager/*.tmpl
+route:
+  receiver: owner
+  group_by: [alertname, dataset, owner]
+  # Together with the rules' own times, a mail leaves within 5 minutes (PRD-023 NFR-001).
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 12h
+receivers:
+  - name: owner
+    email_configs:
+      - to: '{{ template "kbi.to" . }}'
+        send_resolved: true
+        headers:
+          Subject: '{{ template "kbi.subject" . }}'
+        html: ""
+        text: '{{ template "kbi.text" . }}'

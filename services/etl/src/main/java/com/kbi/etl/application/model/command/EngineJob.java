@@ -2,6 +2,7 @@ package com.kbi.etl.application.model.command;
 
 import com.kbi.etl.domain.model.LakeColumn;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 /**
  * SQL over files of the lake (PRD-021 FR-006).
@@ -10,17 +11,26 @@ import java.util.List;
  *     _file} with the key of the file
  * @param steps intermediate results, which later SQL can read by their names
  * @param lists small results that come back
- * @param output the rows to write
+ * @param output the rows to write; null for a job that only asks
  * @param folder where new files go; it must not exist
  */
 public record EngineJob(
-    List<Table> tables, List<Query> steps, List<Query> lists, String output, String folder) {
+    List<Table> tables,
+    List<Query> steps,
+    List<Query> lists,
+    @Nullable String output,
+    String folder) {
 
   /** Copies the lists. */
   public EngineJob {
     tables = List.copyOf(tables);
     steps = List.copyOf(steps);
     lists = List.copyOf(lists);
+  }
+
+  /** A job that writes nothing. */
+  public static EngineJob question(List<Table> tables, List<Query> lists) {
+    return new EngineJob(tables, List.of(), lists, null, "");
   }
 
   /** Files that are read as one table; a column that a file lacks is null. */

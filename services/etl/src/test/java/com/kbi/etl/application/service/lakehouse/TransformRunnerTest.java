@@ -12,6 +12,7 @@ import com.kbi.etl.domain.model.DateRange;
 import com.kbi.etl.domain.model.LakeDataset;
 import com.kbi.etl.domain.model.Layer;
 import com.kbi.etl.domain.model.TableName;
+import com.kbi.etl.support.DataCares;
 import com.kbi.etl.support.Lakehouse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -248,7 +249,8 @@ class TransformRunnerTest {
         null,
         types,
         retired,
-        List.of());
+        List.of(),
+        DataCares.of("id", Map.of()));
   }
 
   @Test

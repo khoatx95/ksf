@@ -63,9 +63,8 @@ services:
       - services
 
   # Metrics of the services over OTLP, kept 30 days; evaluates the SLO rules that Sloth generates from
-  # services/<name>/slo.yaml (DEC-013 K38 Q2, Q3). UI on 127.0.0.1:19090. No Alertmanager: alerts are
-  # shown here, nobody is notified. Run it through scripts/deliver-local.py, which fills its
-  # configuration volume.
+  # services/<name>/slo.yaml (DEC-013 K38 Q2, Q3) and the services' own alerts. UI on 127.0.0.1:19090.
+  # Run it through scripts/deliver-local.py, which fills its configuration volume.
   prometheus:
     image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
     command:
@@ -97,6 +96,47 @@ services:
         limits:
           memory: 384m
           cpus: "0.5"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - services
+
+  # Mails the alerts of Prometheus to their owners (PRD-023 FR-003), whom Mailpit stands in for.
+  # Silences and what was sent are kept; UI on 127.0.0.1:19093.
+  alertmanager:
+    image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      # One instance; it looks for no others.
+      - --cluster.listen-address=
+    ports:
+      - "127.0.0.1:${ALERTMANAGER_PORT:-19093}:9093"
+    volumes:
+      - alertmanager-data:/alertmanager
+      # deploy/local/alertmanager.yml and .tmpl, copied in on stdin like the files of Prometheus.
+      - alertmanager-config:/etc/alertmanager:ro
+    depends_on:
+      # Mails wait while the mail server is down, so only its start is awaited.
+      mailpit:
+        condition: service_started
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9093/-/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+          cpus: "0.25"
     stop_grace_period: 30s
     restart: unless-stopped
     networks:
@@ -712,6 +752,9 @@ services:
       ETL_LAKE_SECRET_KEY: ${ETL_LAKE_SECRET_KEY}
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       ETL_FEATURES_WAREHOUSE: ${ETL_FEATURES_WAREHOUSE:-false}
+      ETL_FEATURES_DATA_QUALITY: ${ETL_FEATURES_DATA_QUALITY:-false}
+      # Off: retention and erasure only report, until the owner has seen a week of it (PRD-023).
+      ETL_DATA_QUALITY_DELETE: ${ETL_DATA_QUALITY_DELETE:-false}
       ETL_WAREHOUSE_URL: jdbc:postgresql://etl-warehouse:5432/warehouse
       ETL_WAREHOUSE_PASSWORDS_OWNER: ${ETL_WAREHOUSE_PASSWORD}
       ETL_WAREHOUSE_PASSWORDS_SINK: ${ETL_WAREHOUSE_SINK_PASSWORD}
@@ -1160,3 +1203,5 @@ volumes:
   kafka-data:
   kafka-config:
   prometheus-config:
+  alertmanager-data:
+  alertmanager-config:

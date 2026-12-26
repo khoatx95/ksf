@@ -39,8 +39,8 @@ public final class DeltaTables implements LakeTables {
   /** A checkpoint spares readers the log before it. */
   private static final int CHECKPOINT_INTERVAL = 10;
 
-  /** Kafka and the raw files forget sooner, so nothing is read again after this time. */
-  private static final Duration POSITION_RETENTION = Duration.ofDays(60);
+  /** As long as the audit trail, since the positions tell what a table was made of (PRD-023). */
+  private static final Duration POSITION_RETENTION = Duration.ofDays(400);
 
   private final LakeStore lake;
   private final JsonMapper json;
@@ -48,6 +48,7 @@ public final class DeltaTables implements LakeTables {
   private final DeltaLog log;
   private final DeltaActions actions;
   private final DeltaCheckpoints checkpoints;
+  private final DeltaStates states;
 
   /** Keeps tables in the lake, and uses the folder for checkpoints. */
   public DeltaTables(LakeStore lake, JsonMapper json, Clock clock, Path folder) {
@@ -57,6 +58,7 @@ public final class DeltaTables implements LakeTables {
     this.log = new DeltaLog(lake, json);
     this.actions = new DeltaActions(json);
     this.checkpoints = new DeltaCheckpoints(folder);
+    this.states = new DeltaStates(log, checkpoints, json);
   }
 
   @Override
@@ -64,41 +66,15 @@ public final class DeltaTables implements LakeTables {
     DeltaLog.Files files = log.files(table);
     return files.versions().isEmpty()
         ? Optional.empty()
-        : state(table, files, files.versions().last()).map(DeltaState::snapshot);
+        : states.at(table, files, files.versions().last()).map(DeltaState::snapshot);
   }
 
   @Override
   public Optional<TableSnapshot> find(TableName table, long version) {
     DeltaLog.Files files = log.files(table);
     return files.versions().contains(version)
-        ? state(table, files, version).map(DeltaState::snapshot)
+        ? states.at(table, files, version).map(DeltaState::snapshot)
         : Optional.empty();
-  }
-
-  /** The table at the version; empty when the log before it is gone. */
-  private Optional<DeltaState> state(TableName table, DeltaLog.Files files, long version) {
-    DeltaState state = new DeltaState(table, json);
-    Long checkpoint = files.checkpoints().floor(version);
-    long next = 0;
-    if (checkpoint != null) {
-      state.apply(
-          checkpoint,
-          checkpoints
-              .read(log.content(DeltaLog.key(table, checkpoint, DeltaLog.CHECKPOINT)))
-              .stream());
-      next = checkpoint + 1;
-      if (checkpoint == version) {
-        // The checkpoint does not tell when it was.
-        state.apply(version, log.lines(table, version).filter(line -> line.contains("commitInfo")));
-      }
-    }
-    for (long number = next; number <= version; number++) {
-      if (!files.versions().contains(number)) {
-        return Optional.empty();
-      }
-      state.apply(number, log.lines(table, number));
-    }
-    return Optional.of(state);
   }
 
   @Override
@@ -131,7 +107,12 @@ public final class DeltaTables implements LakeTables {
       if (!existing.contains(number)) {
         return snapshot.files();
       }
-      added.addAll(log.added(table, number));
+      for (DeltaLog.Added file : log.added(table, number)) {
+        String replaced = file.replaces();
+        if (replaced == null || added.contains(replaced)) {
+          added.add(file.path());
+        }
+      }
     }
     return snapshot.files().stream().filter(file -> added.contains(file.path())).toList();
   }
@@ -154,7 +135,10 @@ public final class DeltaTables implements LakeTables {
         .forEach((input, position) -> lines.add(actions.position(input, position, now)));
     change.removed().forEach(file -> lines.add(actions.remove(table, file.path(), now, true)));
     change.added().forEach(file -> lines.add(actions.add(table, file, now, true)));
-    long version = base == null ? 0 : base.version() + 1;
+    return write(table, base == null ? 0 : base.version() + 1, lines);
+  }
+
+  private boolean write(TableName table, long version, List<String> lines) {
     boolean first =
         lake.putNew(
             DeltaLog.key(table, version, ".json"),
@@ -165,11 +149,25 @@ public final class DeltaTables implements LakeTables {
     return first;
   }
 
+  @Override
+  public boolean replace(TableSnapshot base, Map<DataFile, List<DataFile>> files) {
+    TableName table = base.table();
+    long now = clock.millis();
+    List<String> lines = new ArrayList<>();
+    lines.add(actions.info("ERASE", now));
+    files.forEach((old, rest) -> {
+      lines.add(actions.remove(table, old.path(), now, false));
+      rest.forEach(file -> lines.add(actions.substitute(table, file, old.path(), now)));
+    });
+    return write(table, base.version() + 1, lines);
+  }
+
   /** The table is complete without the checkpoint, so a failure is not one of the change. */
   private void writeCheckpoint(TableName table, long version) {
     try {
       List<String> lines =
-          state(table, log.files(table), version)
+          states
+              .at(table, log.files(table), version)
               .orElseThrow()
               .checkpoint(actions, clock.instant().minus(POSITION_RETENTION));
       lake.put(DeltaLog.key(table, version, DeltaLog.CHECKPOINT), checkpoints.write(lines));
@@ -197,13 +195,13 @@ public final class DeltaTables implements LakeTables {
             .map(object -> DeltaLog.files(List.of(object)).checkpoints().first())
             .max(Comparator.naturalOrder())
             .orElse(0L);
-    Optional<DeltaState> oldest = state(table, files, kept);
+    Optional<DeltaState> oldest = states.at(table, files, kept);
     if (oldest.isEmpty()) {
       return;
     }
     Set<String> needed = new HashSet<>(oldest.get().paths());
     for (long version : files.versions().tailSet(kept, false)) {
-      needed.addAll(log.added(table, version));
+      log.added(table, version).forEach(file -> needed.add(file.path()));
     }
     String logFolder = table.folder() + DeltaLog.FOLDER;
     objects.stream()

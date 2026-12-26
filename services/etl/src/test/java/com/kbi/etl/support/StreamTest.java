@@ -1,6 +1,9 @@
 package com.kbi.etl.support;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.file.Path;
 import java.time.Duration;
@@ -49,5 +52,32 @@ public abstract class StreamTest extends EventTest {
         .until(
             () -> kafka.records("etl.raw-" + dataset + ".v1.dlt", source),
             letters -> letters.size() >= expected);
+  }
+
+  /** Runs a job that needs no source, and returns the run when it ended. */
+  protected JsonNode ran(String job, String kind, String options) throws Exception {
+    putJson(
+            admin(),
+            "/v1/jobs/" + job,
+            "{\"version\":0,\"kind\":\""
+                + kind
+                + "\",\"options\":"
+                + options
+                + ",\"schedule\":\"0 * * * *\",\"enabled\":true}")
+        .andExpect(result ->
+            // The second time it is there already.
+            assertThat(result.getResponse().getStatus()).isIn(200, 409));
+    String id =
+        body(postJson(operator(), "/v1/jobs/" + job + "/runs", "{}")
+                .andExpect(status().isCreated())
+                .andReturn())
+            .get("id")
+            .asString();
+    await()
+        .atMost(Duration.ofMinutes(2))
+        .pollInterval(Duration.ofMillis(200))
+        .untilAsserted(() ->
+            getPath(reader(), "/v1/runs/" + id).andExpect(jsonPath("$.run.finishedAt").exists()));
+    return body(getPath(reader(), "/v1/runs/" + id).andReturn()).get("run");
   }
 }

@@ -57,6 +57,8 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -89,12 +91,15 @@ public final class Lakehouse {
   public final DeltaTables tables;
   public final TransformEngine engine;
   public final LakehousePorts ports;
+  public final LoadPorts inputs;
+  public final MemoryQuality quality = new MemoryQuality();
 
   private final JsonMapper json = JsonMapper.builder().build();
   private final JacksonExtractionDocuments documents = new JacksonExtractionDocuments(json);
   private final MemorySources sources;
   private final MemorySchemas schemas;
   private final Path folder;
+  private final LocalDate started;
   private final TopicContract contract;
   private final Map<DatasetName, Long> offsets = new HashMap<>();
   private final EventArchiver archiver;
@@ -102,7 +107,7 @@ public final class Lakehouse {
 
   /** Uses the folder for copies of files. */
   public Lakehouse(Path folder, LakeDataset... own) throws IOException {
-    this(folder, new MutableClock(), new MemorySources(), new MemorySchemas(), null, own);
+    this(folder, new MutableClock(), new MemorySources(), new MemorySchemas(), null, false, own);
   }
 
   private Lakehouse(
@@ -111,10 +116,12 @@ public final class Lakehouse {
       MemorySources sources,
       MemorySchemas schemas,
       @Nullable MemoryLake existing,
+      boolean isBlocking,
       LakeDataset... own)
       throws IOException {
     this.folder = folder;
     this.clock = clock;
+    this.started = LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC);
     this.sources = sources;
     this.schemas = schemas;
     this.lake = existing == null ? new MemoryLake(clock) : existing;
@@ -135,23 +142,31 @@ public final class Lakehouse {
             tables,
             () -> design,
             new DuckDbBronzeFiles(folder, "256MB"),
-            new MicrometerLakehouseMetrics(meters, List.of()));
+            new MicrometerLakehouseMetrics(meters, List.of()),
+            quality);
     this.contract = new AsyncApiTopics(new ClassPathResource("contract/asyncapi.yaml"), json);
     this.archiver =
         new EventArchiver(
             ports, contract, new JacksonEventFormats(), new JsonSchemaChecks(), clock);
+    this.inputs = new LoadPorts(sources, schemas, documents, new JsonSchemaColumns(json));
     this.runner =
         new TransformRunner(
             ports,
-            new LoadPorts(sources, schemas, documents, new JsonSchemaColumns(json)),
+            inputs,
             contract,
             dataset -> engine,
-            new TransformRunner.Settings(3, Duration.ofDays(8), clock));
+            new TransformRunner.Settings(3, Duration.ofDays(8), isBlocking, clock));
+  }
+
+  /** The same with rules that keep data from readers. */
+  public static Lakehouse blocking(Path folder, LakeDataset... own) throws IOException {
+    return new Lakehouse(
+        folder, new MutableClock(), new MemorySources(), new MemorySchemas(), null, true, own);
   }
 
   /** The same lake and sources with another reviewed file. */
   public Lakehouse with(LakeDataset changed) throws IOException {
-    return new Lakehouse(folder, clock, sources, schemas, lake, changed);
+    return new Lakehouse(folder, clock, sources, schemas, lake, false, changed);
   }
 
   /** An operator. */
@@ -161,7 +176,12 @@ public final class Lakehouse {
 
   /** An audit trail that nobody reads. */
   public static AuditPorts audit() {
-    return new AuditPorts(new NoAudit(), event -> {}, () -> "", Clock.systemUTC());
+    return audit(Clock.systemUTC());
+  }
+
+  /** The same with the clock. */
+  public static AuditPorts audit(Clock clock) {
+    return new AuditPorts(new NoAudit(), event -> {}, () -> "", clock);
   }
 
   /** Archives an event as if it was the next one of its topic. */
@@ -248,7 +268,7 @@ public final class Lakehouse {
 
   /** Where the files of a run are. */
   public String folder(String source, UUID run) {
-    return "raw/source=" + source + "/dt=2026-12-26/run_id=" + run + "/";
+    return "raw/source=" + source + "/dt=" + started + "/run_id=" + run + "/";
   }
 
   /** Stores the manifest, which completes the run. */

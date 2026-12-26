@@ -4,6 +4,13 @@ owner: "@khoatx95"
 description: The latest state of each order of the synthetic shop.
 key: [orderId]
 latest-by: occurredAt
+# Checked after each load (PRD-023). A blocking rule that is not met keeps the gold tables and the marts as
+# they are, a warning only tells the owner.
+quality:
+  fresh: {severity: warning, within: 24h}
+  rows: {severity: blocking, at-least: 1}
+  unique: {severity: blocking}
+  required: {severity: blocking, columns: [orderId, status, amountCents, currency, occurredAt]}
 gold:
   order-totals:
     # Loaded into the warehouse, where the mart orders_by_day reads it (PRD-022).

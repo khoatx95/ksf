@@ -19,6 +19,9 @@ public interface TransformEngine {
   /** The name of the type. */
   String type(ColumnType type);
 
+  /** The time as whole seconds since 1970. */
+  String seconds(String time);
+
   /** Runs the job; its files are durable when this returns, and no table has them yet. */
   EngineResult run(EngineJob job);
 }

@@ -104,6 +104,8 @@ etl:
     change-capture: false
     lakehouse: false
     warehouse: false
+    # Off: the quality rules only report, nothing is held back or deleted (PRD-023).
+    data-quality: false
   sources:
     # The hosts that sources may use (PRD-015 FR-005): ETL_SOURCES_ALLOWED_HOSTS, a comma-separated
     # list of names or *.example.com. An exact name may lead to a private address; a wildcard not.
@@ -173,6 +175,17 @@ etl:
     # A longer query of a reader is stopped (NFR-003), at the latest one interval later.
     query-limit: 60s
     check-interval: 10s
+  data-quality:
+    # An alert is sent within 5 minutes (PRD-023 NFR-001); this is a part of them.
+    check-interval: 30s
+    # Off: retention and erasure only report what they would delete, as in the first week.
+    delete: false
+    # Received records in files, tables and the warehouse; Kafka has its own times (NFR-004).
+    retention: 30d
+    expire-interval: 1h
+    # A new request is searched for within this time, and then once each search-interval.
+    erase-interval: 1m
+    search-interval: 1d
   vault:
     # The address and the AppRole come from ETL_VAULT_URL, _ROLE_ID and _SECRET_ID.
     mount: secret

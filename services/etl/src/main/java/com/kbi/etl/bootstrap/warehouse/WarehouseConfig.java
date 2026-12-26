@@ -7,10 +7,12 @@ import com.kbi.etl.adapter.out.metrics.MicrometerWarehouseMetrics;
 import com.kbi.etl.adapter.out.persistence.GoldExport;
 import com.kbi.etl.adapter.out.persistence.MartStoreAdapter;
 import com.kbi.etl.adapter.out.persistence.PostgresWarehouse;
+import com.kbi.etl.adapter.out.persistence.PostgresWarehouseCleaner;
 import com.kbi.etl.adapter.out.persistence.WarehouseSetup;
 import com.kbi.etl.application.port.out.LakeStore;
 import com.kbi.etl.application.port.out.MartStore;
 import com.kbi.etl.application.port.out.TopicContract;
+import com.kbi.etl.application.service.deletion.WarehouseKeeper;
 import com.kbi.etl.application.service.ports.LakehousePorts;
 import com.kbi.etl.application.service.ports.WarehousePorts;
 import com.kbi.etl.application.service.warehouse.CleanEventLoader;
@@ -18,6 +20,8 @@ import com.kbi.etl.application.service.warehouse.MartRunner;
 import com.kbi.etl.application.service.warehouse.WarehouseWatch;
 import com.kbi.etl.bootstrap.HttpClients;
 import com.kbi.etl.bootstrap.lakehouse.LakehouseProperties;
+import com.kbi.etl.bootstrap.properties.FeatureProperties;
+import com.kbi.etl.bootstrap.quality.QualityProperties;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -31,6 +35,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProp
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
@@ -109,8 +114,30 @@ class WarehouseConfig {
   }
 
   @Bean
-  MartRunner martRunner(WarehousePorts ports, LakehousePorts lakehouse, Clock clock) {
-    return new MartRunner(ports, lakehouse.tables(), lakehouse.design(), clock);
+  MartRunner martRunner(
+      WarehousePorts ports, LakehousePorts lakehouse, FeatureProperties features, Clock clock) {
+    return new MartRunner(
+        ports,
+        lakehouse.tables(),
+        lakehouse.design(),
+        lakehouse.quality(),
+        new MartRunner.Settings(features.dataQuality(), clock));
+  }
+
+  /** After the lake, whose gold tables it copies. */
+  @Bean
+  @Order(3)
+  @ConditionalOnBooleanProperty("etl.features.data-quality")
+  WarehouseKeeper warehouseKeeper(
+      WarehouseDatabase database,
+      MartStore marts,
+      LakehousePorts lakehouse,
+      QualityProperties properties) {
+    return new WarehouseKeeper(
+        new PostgresWarehouseCleaner(database.pool()),
+        marts,
+        lakehouse.design(),
+        properties.retention());
   }
 
   @Bean
@@ -140,6 +167,8 @@ class WarehouseConfig {
     settings.put(ConsumerConfig.METADATA_MAX_AGE_CONFIG, 30_000);
     ContainerProperties topics = new ContainerProperties(reader.topics().toArray(String[]::new));
     topics.setGroupId("etl-warehouse");
+    // Else the mark at the end of a transaction would count as an event that nobody took.
+    topics.setFixTxOffsets(true);
     topics.setMessageListener(reader);
     topics.setAckMode(ContainerProperties.AckMode.BATCH);
     ConcurrentMessageListenerContainer<String, String> container =

@@ -13,6 +13,7 @@ import org.jspecify.annotations.Nullable;
  *     one received last
  * @param types types that differ from those of the schema
  * @param retired columns that the sources may leave out from now on
+ * @param care the quality that its owner promises, and whom it is about (PRD-023)
  */
 public record LakeDataset(
     DatasetName name,
@@ -22,7 +23,8 @@ public record LakeDataset(
     @Nullable String latestBy,
     Map<String, ColumnType> types,
     Set<String> retired,
-    List<GoldTable> gold) {
+    List<GoldTable> gold,
+    DataCare care) {
 
   /** Copies the lists. */
   public LakeDataset {

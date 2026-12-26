@@ -20,7 +20,7 @@ workspace "KBI software factory" "The services the factory builds and how they r
             etlIngest = container "etl ingest" "Takes webhooks, clickstream events and MQTT messages (PRD-018)." "Java 21, Spring Boot; the image of etl" "Service"
             etlStream = container "etl stream" "Turns raw events into clean ones and sets aside the others (PRD-019)." "Java 21, Spring Boot, Kafka Streams; the image of etl" "Service"
             etlConnect = container "etl connect" "Follows the changes in registered databases and mirrors streams of partners, with reviewed connectors only (PRD-020)." "Kafka Connect 4.4, Debezium 3.8" "Infrastructure"
-            etlTransform = container "etl transform" "Keeps raw events in the lake and turns them and the batches into typed tables (PRD-021); loads the warehouse (PRD-022)." "Java 21, Spring Boot, DuckDB; the image of etl" "Service"
+            etlTransform = container "etl transform" "Keeps raw events in the lake and turns them and the batches into typed tables (PRD-021); loads the warehouse (PRD-022); checks the data and deletes what expired (PRD-023)." "Java 21, Spring Boot, DuckDB; the image of etl" "Service"
             etlSpark = container "etl spark" "Transforms the datasets that are assigned to it (PRD-021)." "Java 21, Spark 4.3 in one process" "Service"
             etlDbt = container "etl dbt" "Builds and tests the marts, and publishes those that pass (PRD-022)." "Python 3.13, dbt 1.12" "Service"
             etlWarehouse = container "etl warehouse" "Clean events, copies of gold tables and the marts; readers see only the marts (PRD-022)." "PostgreSQL 17" "Database"
@@ -33,6 +33,7 @@ workspace "KBI software factory" "The services the factory builds and how they r
             kafka = container "Kafka" "Carries the services' events; one KRaft node, no authentication until a hosted environment exists (DEC-010 Q5, Q7)." "Apache Kafka 4.4" "Infrastructure"
             jaeger = container "Jaeger" "Collects and shows the services' traces (DEC-013 K26 Q3)." "Jaeger 2" "Infrastructure"
             prometheus = container "Prometheus" "Receives the services' metrics over OTLP and evaluates their SLO rules (DEC-013 K38 Q2)." "Prometheus 3" "Infrastructure"
+            alertmanager = container "Alertmanager" "Mails alerts to the owners of the data and tells them when one is over (PRD-023)." "Alertmanager 0.35" "Infrastructure"
             registry = container "Local registry" "Holds the signed images that delivery deploys by digest (DEC-013 K24 Q3)." "OCI registry" "Infrastructure"
         }
 
@@ -72,7 +73,7 @@ workspace "KBI software factory" "The services the factory builds and how they r
         etlStream -> keycloak "Fetches the token signing keys" "JWKS over HTTP"
         etlStream -> jaeger "Sends traces" "OTLP"
         etlStream -> prometheus "Sends metrics" "OTLP"
-        developer -> etlTransform "Reads the versions of tables and restores them" "HTTPS API, plain HTTP on this machine"
+        developer -> etlTransform "Restores tables, asks for the erasure of a person" "HTTPS API, plain HTTP on this machine"
         etlTransform -> kafka "Reads raw events" "Kafka protocol"
         etlTransform -> etlLake "Stores events, reads batches, writes tables" "S3 API"
         etlTransform -> etlSpark "Gives it files and SQL" "HTTP API, password"
@@ -84,6 +85,7 @@ workspace "KBI software factory" "The services the factory builds and how they r
         etlTransform -> keycloak "Fetches the token signing keys" "JWKS over HTTP"
         etlTransform -> jaeger "Sends traces" "OTLP"
         etlTransform -> prometheus "Sends metrics" "OTLP"
+        prometheus -> alertmanager "Sends alerts" "HTTP API"
         schemaRegistry -> kafka "Keeps the schemas" "Kafka protocol"
         keycloak -> keycloakDb "Reads and writes" "JDBC"
         sandbox-runner -> factory "Takes builds and reports their verdicts" "HTTPS API, plain HTTP on this machine"

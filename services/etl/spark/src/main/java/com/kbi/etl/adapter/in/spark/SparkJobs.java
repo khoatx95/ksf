@@ -51,7 +51,11 @@ public final class SparkJobs {
       }
       Map<String, List<List<String>>> lists = new HashMap<>();
       job.lists().forEach(list -> lists.put(list.name(), rows(session.sql(list.sql()))));
-      return new SparkJob.Result(lists, write(session, job.output()));
+      List<SparkJob.NewFile> written = new ArrayList<>();
+      for (SparkJob.Output output : job.outputs()) {
+        written.addAll(write(session, output));
+      }
+      return new SparkJob.Result(lists, written);
     } finally {
       kept.forEach(Dataset::unpersist);
     }

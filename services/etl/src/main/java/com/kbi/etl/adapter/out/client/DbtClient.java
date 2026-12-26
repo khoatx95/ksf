@@ -3,8 +3,12 @@ package com.kbi.etl.adapter.out.client;
 import com.kbi.etl.application.model.result.MartResult;
 import com.kbi.etl.application.port.out.MartBuilder;
 import com.kbi.etl.domain.exception.StepFailedException;
+import com.kbi.etl.domain.model.DatasetName;
 import java.time.Duration;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
@@ -14,7 +18,12 @@ public final class DbtClient implements MartBuilder {
   private record Build(List<Mart> marts) {}
 
   private record Mart(
-      String name, String owner, long refreshedWithinHours, List<String> failures, long rows) {}
+      String name,
+      String owner,
+      long refreshedWithinHours,
+      List<String> failures,
+      long rows,
+      boolean held) {}
 
   private final RestClient http;
 
@@ -24,10 +33,22 @@ public final class DbtClient implements MartBuilder {
   }
 
   @Override
-  public List<MartResult> build() {
+  public List<MartResult> build(Set<DatasetName> held) {
+    // As text its length is known, and the server of dbt reads nothing that comes in chunks.
+    String request =
+        held.stream()
+            .map(dataset -> "\"" + dataset.value() + "\"")
+            .sorted()
+            .collect(Collectors.joining(",", "{\"held\":[", "]}"));
     Build build;
     try {
-      build = http.post().uri("/builds").retrieve().body(Build.class);
+      build =
+          http.post()
+              .uri("/builds")
+              .contentType(MediaType.APPLICATION_JSON)
+              .body(request)
+              .retrieve()
+              .body(Build.class);
     } catch (RestClientException e) {
       throw new StepFailedException("The marts cannot be built; the log of dbt tells why", e);
     }
@@ -41,7 +62,8 @@ public final class DbtClient implements MartBuilder {
                 mart.owner(),
                 Duration.ofHours(mart.refreshedWithinHours()),
                 mart.failures(),
-                mart.rows()))
+                mart.rows(),
+                mart.held()))
         .toList();
   }
 }

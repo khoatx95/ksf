@@ -191,12 +191,12 @@ class CaptureServiceTest {
   private final class RecordedMetrics implements CaptureMetrics {
 
     @Override
-    public void down(SourceName source, boolean isDown) {
+    public void down(Source source, boolean isDown) {
       metrics.add("down " + isDown);
     }
 
     @Override
-    public void retained(SourceName source, long bytes) {
+    public void retained(Source source, long bytes) {
       metrics.add("retained " + bytes);
     }
   }

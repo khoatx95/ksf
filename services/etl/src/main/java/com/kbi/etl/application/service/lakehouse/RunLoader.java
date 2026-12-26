@@ -5,13 +5,18 @@ import com.kbi.etl.application.model.result.BronzeRecord;
 import com.kbi.etl.application.model.result.DataFile;
 import com.kbi.etl.application.model.result.ExtractionManifest;
 import com.kbi.etl.application.model.result.LakePart;
+import com.kbi.etl.application.model.result.RuleResult;
+import com.kbi.etl.application.model.result.TableInput;
 import com.kbi.etl.application.model.result.TableSnapshot;
+import com.kbi.etl.application.port.out.TransformEngine;
 import com.kbi.etl.application.service.ports.LakehousePorts;
 import com.kbi.etl.application.service.ports.LoadPorts;
 import com.kbi.etl.domain.exception.StepFailedException;
 import com.kbi.etl.domain.model.DatasetName;
 import com.kbi.etl.domain.model.LakeColumn;
 import com.kbi.etl.domain.model.LakeDataset;
+import com.kbi.etl.domain.model.QualityRule.Kind;
+import com.kbi.etl.domain.model.QualityRule.Severity;
 import com.kbi.etl.domain.model.Source;
 import com.kbi.etl.domain.model.SourceName;
 import java.io.BufferedReader;
@@ -28,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.GZIPInputStream;
@@ -36,30 +42,66 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Loads finished runs of the extractor (PRD-021 FR-002). A run without a manifest is not finished,
- * and one whose files do not match the manifest is reported and left out.
+ * and one whose files do not match the manifest is reported and left out, as is one with a key more
+ * than once (PRD-023 FR-002).
  */
 final class RunLoader {
 
   private static final Logger LOG = LoggerFactory.getLogger(RunLoader.class);
-  private static final String MANIFEST = "/_manifest.json";
+  private static final String MANIFEST = "/" + ExtractionManifest.NAME;
   private static final Pattern RUN = Pattern.compile("/run_id=([0-9a-f-]{36})/");
   private static final int PAGE = 100;
+
+  /** Notes whether the latest run of a source had a key more than once. */
+  private static final String REPEATS = "repeats/";
+
+  private record StoredRun(ExtractionManifest manifest, List<DataFile> files) {}
 
   private record FinishedRun(String folder, ExtractionManifest manifest) {}
 
   private final LakehousePorts ports;
   private final LoadPorts inputs;
   private final BronzeTable bronze;
+  private final QualityCheck quality;
 
-  RunLoader(LakehousePorts ports, LoadPorts inputs) {
+  RunLoader(LakehousePorts ports, LoadPorts inputs, QualityCheck quality) {
+    this.quality = quality;
     this.ports = ports;
     this.inputs = inputs;
     this.bronze = new BronzeTable(ports);
   }
 
   /** Loads the runs of the dataset that its table does not have yet, the oldest first. */
-  void load(LakeDataset dataset) {
-    Set<String> loaded =
+  void load(LakeDataset dataset, TransformEngine engine) {
+    List<FinishedRun> runs = missing(dataset);
+    List<StoredRun> stored = runs.stream().flatMap(run -> store(dataset, run).stream()).toList();
+    Set<UUID> repeating =
+        quality.repeating(
+            dataset, engine, stored.stream().flatMap(run -> run.files().stream()).toList());
+    stored.forEach(run -> add(dataset, run, repeating.contains(run.manifest().runId())));
+    Map<String, Long> positions =
+        ports.tables().find(dataset.bronze()).map(TableSnapshot::positions).orElse(Map.of());
+    boolean isRepeating =
+        positions.entrySet().stream()
+            .anyMatch(position -> position.getKey().startsWith(REPEATS) && position.getValue() > 0);
+    ports
+        .quality()
+        .record(
+            List.of(
+                quality.ofRun(
+                    dataset,
+                    RuleResult.COMPLETE_RUN,
+                    Severity.BLOCKING,
+                    stored.size() == runs.size()),
+                quality.ofRun(
+                    dataset,
+                    RuleResult.UNIQUE_IN_RUN,
+                    dataset.care().rule(Kind.UNIQUE).severity(),
+                    !isRepeating)));
+  }
+
+  private List<FinishedRun> missing(LakeDataset dataset) {
+    Set<String> known =
         ports
             .tables()
             .find(dataset.bronze())
@@ -69,19 +111,17 @@ final class RunLoader {
     for (SourceName source : sources(dataset.name())) {
       for (String key : ports.lake().list("raw/source=" + source.value() + "/")) {
         Matcher run = RUN.matcher(key);
-        if (key.endsWith(MANIFEST) && run.find() && !loaded.contains(position(run.group(1)))) {
+        if (key.endsWith(MANIFEST)
+            && run.find()
+            && !known.contains(TableInput.run(source.value(), run.group(1)))) {
           read(key).ifPresent(runs::add);
         }
       }
     }
-    runs.stream()
+    return runs.stream()
         .filter(run -> run.manifest().dataset().equals(dataset.name().value()))
         .sorted(Comparator.comparing(run -> run.manifest().createdAt()))
-        .forEach(run -> store(dataset, run));
-  }
-
-  private static String position(Object run) {
-    return "run/" + run;
+        .toList();
   }
 
   private Optional<FinishedRun> read(String key) {
@@ -110,7 +150,8 @@ final class RunLoader {
     return found;
   }
 
-  private void store(LakeDataset dataset, FinishedRun run) {
+  /** Writes the files of a run, which no table has yet; empty when it is not complete. */
+  private Optional<StoredRun> store(LakeDataset dataset, FinishedRun run) {
     ExtractionManifest manifest = run.manifest();
     List<List<BronzeRecord>> parts = new ArrayList<>();
     for (LakePart part : manifest.parts()) {
@@ -122,11 +163,10 @@ final class RunLoader {
             .addKeyValue("file.name", part.name())
             .log("a file does not match its manifest; the run is not loaded");
         ports.metrics().runRefused(dataset.name());
-        return;
+        return Optional.empty();
       }
       parts.add(records.get());
     }
-    List<LakeColumn> columns = columns(manifest);
     LocalDate day = LocalDate.ofInstant(manifest.createdAt(), ZoneOffset.UTC);
     List<DataFile> files = new ArrayList<>();
     for (int i = 0; i < parts.size(); i++) {
@@ -140,21 +180,43 @@ final class RunLoader {
                 parts.get(i)));
       }
     }
+    return Optional.of(new StoredRun(manifest, files));
+  }
+
+  /** Adds the run to the table, or only the note that it was refused. */
+  private void add(LakeDataset dataset, StoredRun run, boolean isRepeating) {
+    ExtractionManifest manifest = run.manifest();
+    boolean isRefused = isRepeating && quality.refusesRepeating(dataset);
+    if (isRefused) {
+      LOG.atError()
+          .addKeyValue("dataset.name", dataset.name().value())
+          .addKeyValue("run.id", manifest.runId())
+          .log("records of the run have the same key; it is not loaded");
+      ports.metrics().runRefused(dataset.name());
+    }
+    List<LakeColumn> columns = columns(manifest);
     bronze.append(
         dataset.bronze(),
-        current ->
-            Optional.of(
-                new TableChange(
-                    "LOAD",
-                    ports.files().columns(),
-                    InputColumns.accept(
-                        current.map(TableSnapshot::properties).orElse(Map.of()),
-                        manifest.source(),
-                        columns,
-                        dataset),
-                    files,
-                    List.of(),
-                    Map.of(position(manifest.runId()), 1L))));
+        current -> {
+          Map<String, String> properties = current.map(TableSnapshot::properties).orElse(Map.of());
+          return Optional.of(
+              new TableChange(
+                  isRefused ? "REFUSE" : "LOAD",
+                  ports.files().columns(),
+                  isRefused
+                      ? properties
+                      : InputColumns.accept(properties, manifest.source(), columns, dataset),
+                  isRefused ? List.of() : run.files(),
+                  List.of(),
+                  Map.of(
+                      TableInput.run(manifest.source(), manifest.runId()),
+                      isRefused ? 0L : manifest.sourceVersion(),
+                      REPEATS + manifest.source(),
+                      isRepeating ? 1L : 0L)));
+        });
+    if (isRefused) {
+      run.files().forEach(file -> ports.lake().delete(file.path()));
+    }
   }
 
   private List<LakeColumn> columns(ExtractionManifest manifest) {

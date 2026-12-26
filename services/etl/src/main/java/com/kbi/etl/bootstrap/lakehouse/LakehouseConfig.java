@@ -11,7 +11,9 @@ import com.kbi.etl.adapter.out.metrics.MicrometerLakehouseMetrics;
 import com.kbi.etl.adapter.out.persistence.DeltaTables;
 import com.kbi.etl.adapter.out.persistence.DuckDbBronzeFiles;
 import com.kbi.etl.adapter.out.persistence.DuckDbEngine;
+import com.kbi.etl.adapter.out.persistence.QualityStoreAdapter;
 import com.kbi.etl.application.port.out.LakeStore;
+import com.kbi.etl.application.port.out.QualityStore;
 import com.kbi.etl.application.port.out.RecordChecks;
 import com.kbi.etl.application.port.out.SchemaStore;
 import com.kbi.etl.application.port.out.SourceStore;
@@ -24,6 +26,7 @@ import com.kbi.etl.application.service.ports.AuditPorts;
 import com.kbi.etl.application.service.ports.LakehousePorts;
 import com.kbi.etl.application.service.ports.LoadPorts;
 import com.kbi.etl.bootstrap.HttpClients;
+import com.kbi.etl.bootstrap.properties.FeatureProperties;
 import com.kbi.etl.bootstrap.properties.OrchestratorProperties;
 import com.kbi.etl.domain.model.LakeDataset;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -40,7 +43,9 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.Resource;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.core.ConsumerFactory;
+import org.springframework.transaction.support.TransactionOperations;
 import tools.jackson.databind.json.JsonMapper;
 
 /** The lakehouse of PRD-021. Nothing of it exists without its flag. */
@@ -56,6 +61,7 @@ class LakehouseConfig {
       Clock clock,
       MeterRegistry registry,
       LakehouseProperties properties,
+      QualityStore quality,
       @Value("classpath*:lakehouse/*.yaml") Resource[] design) {
     YamlLakeDesign datasets = new YamlLakeDesign(List.of(design), json);
     return new LakehousePorts(
@@ -64,7 +70,13 @@ class LakehouseConfig {
         datasets,
         new DuckDbBronzeFiles(properties.workDirectory(), properties.memory()),
         new MicrometerLakehouseMetrics(
-            registry, datasets.datasets().stream().map(LakeDataset::name).toList()));
+            registry, datasets.datasets().stream().map(LakeDataset::name).toList()),
+        quality);
+  }
+
+  @Bean
+  QualityStoreAdapter qualityStore(JdbcClient jdbc, TransactionOperations transactions) {
+    return new QualityStoreAdapter(jdbc, transactions);
   }
 
   @Bean
@@ -89,6 +101,7 @@ class LakehouseConfig {
       TopicContract contract,
       List<TransformEngine> engines,
       Clock clock,
+      FeatureProperties features,
       LakehouseProperties properties) {
     Map<String, TransformEngine> byName =
         engines.stream().collect(Collectors.toMap(TransformEngine::name, engine -> engine));
@@ -108,7 +121,10 @@ class LakehouseConfig {
             Objects.requireNonNull(
                 byName.get(properties.engines().getOrDefault(dataset.value(), "transform-worker"))),
         new TransformRunner.Settings(
-            OrchestratorProperties.MAX_ATTEMPTS, properties.retention(), clock));
+            OrchestratorProperties.MAX_ATTEMPTS,
+            properties.retention(),
+            features.dataQuality(),
+            clock));
   }
 
   @Bean

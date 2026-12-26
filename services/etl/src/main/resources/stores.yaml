@@ -1,0 +1,30 @@
+# Every place that data of datasets can be in (PRD-023 FR-008). The service does not start, and its tests
+# fail, unless each one has a job that deletes expired data and erased persons: a StoreKeeper with its name.
+# A milestone that adds a store names it here with its volumes in deploy/local/compose.yaml.
+stores:
+  raw-files:
+    holds: What extractions received, as files of the lake, for 30 days.
+    module: lakehouse
+    volumes: etl-lake-data
+  lake-tables:
+    holds: Received records for 30 days, and typed and gold tables until their dataset is retired.
+    module: lakehouse
+    volumes: etl-lake-data
+  warehouse:
+    holds: Clean events for 30 days, copies of gold tables, and the marts that are made of both.
+    module: warehouse
+    volumes: etl-warehouse-data
+  event-topics:
+    holds: Raw and clean events for 3 days and dead letters for 7, in Kafka.
+    module: lakehouse
+    volumes: kafka-data
+  service-database:
+    holds: Requests to erase a person, whom they name until they are complete; no records of datasets.
+    module: data-quality
+    volumes: etl-db-data
+# The other volumes of the service, and why they need no job.
+others:
+  etl-db-backups: Copies of the service database, each deleted after the days of its retention.
+  etl-stream-data: IDs of events, for 24 hours; an ID tells nothing about a person.
+  etl-transform-data: Copies of files of the lake during a transform; empty after it.
+  etl-spark-data: Copies of files of the lake during a transform; empty after it.

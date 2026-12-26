@@ -1,3 +1,8 @@
 owner: "@khoatx95"
 description: The latest master data of each synthetic device.
 key: [deviceId]
+quality:
+  fresh: {severity: warning, within: 720h}
+  rows: {severity: blocking, at-least: 1}
+  unique: {severity: blocking}
+  required: {severity: blocking, columns: [deviceId, site, model]}

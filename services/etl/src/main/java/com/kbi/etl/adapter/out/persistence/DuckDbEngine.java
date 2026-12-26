@@ -59,6 +59,11 @@ public final class DuckDbEngine implements TransformEngine {
   }
 
   @Override
+  public String seconds(String time) {
+    return "cast(floor(epoch(" + time + ")) as bigint)";
+  }
+
+  @Override
   public EngineResult run(EngineJob job) {
     try (WorkFolder work = new WorkFolder(folder);
         Connection database = DuckDb.open(memory, work.path())) {
@@ -73,7 +78,9 @@ public final class DuckDbEngine implements TransformEngine {
       for (EngineJob.Query list : job.lists()) {
         lists.put(list.name(), DuckDb.rows(database, list.sql()));
       }
-      return new EngineResult(lists, write(database, work.path().resolve("output"), job));
+      return new EngineResult(
+          lists,
+          job.output() == null ? List.of() : write(database, work.path().resolve("output"), job));
     } catch (SQLException | IOException e) {
       throw new StepFailedException("The transform failed in DuckDB", e);
     }

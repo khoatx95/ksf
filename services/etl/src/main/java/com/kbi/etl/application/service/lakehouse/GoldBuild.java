@@ -5,17 +5,20 @@ import com.kbi.etl.application.model.command.EngineJob.Table;
 import com.kbi.etl.application.model.command.TableChange;
 import com.kbi.etl.application.model.result.DataFile;
 import com.kbi.etl.application.model.result.EngineResult;
+import com.kbi.etl.application.model.result.TableInput;
 import com.kbi.etl.application.model.result.TableSnapshot;
 import com.kbi.etl.application.port.out.TransformEngine;
 import com.kbi.etl.application.service.ports.LakehousePorts;
 import com.kbi.etl.domain.exception.StepFailedException;
 import com.kbi.etl.domain.model.GoldTable;
 import com.kbi.etl.domain.model.LakeDataset;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import org.jspecify.annotations.Nullable;
 
 /** Makes the tables for readers anew when their input or their definition changed. */
 final class GoldBuild {
@@ -26,6 +29,18 @@ final class GoldBuild {
 
   GoldBuild(LakehousePorts ports) {
     this.ports = ports;
+  }
+
+  /** The table is made of all of its input, so it has the same origins (PRD-023 FR-005). */
+  private static Map<String, Long> positions(TableSnapshot silver, @Nullable TableSnapshot before) {
+    Map<String, Long> positions = new HashMap<>();
+    positions.put(SILVER, silver.version());
+    TableInput.of(silver.positions())
+        .filter(input ->
+            before == null
+                || !Objects.equals(before.positions().get(input.position()), input.value()))
+        .forEach(input -> positions.put(input.position(), input.value()));
+    return positions;
   }
 
   /** Makes the tables of the dataset. */
@@ -75,7 +90,7 @@ final class GoldBuild {
             properties,
             result.files(),
             current == null ? List.of() : current.files(),
-            Map.of(SILVER, silver.version()));
+            positions(silver, current));
     if (!ports.tables().commit(table.table(), current, change)) {
       throw new StepFailedException("Somebody else changed the table at the same time", null);
     }

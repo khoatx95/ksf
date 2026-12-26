@@ -3,7 +3,6 @@ package com.kbi.etl.adapter.in.messaging;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.kbi.etl.application.service.ports.LakehousePorts;
@@ -87,32 +86,6 @@ class WarehouseIT extends StreamTest {
   private static List<List<String>> raw(String source) {
     return WAREHOUSE.rows(
         DBT, "select count(*) from raw.event where source_name = '" + source + "'");
-  }
-
-  private JsonNode ran(String job, String kind, String options) throws Exception {
-    putJson(
-            admin(),
-            "/v1/jobs/" + job,
-            "{\"version\":0,\"kind\":\""
-                + kind
-                + "\",\"options\":"
-                + options
-                + ",\"schedule\":\"0 * * * *\",\"enabled\":true}")
-        .andExpect(result ->
-            // The second time it is there already.
-            assertThat(result.getResponse().getStatus()).isIn(200, 409));
-    String id =
-        body(postJson(operator(), "/v1/jobs/" + job + "/runs", "{}")
-                .andExpect(status().isCreated())
-                .andReturn())
-            .get("id")
-            .asString();
-    await()
-        .atMost(Duration.ofMinutes(2))
-        .pollInterval(Duration.ofMillis(200))
-        .untilAsserted(() ->
-            getPath(reader(), "/v1/runs/" + id).andExpect(jsonPath("$.run.finishedAt").exists()));
-    return body(getPath(reader(), "/v1/runs/" + id).andReturn()).get("run");
   }
 
   private JsonNode built() throws Exception {

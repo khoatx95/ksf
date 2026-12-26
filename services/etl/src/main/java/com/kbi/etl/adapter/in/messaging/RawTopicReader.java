@@ -33,8 +33,8 @@ import org.springframework.context.SmartLifecycle;
 import org.springframework.kafka.KafkaException;
 
 /**
- * Reads the raw topics for the lake (PRD-021 FR-001). The lake knows how far it has them, so Kafka
- * keeps no offsets of this reader, and after any failure it goes on from there.
+ * Reads the raw topics for the lake (PRD-021 FR-001). The lake knows how far it has them, so the
+ * reader goes on from there after any failure; the offsets in Kafka only show that to others.
  */
 public final class RawTopicReader implements SmartLifecycle {
 
@@ -142,6 +142,7 @@ public final class RawTopicReader implements SmartLifecycle {
           held.forEach((topic, messages) ->
               archive.archive(
                   dataset(topic), Objects.requireNonNull(topicIds.get(topic)), messages));
+          consumer.commitSync();
           forget();
         }
       }
@@ -185,6 +186,8 @@ public final class RawTopicReader implements SmartLifecycle {
           archive
               .next(dataset(topic), Objects.requireNonNull(topicIds.get(topic)), places)
               .forEach((place, next) -> consumer.seek(new TopicPartition(topic, place), next)));
+      // Nobody reads on from these offsets; they show how far the lake is (PRD-023 FR-003).
+      consumer.commitSync();
     }
 
     private Map<String, String> ids(Set<String> topics) {

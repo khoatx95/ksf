@@ -2,6 +2,11 @@ owner: "@khoatx95"
 description: Each price of the synthetic partner once.
 key: [symbol, occurredAt]
 latest-by: occurredAt
+quality:
+  fresh: {severity: warning, within: 96h}
+  rows: {severity: blocking, at-least: 1}
+  unique: {severity: blocking}
+  required: {severity: blocking, columns: [symbol, price, occurredAt]}
 gold:
   daily-prices:
     owner: "@khoatx95"

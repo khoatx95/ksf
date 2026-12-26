@@ -2152,7 +2152,7 @@
           "check": "scripts/check-slo.py"
         }
       ],
-      "unverified": "Sloth's multi-window burn-rate alerts (page and ticket) are unit-tested with synthetic series: a fast burn pages, a slow burn opens a ticket, healthy traffic and failing /actuator calls alert nobody (services/<name>/slo-tests.yaml). The local Prometheus shows alerts; no Alertmanager notifies anyone (DEC-013 K38 Q2)."
+      "unverified": "Sloth's multi-window burn-rate alerts (page and ticket) are unit-tested with synthetic series: a fast burn pages, a slow burn opens a ticket, healthy traffic and failing /actuator calls alert nobody (services/<name>/slo-tests.yaml). Alertmanager mails them to their owners; an end-to-end test of etl follows one alert to the mailbox (PRD-023)."
     },
     {
       "id": "STD-TEST-01",

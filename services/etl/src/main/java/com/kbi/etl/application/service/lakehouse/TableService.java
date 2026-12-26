@@ -6,6 +6,7 @@ import com.kbi.etl.application.model.query.PageQuery;
 import com.kbi.etl.application.model.result.DataFile;
 import com.kbi.etl.application.model.result.Page;
 import com.kbi.etl.application.model.result.TableDetails;
+import com.kbi.etl.application.model.result.TableInput;
 import com.kbi.etl.application.model.result.TableSnapshot;
 import com.kbi.etl.application.model.result.TableVersion;
 import com.kbi.etl.application.port.in.ReadTablesUseCase;
@@ -19,6 +20,7 @@ import com.kbi.etl.domain.model.AuditAction;
 import com.kbi.etl.domain.model.Layer;
 import com.kbi.etl.domain.model.Role;
 import com.kbi.etl.domain.model.TableName;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -59,6 +61,25 @@ public final class TableService implements ReadTablesUseCase, RestoreTableUseCas
         ports.tables().versions(table, limit + 1, before),
         limit,
         version -> Long.toString(version.version()));
+  }
+
+  @Override
+  public Page<TableInput> inputs(Caller caller, TableName table, long version, PageQuery page) {
+    caller.require(Role.READER);
+    readable(table.layer());
+    TableSnapshot found =
+        ports
+            .tables()
+            .find(table, version)
+            .orElseThrow(() -> new ResourceNotFoundException("Table version"));
+    return Page.of(
+        TableInput.of(found.positions())
+            .filter(input -> page.after() == null || input.position().compareTo(page.after()) > 0)
+            .sorted(Comparator.comparing(TableInput::position))
+            .limit(page.limit() + 1L)
+            .toList(),
+        page.limit(),
+        TableInput::position);
   }
 
   @Override

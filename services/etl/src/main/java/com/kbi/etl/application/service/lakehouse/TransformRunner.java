@@ -25,8 +25,9 @@ import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Brings what a dataset received into its tables (PRD-021), in three steps: load finished runs,
- * merge, and make the tables for readers. The same job runs on any engine (FR-006).
+ * Brings what a dataset received into its tables (PRD-021), in four steps: load finished runs,
+ * merge, check the rules of the dataset, and make the tables for readers. The same job runs on any
+ * engine (FR-006).
  */
 public final class TransformRunner implements JobRunner {
 
@@ -34,6 +35,7 @@ public final class TransformRunner implements JobRunner {
   public static final String DATASET = "dataset";
 
   private static final String MERGE = "merge";
+  private static final String CHECK = "check";
   private static final String BUILD = "build";
   private static final Duration TIDY_INTERVAL = Duration.ofDays(1);
 
@@ -45,6 +47,7 @@ public final class TransformRunner implements JobRunner {
   private final Map<DatasetName, Instant> tidied = new ConcurrentHashMap<>();
   private final RunLoader loader;
   private final SilverMerge silver;
+  private final QualityCheck quality;
   private final GoldBuild gold;
 
   /**
@@ -52,8 +55,9 @@ public final class TransformRunner implements JobRunner {
    *
    * @param maxAttempts how often the orchestrator tries a step
    * @param retention how long versions that were replaced stay (PRD-021 NFR-003)
+   * @param isBlocking whether data that breaks a blocking rule is kept from readers (PRD-023)
    */
-  public record Settings(int maxAttempts, Duration retention, Clock clock) {}
+  public record Settings(int maxAttempts, Duration retention, boolean isBlocking, Clock clock) {}
 
   /** Transforms each dataset with the engine that is chosen for it. */
   public TransformRunner(
@@ -67,7 +71,8 @@ public final class TransformRunner implements JobRunner {
     this.contract = contract;
     this.engines = engines;
     this.settings = settings;
-    this.loader = new RunLoader(ports, inputs);
+    this.quality = new QualityCheck(ports, settings);
+    this.loader = new RunLoader(ports, inputs, quality);
     this.silver = new SilverMerge(ports);
     this.gold = new GoldBuild(ports);
   }
@@ -100,11 +105,15 @@ public final class TransformRunner implements JobRunner {
     String step = context.checkpoint();
     if (step == null) {
       noteColumnsOfEvents(dataset);
-      loader.load(dataset);
+      loader.load(dataset, engine);
       return StepResult.next(MERGE);
     }
     if (step.equals(MERGE)) {
       silver.merge(dataset, engine, context.run().range());
+      return StepResult.next(CHECK);
+    }
+    if (step.equals(CHECK)) {
+      quality.check(dataset, engine);
       return StepResult.next(BUILD);
     }
     gold.build(dataset, engine);

@@ -28,6 +28,10 @@ tags:
     description: Events that could not be processed.
   - name: tables
     description: The tables of the lake.
+  - name: quality
+    description: How the datasets do by their rules.
+  - name: erasures
+    description: Requests to erase a person.
   - name: audit
     description: The audit trail.
 paths:
@@ -1195,6 +1199,78 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/tables/{layer}/{name}/versions/{version}/inputs:
+    get:
+      tags:
+        - tables
+      operationId: listTableInputs
+      summary: List what a version of a table was built from
+      description: >-
+        The runs of sources, each with the version of its source, and the topics with the offset that was not
+        read yet. A version that was restored names what the table had read before the restore as well.
+      parameters:
+        - name: layer
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - silver
+              - gold
+          description: Silver has one typed row for each key, gold the tables for readers.
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 63
+            pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+          description: Name of the table.
+        - name: version
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+          description: Version of the table.
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Page size.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 600
+            pattern: '^[A-Za-z0-9_-]+$'
+          description: The nextCursor of the previous page.
+      responses:
+        '200':
+          description: One page of inputs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableInputPage'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
   /v1/tables/{layer}/{name}/restores:
     post:
       tags:
@@ -1249,6 +1325,169 @@ paths:
           $ref: '#/components/responses/TooLarge'
         '415':
           $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/quality-results:
+    get:
+      tags:
+        - quality
+      operationId: listQualityResults
+      summary: List the last result of each quality rule
+      description: By dataset and rule.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Page size.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 600
+            pattern: '^[A-Za-z0-9_-]+$'
+          description: The nextCursor of the previous page.
+      responses:
+        '200':
+          description: One page of results.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QualityResultPage'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/erasures:
+    get:
+      tags:
+        - erasures
+      operationId: listErasures
+      summary: List the requests to erase a person
+      description: Operators only; the latest first. A request never tells whom it is about.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Page size.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 600
+            pattern: '^[A-Za-z0-9_-]+$'
+          description: The nextCursor of the previous page.
+      responses:
+        '200':
+          description: One page of requests.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErasurePage'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    post:
+      tags:
+        - erasures
+      operationId: requestErasure
+      summary: Ask for the erasure of a person from every store
+      description: >-
+        Administrators only. The request is complete within 14 days, when a search finds nothing in any store.
+      x-idempotency: natural-key
+      x-idempotency-reason: While a request for the person is open, a repeated one answers 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestErasure'
+      responses:
+        '201':
+          description: The request was taken.
+          headers:
+            Location:
+              description: Address of the request.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erasure'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/erasures/{id}:
+    get:
+      tags:
+        - erasures
+      operationId: getErasure
+      summary: Show a request to erase a person
+      description: Operators only.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: Identifier of the request.
+      responses:
+        '200':
+          description: The request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erasure'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalError'
         '503':
@@ -1965,6 +2204,196 @@ components:
           maxItems: 100
           items:
             $ref: '#/components/schemas/TableVersion'
+        nextCursor:
+          type: string
+          description: Cursor of the next page; absent on the last.
+    TableInput:
+      type: object
+      description: A run of a source, or a partition of a topic up to an offset.
+      required:
+        - kind
+      properties:
+        kind:
+          type: string
+          enum:
+            - RUN
+            - TOPIC
+        source:
+          type: string
+          description: Name of the source of a run.
+        sourceVersion:
+          type: integer
+          format: int64
+          description: The version of the source that the run read with.
+        runId:
+          type: string
+          format: uuid
+        topicId:
+          type: string
+          description: Kafka's ID of the topic; a topic that was made again has another one.
+        partition:
+          type: integer
+          format: int32
+        untilOffset:
+          type: integer
+          format: int64
+          description: The first offset that was not read.
+    TableInputPage:
+      type: object
+      description: One page.
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/TableInput'
+        nextCursor:
+          type: string
+          description: Cursor of the next page; absent on the last.
+    QualityResult:
+      type: object
+      description: How a dataset did by one of its rules.
+      required:
+        - dataset
+        - rule
+        - severity
+        - isMet
+        - limit
+        - checkedAt
+      properties:
+        dataset:
+          type: string
+        rule:
+          type: string
+          enum:
+            - fresh
+            - rows
+            - unique
+            - required
+            - complete-run
+            - unique-in-run
+        severity:
+          type: string
+          description: BLOCKING keeps the data from readers, WARNING only tells the owner.
+          enum:
+            - BLOCKING
+            - WARNING
+        isMet:
+          type: boolean
+          description: Whether it is met at the moment.
+        measured:
+          type: integer
+          format: int64
+          description: What was counted; absent for the rule fresh.
+        latestRecordAt:
+          type: string
+          format: date-time
+          description: When the latest record came; only for the rule fresh.
+        limit:
+          type: integer
+          format: int64
+          description: What the rule allows, in rows; in seconds for the rule fresh.
+        checkedAt:
+          type: string
+          format: date-time
+    QualityResultPage:
+      type: object
+      description: One page.
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/QualityResult'
+        nextCursor:
+          type: string
+          description: Cursor of the next page; absent on the last.
+    RequestErasure:
+      type: object
+      description: Whom to erase.
+      required:
+        - personKind
+        - identifier
+      additionalProperties: false
+      properties:
+        personKind:
+          type: string
+          maxLength: 63
+          pattern: '^[a-z][a-z0-9-]*$'
+          description: What kind of person, as the datasets name it, such as customer.
+        identifier:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: What the datasets know the person by; letters, digits and the marks . _ @ + / - and the colon.
+    Erasure:
+      type: object
+      description: A request to erase a person; it never tells whom.
+      required:
+        - id
+        - personKind
+        - requestedBy
+        - requestedAt
+        - dueAt
+        - stores
+      properties:
+        id:
+          type: string
+          format: uuid
+        personKind:
+          type: string
+        requestedBy:
+          type: string
+          description: Subject of the administrator.
+        requestedAt:
+          type: string
+          format: date-time
+        dueAt:
+          type: string
+          format: date-time
+          description: When it must be complete.
+        completedAt:
+          type: string
+          format: date-time
+          description: When a search found nothing anywhere; absent until then.
+        stores:
+          type: array
+          description: What was done in each store; empty before the first search.
+          maxItems: 20
+          items:
+            type: object
+            required:
+              - name
+              - erasedRecords
+              - isClean
+              - checkedAt
+            properties:
+              name:
+                type: string
+              erasedRecords:
+                type: integer
+                format: int64
+              isClean:
+                type: boolean
+                description: Whether the last search found nothing there.
+              checkedAt:
+                type: string
+                format: date-time
+    ErasurePage:
+      type: object
+      description: One page.
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Erasure'
         nextCursor:
           type: string
           description: Cursor of the next page; absent on the last.

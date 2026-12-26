@@ -2,6 +2,7 @@ package com.kbi.etl.adapter.in.web.controller;
 
 import com.kbi.etl.adapter.in.web.dto.request.RestoreRequest;
 import com.kbi.etl.adapter.in.web.dto.response.PageResponse;
+import com.kbi.etl.adapter.in.web.dto.response.TableInputResponse;
 import com.kbi.etl.adapter.in.web.dto.response.TableResponse;
 import com.kbi.etl.adapter.in.web.dto.response.TableVersionResponse;
 import com.kbi.etl.adapter.in.web.mapping.PageWebMapper;
@@ -77,6 +78,26 @@ public class TableController {
             new TableName(TableWebMapper.layer(layer), name),
             page.limit(),
             TableWebMapper.before(page.after())),
+        TableWebMapper::toResponse);
+  }
+
+  /** GET /v1/tables/{layer}/{name}/versions/{version}/inputs. */
+  @GetMapping("/{name}/versions/{version}/inputs")
+  public PageResponse<TableInputResponse> inputs(
+      Authentication authentication,
+      @PathVariable @Pattern(regexp = LAYERS) String layer,
+      @PathVariable String name,
+      @PathVariable @Min(0) long version,
+      @RequestParam(defaultValue = "" + PageQuery.DEFAULT_LIMIT) @Min(1) @Max(PageQuery.MAX_LIMIT)
+          int limit,
+      @RequestParam(required = false) @Size(min = 1, max = 600) @Pattern(regexp = "[A-Za-z0-9_-]+")
+          @Nullable String cursor) {
+    return PageWebMapper.toResponse(
+        readTables.inputs(
+            CallerResolver.resolve(authentication),
+            new TableName(TableWebMapper.layer(layer), name),
+            version,
+            PageWebMapper.query(limit, cursor)),
         TableWebMapper::toResponse);
   }
 

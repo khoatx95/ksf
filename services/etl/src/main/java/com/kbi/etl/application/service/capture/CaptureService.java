@@ -84,7 +84,7 @@ public final class CaptureService implements SuperviseCapturesUseCase {
         ports.connectors().stop(name);
       }
     } finally {
-      ports.metrics().down(source.name(), isWanted && !isRunning);
+      ports.metrics().down(source, isWanted && !isRunning);
     }
   }
 
@@ -110,7 +110,7 @@ public final class CaptureService implements SuperviseCapturesUseCase {
           .log("the source database cannot be asked: {}", e.getMessage());
       return ports.connectors().isRunning(source.name().value());
     }
-    ports.metrics().retained(source.name(), report.retainedBytes());
+    ports.metrics().retained(source, report.retainedBytes());
     if (!report.excessRights().isEmpty()) {
       refuse(source, "its user may do too much: " + String.join(", ", report.excessRights()));
       return false;

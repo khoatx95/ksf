@@ -5,6 +5,7 @@ import com.kbi.etl.application.model.result.ExtractionProgress;
 import com.kbi.etl.application.model.result.PartitionProgress;
 import com.kbi.etl.domain.model.ExtractionCursor;
 import java.util.List;
+import java.util.Optional;
 
 /** The documents of an extraction as text. */
 public interface ExtractionDocuments {
@@ -31,6 +32,9 @@ public interface ExtractionDocuments {
 
   /** Reads a manifest back. */
   ExtractionManifest manifest(String text);
+
+  /** The value at a JSON pointer as text; empty when there is none, or the document is no JSON. */
+  Optional<String> text(String document, String pointer);
 
   /** One line of a rejected part: the record and the rules it breaks. */
   String rejected(String record, List<String> violations);

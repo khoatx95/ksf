@@ -213,6 +213,32 @@ NFR-002 (30 minutes) hold in the tests with small amounts; **they have not been 
 DEC-031**. The image of dbt has 51 known vulnerabilities of the level HIGH in Debian's Python and its libraries,
 none with a fixed version, so the gate reports them and passes.
 
+### PRD-023: data quality and retention
+
+| ID | Choice | Alternatives |
+|---|---|---|
+| 023-1 | The rules are in the reviewed file of each dataset and are checked by the transform, between silver and gold | A tool such as Great Expectations, a further runtime for four kinds of rules |
+| 023-2 | A run of a source that is incomplete or has a key twice is not loaded at all, and stays out. A new run mends it | Loading the last of the repeated records |
+| 023-3 | While a blocking rule is broken, dbt leaves out the marts that read events of the dataset, and the run of the marts is still complete. Marts from gold tables go on with the last good version | Failing the run, which sends the owner two alerts |
+| 023-4 | The service measures each condition itself and shows it as a gauge with dataset and owner; the rules in Prometheus only compare | Exporters for Kafka and PostgreSQL, which know no owners |
+| 023-5 | Alertmanager sends mails. The owner of a dataset is the address; `@name` becomes an address of an example domain, and Mailpit catches all of them | Slack, which needs a workspace and a secret; it is described in the configuration |
+| 023-6 | An alert `EtlJobFailed` for every kind of job replaces `EtlTransformFailed`, the rule `complete-run` replaces `EtlBatchRefused`, and a capture is reported after 2 minutes and not 10, to keep NFR-001 | Keeping both |
+| 023-7 | An event is overdue after 2 minutes, for the lake after 5, because it is written there every 2 minutes. A consumer that never took an event is not reported | A limit on the number of events, which says little about time |
+| 023-8 | The lineage of a table is in its log: the runs with their source versions, and topics with offsets. It is kept for 400 days in each version | A lineage server such as Marquez |
+| 023-9 | Every store has a `StoreKeeper`; `stores.yaml` declares the stores with their volumes. A test compares it with `compose.yaml`, and the service compares it with its keepers when it starts | A list that people keep by hand |
+| 023-10 | Received records stay for 30 days in files, in bronze tables and in the warehouse. Typed and gold tables stay until the dataset is retired, because the PRD names no other time for them | 30 days for all, which empties the gold tables |
+| 023-11 | Once an hour the service moves the beginning of the topics to their retention, because Kafka itself deletes whole segments only | Smaller segments, with many more files |
+| 023-12 | An erasure rewrites the files with the person and deletes the old ones at once, so older versions with that person cannot be restored. Kafka is waited for | Encryption with a key for each person, which every reader would need |
+| 023-13 | A request is searched for once a day until a search finds nothing anywhere, about 8 days. Then the identifier is deleted; until then `etl-db` holds it | Only the hash, with which nobody can search |
+| 023-14 | A received record that broke its contract is erased if it has the identifier anywhere in its text. An identifier has no quotes, spaces or backslashes | Leaving such records until they expire |
+| 023-15 | Deletion only reports until the owner turns `etl.data-quality.delete` on, a week after the delivery | Turning itself on after a week |
+| 023-16 | The audit trail is never deleted; the 365 days of NFR-003 are read as the least | Deleting it after 365 days |
+
+Known limits: the last 5 backups of `etl-db` hold the identifiers of requests that were open. A source that still has
+the person sends them again. An erasure reads every file of the tables concerned; **its time has not been measured with
+the volumes of DEC-031**. Of the conditions of AC-002, a failed job is followed to the mailbox in the deployed stack;
+the others are tested up to their gauge, and from the gauge to the alert and its end.
+
 ## Trade-offs
 
 Going on without asking finishes the milestones sooner; a choice the owner rejects later has to be

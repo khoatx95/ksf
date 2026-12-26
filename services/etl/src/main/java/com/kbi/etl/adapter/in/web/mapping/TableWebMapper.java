@@ -1,8 +1,10 @@
 package com.kbi.etl.adapter.in.web.mapping;
 
+import com.kbi.etl.adapter.in.web.dto.response.TableInputResponse;
 import com.kbi.etl.adapter.in.web.dto.response.TableResponse;
 import com.kbi.etl.adapter.in.web.dto.response.TableVersionResponse;
 import com.kbi.etl.application.model.result.TableDetails;
+import com.kbi.etl.application.model.result.TableInput;
 import com.kbi.etl.application.model.result.TableSnapshot;
 import com.kbi.etl.application.model.result.TableVersion;
 import com.kbi.etl.domain.exception.InvalidCursorException;
@@ -43,6 +45,21 @@ public final class TableWebMapper {
         table.columns().stream()
             .map(column -> new TableResponse.Column(column.name(), column.type().name()))
             .toList());
+  }
+
+  /** One input. */
+  public static TableInputResponse toResponse(TableInput input) {
+    return input.isRun()
+        ? new TableInputResponse(
+            "RUN", input.origin(), input.value(), input.part(), null, null, null)
+        : new TableInputResponse(
+            "TOPIC",
+            null,
+            null,
+            null,
+            input.origin(),
+            Integer.valueOf(input.part()),
+            input.value());
   }
 
   /** One version. */

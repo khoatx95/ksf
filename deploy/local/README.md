@@ -71,7 +71,7 @@ written to a file or put on a command line.
 | etl-ingest | `http://127.0.0.1:18121` | The container of etl that takes events (`/v1/events/…`); the throwaway test stack publishes it on `127.0.0.1:28121` |
 | etl-stream | `http://127.0.0.1:18122` | The container of etl that cleans events and answers `/v1/dead-letters/…`; volume `kbi-local_etl-stream-data`; the throwaway test stack publishes it on `127.0.0.1:28122` |
 | etl-connect | none | Kafka Connect with the reviewed connectors of etl, an image of its own from `services/etl/connect`; its API is open to `etl-ingest` only, on the network `etl-capture` |
-| etl-transform | `http://127.0.0.1:18123` | The container of etl that fills the lake and its tables and answers `/v1/tables/…`; volume `kbi-local_etl-transform-data`, empty between runs; the throwaway test stack publishes it on `127.0.0.1:28123` |
+| etl-transform | `http://127.0.0.1:18123` | The container of etl that fills the lake and its tables and answers `/v1/tables/…`, `/v1/quality-results` and `/v1/erasures`; volume `kbi-local_etl-transform-data`, empty between runs; the throwaway test stack publishes it on `127.0.0.1:28123` |
 | etl-spark | none | Spark in one process for the datasets that `etl.lakehouse.engines` gives it, an image of its own from `services/etl/spark`; volume `kbi-local_etl-spark-data`, empty between jobs |
 | etl-warehouse | none | PostgreSQL with the marts of etl, on the network `etl-marts`; volume `kbi-local_etl-warehouse-data`, not backed up ([DEC-033](../../knowledge/decisions/DEC-033-etl-implementation-choices.md) 022-11) |
 | etl-dbt | none | dbt, which `etl-transform` asks to build the marts, an image of its own from `services/etl/dbt`; no data |
@@ -82,6 +82,7 @@ written to a file or put on a command line.
 | Kafka | `127.0.0.1:19094` | Apache Kafka 4.4, one KRaft node, volume `kbi-local_kafka-data`; services reach it as `kafka:9092` on the `events` network; no authentication until a hosted environment exists ([DEC-010](../../knowledge/decisions/DEC-010-sfpm-done-by-events.md) Q5); the throwaway test stack publishes it on `127.0.0.1:29094` |
 | Registry | `http://localhost:5005` | Volume `kbi-local_registry-data`; port 5000 is taken by macOS AirPlay |
 | Jaeger | `http://127.0.0.1:16686` | Traces of every request, kept in memory until Jaeger restarts |
+| Alertmanager | `http://127.0.0.1:19093` | Mails alerts to their owners, through Mailpit; silences are in `kbi-local_alertmanager-data` ([PRD-023](../../docs/prd/PRD-023-etl-data-quality-and-retention.md)) |
 | Prometheus | `http://127.0.0.1:19090` | The services' metrics over OTLP, kept 30 days in `kbi-local_prometheus-data`; SLIs, error budgets and SLO alerts ([DEC-013](../../knowledge/decisions/DEC-013-kept-factory-rules.md#rules-kept-from-deleted-records) K38) |
 
 Every container runs with a read-only root file system, no extra privileges, all capabilities
@@ -163,8 +164,9 @@ rules that Sloth generates from each service's `slo.yaml`
 ([DEC-013](../../knowledge/decisions/DEC-013-kept-factory-rules.md#rules-kept-from-deleted-records) K38). The metrics endpoint of
 the services stays closed. Delivery copies `deploy/local/prometheus.yml` and every
 `services/<name>/slo-rules.yaml` and `alert-rules.yaml` into the volume `kbi-local_prometheus-config` on stdin, with no host
-mount, and restarts Prometheus. Alerts are shown on its page only: no Alertmanager runs and nobody is
-notified. Availability is measured only while the stack runs.
+mount, and restarts Prometheus. Alertmanager gets `alertmanager.yml` and `alertmanager.tmpl` the same way. It mails each
+alert to the owner in its label `owner`, and again when it is over; Mailpit holds these mails, so nothing leaves this
+machine. For Slack, add a receiver as `alertmanager.yml` describes. Availability is measured only while the stack runs.
 
 ## Operating
 

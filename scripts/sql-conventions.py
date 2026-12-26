@@ -180,7 +180,7 @@ class Schema:
                 if item.lower().startswith("constraint "):
                     _, name, definition = item.split(" ", 2)
                     self.constraint(table, name, definition, where)
-                elif not item.lower().startswith(("primary key", "unique", "foreign key", "check")):
+                elif not re.match(r"(primary key|unique|foreign key|check)\b", item, re.I):
                     self.column(table, item, where)
                 else:
                     self.errors.append(f"{where}: unnamed constraint in table {table!r}; name it with its prefix")

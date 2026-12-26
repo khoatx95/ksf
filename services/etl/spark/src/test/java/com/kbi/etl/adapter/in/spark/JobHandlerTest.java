@@ -78,7 +78,7 @@ class JobHandlerTest {
         run(
             """
             {"tables":[],"steps":[{"name":"numbers","sql":"select id from range(10)"}],"lists":[],
-             "output":{"sql":"select id, id % 2 = 0 as even from numbers","folder":"t/a"}}\
+             "outputs":[{"sql":"select id, id % 2 = 0 as even from numbers","folder":"t/a"}]}\
             """);
     long records = 0;
     for (JsonNode file : first.get("files")) {
@@ -98,7 +98,7 @@ class JobHandlerTest {
              "steps":[],
              "lists":[{"name":"seen","sql":"select distinct _file, later from t"},
               {"name":"none","sql":"select * from empty"}],
-             "output":{"sql":"select id from t where false","folder":"t/b"}}\
+             "outputs":[{"sql":"select id from t where false","folder":"t/b"}]}\
             """
                 .formatted(path));
 
@@ -119,6 +119,20 @@ class JobHandlerTest {
   }
 
   @Test
+  @DisplayName("A job without an output only answers")
+  void answersQuestion() throws Exception {
+    JsonNode answer =
+        run(
+            """
+            {"tables":[],"steps":[],"lists":[{"name":"n","sql":"select count(*) from range(3)"}],
+             "outputs":[]}\
+            """);
+
+    assertThat(answer.at("/lists/n/0/0").asText()).isEqualTo("3");
+    assertThat(answer.get("files")).isEmpty();
+  }
+
+  @Test
   @DisplayName("A failed job says what kind of failure it was, and nothing of the data")
   void hidesData() throws Exception {
     HttpResponse<String> answer =
@@ -127,7 +141,7 @@ class JobHandlerTest {
             "secret",
             """
             {"tables":[],"steps":[],"lists":[],
-             "output":{"sql":"select secret_name from nowhere","folder":"t/c"}}\
+             "outputs":[{"sql":"select secret_name from nowhere","folder":"t/c"}]}\
             """);
 
     assertThat(answer.statusCode()).isEqualTo(500);

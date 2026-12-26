@@ -70,7 +70,7 @@ spec.loader.exec_module(deliver)
 
 # Ports of the shared infrastructure in a throwaway stack, beside the persistent deployment.
 PORTS = {"JAEGER_PORT": "26686", "PROMETHEUS_PORT": "29090", "KAFKA_PORT": "29094", "MAILPIT_PORT": "28025",
-         "KEYCLOAK_PORT": "28180"}
+         "KEYCLOAK_PORT": "28180", "ALERTMANAGER_PORT": "29093"}
 
 
 def settings(service):
@@ -402,7 +402,7 @@ def test_service(service, image, everything, keep, previous=None, given=None, be
             deliver.compose(sh, env, "up", "-d", "--wait", database["container"], project=project)
             deliver.provision_runtime_role(sh, env, database, project=project)
             deliver.provision_buckets(sh, env, deliver.SERVICES[name], project=project)
-        deliver.provision_prometheus(sh, env, project=project)
+        deliver.provision_monitoring(sh, env, project=project)
         for name in images:
             deliver.compose(sh, env, "up", "-d", "--wait", "--wait-timeout", "300",
                             *deliver.containers(name, deliver.SERVICES[name]), project=project)

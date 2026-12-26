@@ -6,6 +6,7 @@ import com.kbi.etl.application.model.command.EngineJob.Table;
 import com.kbi.etl.application.model.command.TableChange;
 import com.kbi.etl.application.model.result.DataFile;
 import com.kbi.etl.application.model.result.EngineResult;
+import com.kbi.etl.application.model.result.TableInput;
 import com.kbi.etl.application.model.result.TableSnapshot;
 import com.kbi.etl.application.port.out.TransformEngine;
 import com.kbi.etl.application.service.ports.LakehousePorts;
@@ -16,6 +17,7 @@ import com.kbi.etl.domain.model.LakeColumn;
 import com.kbi.etl.domain.model.LakeDataset;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -91,12 +93,19 @@ final class SilverMerge {
                     (before.isEmpty() ? columns : before)
                         .stream().map(LakeColumn::name).collect(Collectors.toSet())),
                 dataset.silver().folder() + UUID.randomUUID()));
-    commit(
-        dataset,
-        silver,
-        result,
-        columns,
-        range == null ? Map.of(BRONZE, bronze.version()) : Map.of());
+    commit(dataset, silver, result, columns, range == null ? positions(bronze, silver) : Map.of());
+  }
+
+  /** How far the table has read, and what that came from (PRD-023 FR-005). */
+  private static Map<String, Long> positions(TableSnapshot bronze, @Nullable TableSnapshot silver) {
+    Map<String, Long> positions = new HashMap<>();
+    positions.put(BRONZE, bronze.version());
+    TableInput.of(bronze.positions())
+        .filter(input ->
+            silver == null
+                || !Objects.equals(silver.positions().get(input.position()), input.value()))
+        .forEach(input -> positions.put(input.position(), input.value()));
+    return positions;
   }
 
   private List<DataFile> unread(TableSnapshot bronze, @Nullable TableSnapshot silver) {

@@ -86,6 +86,16 @@ public final class RunStoreAdapter implements RunStore {
   }
 
   @Override
+  public List<Run> latestFinished() {
+    return jdbc.sql(
+            "select distinct on (job_name) * from job_run"
+                + " where run_state not in ('QUEUED', 'RUNNING')"
+                + " order by job_name, created_at desc, id desc")
+        .query(RunRows::run)
+        .list();
+  }
+
+  @Override
   public boolean isRead(JobName reader, UUID input) {
     return jdbc.sql(
             "select exists (select 1 from job_run_input i join job_run r on r.id = i.run_id"

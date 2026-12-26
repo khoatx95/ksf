@@ -2,6 +2,12 @@ owner: "@khoatx95"
 description: Each click on the synthetic website once.
 key: [id]
 latest-by: occurredAt
+quality:
+  fresh: {severity: warning, within: 24h}
+  rows: {severity: blocking, at-least: 1}
+  unique: {severity: blocking}
+  required: {severity: blocking, columns: [id, sessionId, action, page, occurredAt]}
+persons: {visitor: sessionId}
 gold:
   page-visits:
     owner: "@khoatx95"

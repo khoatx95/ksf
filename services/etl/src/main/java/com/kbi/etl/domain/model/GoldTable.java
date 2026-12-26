@@ -1,11 +1,13 @@
 package com.kbi.etl.domain.model;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * A table for readers.
  *
  * @param isInWarehouse whether the marts read it (PRD-022 FR-002)
+ * @param persons the column that names a person, by the kind of person (PRD-023 FR-007)
  * @param sql a query over the table {@code silver}, in the words that all engines know
  */
 public record GoldTable(
@@ -14,6 +16,7 @@ public record GoldTable(
     String description,
     List<LakeColumn> columns,
     boolean isInWarehouse,
+    Map<String, String> persons,
     String sql) {
 
   /** Refuses a table that nobody answers for. */
@@ -22,6 +25,7 @@ public record GoldTable(
       throw new IllegalArgumentException(name + " needs an owner, a description and columns");
     }
     columns = List.copyOf(columns);
+    persons = Map.copyOf(persons);
   }
 
   /** The table in the lake. */

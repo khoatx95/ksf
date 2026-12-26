@@ -1,0 +1,12 @@
+{{/* An owner is an address, or a name such as @team, which gets an address of the example domain. */}}
+{{ define "kbi.to" }}{{ $owner := .GroupLabels.owner }}{{ if not $owner }}{{ $owner = "platform" }}{{ end }}{{ if match "^[^@]+@[^@]+$" $owner }}{{ $owner }}{{ else }}{{ reReplaceAll "^@" "" $owner }}@owners.kbi.example{{ end }}{{ end }}
+{{ define "kbi.subject" }}[{{ if eq .Status "firing" }}Alert{{ else }}Resolved{{ end }}] {{ .GroupLabels.alertname }}{{ with .GroupLabels.dataset }}: {{ . }}{{ end }}{{ end }}
+{{ define "kbi.text" }}{{ range .Alerts }}{{ if eq .Status "firing" }}Alert{{ else }}Resolved{{ end }}: {{ .Annotations.summary }}
+Dataset: {{ or .Labels.dataset "none" }}
+Owner: {{ or .Labels.owner "platform" }}
+Severity: {{ or .Labels.severity "unknown" }}
+Since: {{ .StartsAt.UTC.Format "2006-01-02 15:04 MST" }}
+{{ if ne .Status "firing" }}Until: {{ .EndsAt.UTC.Format "2006-01-02 15:04 MST" }}
+{{ end }}What to do: {{ or .Annotations.runbook "see the alert in Prometheus" }}
+
+{{ end }}{{ end }}

@@ -9,9 +9,9 @@ import java.util.Map;
  * @param tables the files that the SQL can read, by table
  * @param steps intermediate results that later SQL can read by their names
  * @param lists small results that the answer holds
- * @param output what is written
+ * @param outputs what is written; nothing for a job that only asks
  */
-record SparkJob(List<Table> tables, List<Query> steps, List<Query> lists, Output output) {
+record SparkJob(List<Table> tables, List<Query> steps, List<Query> lists, List<Output> outputs) {
 
   /** Files that are read as one table; a column that a file lacks is null. */
   record Table(String name, List<Column> columns, List<String> files) {}

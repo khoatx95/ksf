@@ -67,8 +67,9 @@ public final class MicrometerWarehouseMetrics implements WarehouseMetrics {
 
   private static List<MultiGauge.Row<?>> rows(List<MartState> marts, Predicate<MartState> isTrue) {
     return marts.stream()
-        .<MultiGauge.Row<?>>map(
-            mart -> MultiGauge.Row.of(Tags.of(MART, mart.name()), isTrue.test(mart) ? 1 : 0))
+        .<MultiGauge.Row<?>>map(mart ->
+            MultiGauge.Row.of(
+                Tags.of(MART, mart.name(), "owner.name", mart.owner()), isTrue.test(mart) ? 1 : 0))
         .toList();
   }
 

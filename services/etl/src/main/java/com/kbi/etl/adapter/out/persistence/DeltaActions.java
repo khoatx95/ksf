@@ -118,6 +118,27 @@ final class DeltaActions {
             "{\"numRecords\":" + file.records() + "}"));
   }
 
+  /** A file with rows that another one had; the tag tells who reads only new files. */
+  String substitute(TableName table, DataFile file, String replaced, long at) {
+    return line(
+        "add",
+        Map.of(
+            "path",
+            file.path().substring(table.folder().length()),
+            "partitionValues",
+            file.partition(),
+            "size",
+            file.bytes(),
+            "modificationTime",
+            at,
+            "dataChange",
+            false,
+            "stats",
+            "{\"numRecords\":" + file.records() + "}",
+            "tags",
+            Map.of(DeltaLog.REPLACES, replaced.substring(table.folder().length()))));
+  }
+
   String remove(TableName table, String path, long at, boolean isChange) {
     return line(
         "remove",

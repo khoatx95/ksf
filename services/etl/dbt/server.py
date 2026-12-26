@@ -2,13 +2,15 @@
 
 POST /builds with the password runs "dbt build", which makes each mart beside the published one and
 tests it. A mart whose own tests and inputs are right then takes the place of the published one; the
-others stay as they are. The answer tells which is which. GET /health answers once the server listens.
+others stay as they are. The answer tells which is which. The body
+can name datasets that are "held" (PRD-023 FR-002): the marts that read their events are not built. GET /health answers once the server listens.
 
 "python3 server.py --health" is the health check of the container.
 """
 import hmac
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -25,6 +27,7 @@ NEXT, PUBLISHED = "marts_next", "marts"
 BUILD_SECONDS = 25 * 60
 # A query of a reader takes at most a minute, and new ones should not wait for it behind the swap.
 SWAP_ATTEMPTS, LOCK_MILLISECONDS, PAUSE_SECONDS = 40, 500, 2
+DATASET, MAX_BYTES = re.compile(r"[a-z][a-z0-9-]{0,62}"), 65536
 
 
 def setting(name):
@@ -35,15 +38,21 @@ def target():
     return Path(os.environ.get("ETL_DBT_WORK_DIRECTORY", "/tmp")) / "target"
 
 
-def run_dbt():
-    """Builds and tests everything; a failed test is an answer, and no result is an error."""
+def staging(dataset):
+    """The model that reads the events of a dataset."""
+    return "stg_" + dataset.replace("-", "_")
+
+
+def run_dbt(held):
+    """Builds and tests what reads no held dataset; a failed test is an answer, and no result is an error."""
     results = target() / "run_results.json"
     results.unlink(missing_ok=True)
     done = subprocess.run(
         [sys.executable, "-c", "from dbt.cli.main import cli; cli()", "--no-version-check", "--log-format-file", "text",
          "--log-path", str(target().parent / "logs"), "build",
          "--target-path", str(target()),
-         "--project-dir", str(PROJECT), "--profiles-dir", str(PROJECT)],
+         "--project-dir", str(PROJECT), "--profiles-dir", str(PROJECT),
+         *[word for dataset in held for word in ("--exclude", staging(dataset) + "+")]],
         timeout=BUILD_SECONDS, check=False)
     # 1: a model or a test failed; the results tell which.
     if done.returncode not in (0, 1) or not results.exists():
@@ -52,7 +61,18 @@ def run_dbt():
             json.loads((target() / "manifest.json").read_text(encoding="utf-8")))
 
 
-def judge(results, manifest):
+def held_back(key, manifest, held):
+    """The held datasets that a model reads, also by way of others."""
+    names, seen, pending = {staging(dataset): dataset for dataset in held}, set(), [key]
+    while pending:
+        node = pending.pop()
+        if node not in seen:
+            seen.add(node)
+            pending += manifest["parent_map"].get(node, [])
+    return sorted(names[node.split(".")[-1]] for node in seen if node.split(".")[-1] in names)
+
+
+def judge(results, manifest, held):
     """What dbt says about each mart: its description in the project and what speaks against it."""
     states = {result["unique_id"]: result["status"] for result in results["results"]}
     tests = [node for node in manifest["nodes"].values() if node["resource_type"] == "test"]
@@ -62,14 +82,17 @@ def judge(results, manifest):
             continue
         failures = [test["name"] for test in tests
                     if key in test["depends_on"]["nodes"] and states.get(test["unique_id"]) not in ("pass", "warn")]
-        if states.get(key) != "success":
+        waiting = held_back(key, manifest, held)
+        if waiting:
+            failures = [f"the data of {dataset} does not meet its rules" for dataset in waiting]
+        elif states.get(key) != "success":
             # It could not be built, or a test of a model that it reads failed.
             broken = {name for name, state in states.items() if state in ("error", "fail")}
             failures = sorted(name.split(".")[2] for name in broken) or ["not built"]
         meta = node["config"].get("meta", {})
         marts.append({"name": node["name"], "owner": meta.get("owner", ""),
                       "refreshedWithinHours": meta.get("refreshed_within_hours", 0),
-                      "failures": failures[:20], "rows": 0})
+                      "failures": failures[:20], "rows": 0, "held": bool(waiting)})
     return marts
 
 
@@ -104,8 +127,8 @@ def publish(connection, name):
     raise AssertionError("unreachable")
 
 
-def build():
-    marts = judge(*run_dbt())
+def build(held):
+    marts = judge(*run_dbt(held), held)
     connection = psycopg2.connect(
         host=setting("WAREHOUSE_HOST"), port=os.environ.get("ETL_DBT_WAREHOUSE_PORT", "5432"),
         dbname="warehouse", user="etl_dbt", password=setting("WAREHOUSE_PASSWORD"), connect_timeout=10)
@@ -135,6 +158,19 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def held(self):
+        """The datasets in the body; None when it is not valid."""
+        try:
+            if self.headers.get("Transfer-Encoding"):
+                return None  # It would read as no body, and nothing would be held.
+            size = int(self.headers.get("Content-Length", "0"))
+            if size == 0:
+                return []
+            names = json.loads(self.rfile.read(size))["held"] if size <= MAX_BYTES else None
+            return names if all(DATASET.fullmatch(name) for name in names) else None
+        except (ValueError, KeyError, TypeError):
+            return None
+
     def do_GET(self):
         self.answer(200 if self.path == "/health" else 404)
 
@@ -144,11 +180,13 @@ class Handler(BaseHTTPRequestHandler):
             self.answer(401, {"error": "The password is missing or wrong"})
         elif self.path != "/builds":
             self.answer(404, {"error": "There is only /builds"})
+        elif (held := self.held()) is None:
+            self.answer(400, {"error": "The body is {\"held\": [names of datasets]}"})
         elif not self.building.acquire(blocking=False):
             self.answer(409, {"error": "A build is running"})
         else:
             try:
-                self.answer(200, build())
+                self.answer(200, build(held))
             except Exception as error:  # The message can hold data, so it stays in the log.
                 print(f"a build failed: {error!r}", file=sys.stderr, flush=True)
                 self.answer(500, {"error": type(error).__name__})

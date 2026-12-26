@@ -39,6 +39,7 @@ comment on column orders.updated_by is 'Last changer.';
 """
 SYSTEM = """create table outbox (
     id uuid not null,
+    checked_at timestamptz,
     created_at timestamptz not null,
     updated_at timestamptz not null,
     constraint pk_outbox primary key (id)
@@ -46,6 +47,7 @@ SYSTEM = """create table outbox (
 
 comment on table outbox is 'Events waiting for publication. [system-managed]';
 comment on column outbox.id is 'Identifier.';
+comment on column outbox.checked_at is 'A name that begins like a check constraint.';
 comment on column outbox.created_at is 'Creation time.';
 comment on column outbox.updated_at is 'Last change.';
 """

@@ -8,6 +8,7 @@ import com.kbi.etl.application.model.result.DataFile;
 import com.kbi.etl.application.model.result.EventDataset;
 import com.kbi.etl.application.model.result.EventTopic;
 import com.kbi.etl.application.model.result.RowChange;
+import com.kbi.etl.application.model.result.TableInput;
 import com.kbi.etl.application.model.result.TableSnapshot;
 import com.kbi.etl.application.port.in.ArchiveEventsUseCase;
 import com.kbi.etl.application.port.out.EventFormats;
@@ -85,13 +86,8 @@ public final class EventArchiver implements ArchiveEventsUseCase {
 
   private static long next(Optional<TableSnapshot> table, String topicId, int partition) {
     return table
-        .map(at -> at.positions().getOrDefault(position(topicId, partition), 0L))
+        .map(at -> at.positions().getOrDefault(TableInput.topic(topicId, partition), 0L))
         .orElse(0L);
-  }
-
-  /** A topic that was made anew has another ID, and its offsets start again. */
-  private static String position(String topicId, int partition) {
-    return "topic/" + topicId + "/" + partition;
   }
 
   @Override
@@ -133,7 +129,7 @@ public final class EventArchiver implements ArchiveEventsUseCase {
     return messages.stream()
         .collect(
             Collectors.toMap(
-                message -> position(topicId, message.event().partition()),
+                message -> TableInput.topic(topicId, message.event().partition()),
                 message -> message.event().offset() + 1,
                 Math::max));
   }

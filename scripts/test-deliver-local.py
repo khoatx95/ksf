@@ -58,7 +58,8 @@ DEMO = {
 FIXTURE = Path(tempfile.mkdtemp(prefix="kbi delivery "))
 atexit.register(shutil.rmtree, FIXTURE, True)
 (FIXTURE / "deploy/local").mkdir(parents=True)
-(FIXTURE / "deploy/local/prometheus.yml").write_bytes((REPO / "deploy/local/prometheus.yml").read_bytes())
+for monitoring in ("prometheus.yml", "alertmanager.yml", "alertmanager.tmpl"):
+    (FIXTURE / "deploy/local" / monitoring).write_bytes((REPO / "deploy/local" / monitoring).read_bytes())
 (FIXTURE / "services/demo").mkdir(parents=True)
 (FIXTURE / "services/demo/slo-rules.yaml").write_text("groups: []\n")
 
@@ -296,6 +297,12 @@ expect(archive.extractfile("rules/demo.yaml").read() == (FIXTURE / "services/dem
        "the rules are the generated slo-rules.yaml")
 expect(any(c[-1] == "prometheus" and "--force-recreate" in c for c in sh.commands[copies[0]:]),
        "Prometheus restarts with the new files")
+# Alertmanager (PRD-023 FR-003) gets its files the same way, before Prometheus sends it alerts.
+expect(f"image: {deliver.ALERTMANAGER_IMAGE}" in compose_text, "the copy uses Alertmanager's image of the Compose file")
+mails = [i for i, c in enumerate(sh.commands) if c[:2] == ["docker", "run"] and "kbi-local_alertmanager-config:/etc/alertmanager" in c]
+expect(mails and mails[0] < copies[0], "Alertmanager's configuration is copied before that of Prometheus")
+archive = tarfile.open(fileobj=io.BytesIO(base64.b64decode(sh.inputs[mails[0]])))
+expect(sorted(archive.getnames()) == ["alertmanager.tmpl", "alertmanager.yml"], "Alertmanager gets its configuration and its texts")
 for service, config in DEPLOYED.items():
     if "database" not in config:
         continue

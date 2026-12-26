@@ -197,7 +197,7 @@ public final class ExtractionRunner implements JobRunner {
     ports
         .lake()
         .put(
-            extraction.path() + "_manifest.json",
+            extraction.path() + ExtractionManifest.NAME,
             ports.documents().write(manifest).getBytes(StandardCharsets.UTF_8));
     ports.lake().list(extraction.workPath()).forEach(ports.lake()::delete);
     ports

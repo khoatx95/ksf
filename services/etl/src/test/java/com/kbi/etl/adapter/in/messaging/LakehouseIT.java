@@ -194,7 +194,7 @@ class LakehouseIT extends EventTest {
               inputs,
               contract,
               dataset -> engine(name),
-              new TransformRunner.Settings(3, Duration.ofDays(8), Clock.systemUTC()));
+              new TransformRunner.Settings(3, Duration.ofDays(8), false, Clock.systemUTC()));
       run(runner, "orders");
       made.put(
           name,

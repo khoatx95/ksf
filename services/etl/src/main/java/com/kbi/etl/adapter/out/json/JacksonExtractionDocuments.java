@@ -6,7 +6,10 @@ import com.kbi.etl.application.model.result.PartitionProgress;
 import com.kbi.etl.application.port.out.ExtractionDocuments;
 import com.kbi.etl.domain.model.ExtractionCursor;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Writes the documents of an extraction with Jackson. */
@@ -59,6 +62,18 @@ public final class JacksonExtractionDocuments implements ExtractionDocuments {
   @Override
   public ExtractionManifest manifest(String text) {
     return json.readValue(text, ExtractionManifest.class);
+  }
+
+  @Override
+  public Optional<String> text(String document, String pointer) {
+    try {
+      JsonNode value = json.readTree(document).at(pointer);
+      return value.isValueNode() && !value.isNull()
+          ? Optional.of(value.asString())
+          : Optional.empty();
+    } catch (JacksonException e) {
+      return Optional.empty();
+    }
   }
 
   @Override

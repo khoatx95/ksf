@@ -5,6 +5,7 @@ import com.kbi.etl.application.port.out.LakeDesign;
 import com.kbi.etl.application.port.out.LakeStore;
 import com.kbi.etl.application.port.out.LakeTables;
 import com.kbi.etl.application.port.out.LakehouseMetrics;
+import com.kbi.etl.application.port.out.QualityStore;
 
 /** What the transforms need. */
 public record LakehousePorts(
@@ -12,4 +13,5 @@ public record LakehousePorts(
     LakeTables tables,
     LakeDesign design,
     BronzeFiles files,
-    LakehouseMetrics metrics) {}
+    LakehouseMetrics metrics,
+    QualityStore quality) {}

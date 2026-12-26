@@ -11,12 +11,14 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** The files of the logs in the lake; what they mean is the matter of {@link DeltaState}. */
 final class DeltaLog {
 
+  static final String REPLACES = "replaces";
   static final String FOLDER = "_delta_log/";
   static final String CHECKPOINT = ".checkpoint.parquet";
   private static final Pattern LOG_FILE =
@@ -24,6 +26,13 @@ final class DeltaLog {
 
   private final LakeStore lake;
   private final JsonMapper json;
+
+  /**
+   * A data file.
+   *
+   * @param replaces the key of the file that had its rows before; absent when they are new
+   */
+  record Added(String path, @Nullable String replaces) {}
 
   /** The versions of a table that the lake has as files of the log. */
   record Files(NavigableSet<Long> versions, NavigableSet<Long> checkpoints) {}
@@ -68,13 +77,18 @@ final class DeltaLog {
         .orElseThrow(() -> new StepFailedException("The log of a table has a gap: " + key, null));
   }
 
-  /** The keys of the data files that the version added. */
-  List<String> added(TableName table, long version) {
+  /** The data files that the version added. */
+  List<Added> added(TableName table, long version) {
     return lines(table, version)
         .map(json::readTree)
         .map(action -> action.path("add"))
         .filter(JsonNode::isObject)
-        .map(add -> table.folder() + add.required("path").asString())
+        .map(add -> {
+          String replaced = add.path("tags").path(REPLACES).asString("");
+          return new Added(
+              table.folder() + add.required("path").asString(),
+              replaced.isEmpty() ? null : table.folder() + replaced);
+        })
         .toList();
   }
 

@@ -18,7 +18,9 @@ public final class SparkEngine implements TransformEngine {
       List<Table> tables,
       List<EngineJob.Query> steps,
       List<EngineJob.Query> lists,
-      Map<String, String> output) {}
+      List<Output> outputs) {}
+
+  private record Output(String sql, String folder) {}
 
   private record Table(String name, List<Column> columns, List<String> files) {}
 
@@ -56,7 +58,13 @@ public final class SparkEngine implements TransformEngine {
   }
 
   @Override
+  public String seconds(String time) {
+    return "unix_timestamp(" + time + ")";
+  }
+
+  @Override
   public EngineResult run(EngineJob job) {
+    String sql = job.output();
     Result result;
     try {
       result =
@@ -67,7 +75,7 @@ public final class SparkEngine implements TransformEngine {
                       job.tables().stream().map(this::table).toList(),
                       job.steps(),
                       job.lists(),
-                      Map.of("sql", job.output(), "folder", job.folder())))
+                      sql == null ? List.of() : List.of(new Output(sql, job.folder()))))
               .retrieve()
               .body(Result.class);
     } catch (RestClientException e) {

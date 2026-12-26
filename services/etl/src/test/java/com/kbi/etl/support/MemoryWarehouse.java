@@ -9,12 +9,14 @@ import com.kbi.etl.application.port.out.MartStore;
 import com.kbi.etl.application.port.out.Warehouse;
 import com.kbi.etl.application.service.ports.WarehousePorts;
 import com.kbi.etl.domain.exception.StepFailedException;
+import com.kbi.etl.domain.model.DatasetName;
 import com.kbi.etl.domain.model.GoldTable;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /** A warehouse that remembers what it was asked. */
@@ -30,6 +32,10 @@ public final class MemoryWarehouse implements Warehouse, MartStore {
 
   public List<MartState> states = List.of();
   public long bytes;
+
+  /** The datasets that the last build left out. */
+  public Set<DatasetName> held = Set.of();
+
   public int longQueries;
 
   /** The ports with this warehouse behind them. */
@@ -37,7 +43,8 @@ public final class MemoryWarehouse implements Warehouse, MartStore {
     return new WarehousePorts(this, this::build, this, new MicrometerWarehouseMetrics(meters));
   }
 
-  private List<MartResult> build() {
+  private List<MartResult> build(Set<DatasetName> datasets) {
+    held = datasets;
     if (results == null) {
       throw new StepFailedException("no answer", null);
     }

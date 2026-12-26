@@ -2,6 +2,11 @@ owner: "@khoatx95"
 description: Each reading of the synthetic devices once.
 key: [id]
 latest-by: occurredAt
+quality:
+  fresh: {severity: warning, within: 24h}
+  rows: {severity: blocking, at-least: 1}
+  unique: {severity: blocking}
+  required: {severity: blocking, columns: [id, deviceId, metric, value, occurredAt]}
 gold:
   device-metrics-hourly:
     owner: "@khoatx95"

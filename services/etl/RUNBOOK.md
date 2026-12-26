@@ -11,7 +11,7 @@ For the local deployment on Docker Compose ([deploy/local](../../deploy/local/RE
 | `etl-ingest` | `http://127.0.0.1:18121`, only `/v1/events/…` | none of its own; the same image as `etl` |
 | `etl-stream` | `http://127.0.0.1:18122`, only `/v1/dead-letters/…` | volume `kbi-local_etl-stream-data`: the IDs of 24 hours, with a copy in Kafka |
 | `etl-connect` (Kafka Connect) | only `etl-ingest` reaches its API | none of its own: settings and positions are in Kafka, topics `etl-connect-…` |
-| `etl-transform` | `http://127.0.0.1:18123`, only `/v1/tables/…` | volume `kbi-local_etl-transform-data`: files during a run; the same image as `etl` |
+| `etl-transform` | `http://127.0.0.1:18123`, only `/v1/tables/…`, `/v1/quality-results` and `/v1/erasures` | volume `kbi-local_etl-transform-data`: files during a run; the same image as `etl` |
 | `etl-spark` | only `etl-transform` reaches it, with a password | volume `kbi-local_etl-spark-data`: files during a job |
 | `etl-warehouse` (PostgreSQL) | only `etl-transform` and `etl-dbt` reach it | volume `kbi-local_etl-warehouse-data`: the marts and what they are made of |
 | `etl-dbt` | only `etl-transform` reaches it, with a password | none |
@@ -20,6 +20,7 @@ For the local deployment on Docker Compose ([deploy/local](../../deploy/local/RE
 | `etl-lake` (SeaweedFS) | only `etl-extractor`, `etl-transform` and `etl-spark` reach it | volume `kbi-local_etl-lake-data` |
 | `etl-db` (PostgreSQL with pgvector) | only the containers of etl reach it | volume `kbi-local_etl-db-data` |
 | `vault` (HashiCorp Vault) | only the containers of etl reach it | volume `kbi-local_vault-data`, with its unseal key |
+| `alertmanager` | `http://127.0.0.1:19093`; its mails are at `http://127.0.0.1:18025` | volume `kbi-local_alertmanager-data`: silences and what was sent |
 | `keycloak` | `http://127.0.0.1:18180`, realm `factory` | shared with `factory` |
 
 ## Start and stop
@@ -208,7 +209,7 @@ fill up.
 
 ### A source is not captured
 
-`EtlCaptureDown`: a source is registered and enabled, but its connector has not run for 10 minutes.
+`EtlCaptureDown`: a source is registered and enabled, but its connector has not run for 2 minutes.
 `docker logs kbi-local-etl-ingest-1` names the reason:
 
 | Message | Action |
@@ -246,10 +247,11 @@ http://127.0.0.1:18123/v1/tables/silver` shows the tables with their versions an
 
 A gold table is built again whenever its silver table changes, so restore the silver table if that one is wrong.
 
-### A transform fails
+### A job fails
 
-`EtlTransformFailed`: a run used up its three attempts. The tables keep their last version, and other datasets
-go on. `GET /v1/jobs/transform-…/runs` shows the `failure`:
+`EtlJobFailed`: the last run of a job used up its three attempts. `GET /v1/jobs/{name}/runs` on `etl` shows the
+`failure`; [Common failures](#common-failures) has those of extractions, [A mart is refused](#a-mart-is-refused)
+those of the marts. After a failed transform the tables keep their last version, and other datasets go on:
 
 | Failure | Action |
 |---|---|
@@ -259,11 +261,98 @@ go on. `GET /v1/jobs/transform-…/runs` shows the `failure`:
 | `Somebody else changed the table at the same time` | A restore met the run. The next attempt continues. |
 | `The lake does not take or give data` | `docker logs kbi-local-etl-lake-1`. |
 
-### A batch is refused
+The alert ends with the next run that is complete, or when the job is turned off.
 
-`EtlBatchRefused`: a file of a run in the lake is not the one that its manifest names, so nothing of the run was
-loaded. The log of `etl-transform` names the run. Read the period again: start a backfill of the job
-`extract-…`. The broken run is reported with each transform until its folder below `raw/` is removed.
+### A data rule is broken
+
+`EtlDataRuleFailed`: the data of a dataset does not do what `src/main/resources/lakehouse/<dataset>.yaml` promises
+under `quality`. `GET http://127.0.0.1:18123/v1/quality-results` shows what was measured. If the rule is `BLOCKING`,
+gold tables and marts keep their last version until it is met. The log of `etl-transform` names the dataset and run.
+
+| Rule | Meaning | Action |
+|---|---|---|
+| `rows` | The table has fewer rows than promised. | The source sent too little, or deleted its rows: look at its last runs or events. |
+| `unique` | Rows of the table share a key. | [Restore](#restore-a-table) the version before and report it: the transform should not allow it. |
+| `required` | Rows lack a value that is always there. | Correct the source; a later version of the row replaces the broken one. |
+| `complete-run` | A file of a run in the lake is not the one that its manifest names, so the run was not loaded. | Read the period again with a backfill of the job `extract-…`. |
+| `unique-in-run` | A run brought a key twice, so it was not loaded. | Correct the source, then start its job again. |
+
+A run that was not loaded stays out for good. The last two rules are met again with the next good run of the source.
+
+### Data is stale
+
+`EtlDataStale`: no record of the dataset came within its limit `fresh`. Gold tables and marts still show the old
+data. Look at the job of its source, or at `kbi_etl_events_received_total`. If the source rests on purpose, raise
+`within` in the file of the dataset.
+
+### Events wait too long
+
+`EtlEventsOverdue`: events are in Kafka, but the consumer that the alert names has not taken them for minutes.
+
+| Consumer | Look at |
+|---|---|
+| `etl-stream` | `docker logs kbi-local-etl-stream-1` |
+| `etl-lakehouse`, `etl-warehouse` | `docker logs kbi-local-etl-transform-1` |
+
+A consumer that is only slow catches up by itself: compare the number of the alert after some minutes.
+
+### A manifest is missing
+
+`EtlManifestMissing`: the last run of a source is complete, but its `_manifest.json` is not in the lake, so its
+records are in no table. Somebody deleted it, or the lake lost it. Run the job again with a backfill.
+
+### Deletion only reports at first
+
+Retention and erasure only report what they would delete until somebody turns them on, which should be **one week
+after the first delivery with `ETL_FEATURES_DATA_QUALITY`** (PRD-023):
+
+1. Look at `kbi_etl_quality_records_expired_total{outcome="reported"}` per `store_name`. It counts the same records
+   in every round, once an hour. More than you expect means a wrong `retired-on` in a file of a dataset.
+2. Look at the stores of a request: `GET http://127.0.0.1:18123/v1/erasures/{id}`.
+3. Set `ETL_DATA_QUALITY_DELETE` to `true` for `etl` in `SERVICES` of `scripts/deliver-local.py` and deliver.
+
+**Deleted data does not come back.**
+
+| Store | Kept |
+|---|---|
+| files of extractions, received records in the lake | 30 days |
+| typed and gold tables | until the day `retired-on` of the dataset |
+| events and marts in the warehouse | 30 days of receipt; marts are made of what is there |
+| events in Kafka | 3 days, dead letters 7 |
+| erasure requests and the audit trail | 365 days; the audit trail is not deleted |
+
+### Erase a person
+
+```sh
+curl -X POST http://127.0.0.1:18123/v1/erasures -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"personKind":"customer","identifier":"c-17"}'
+```
+
+An administrator does this. `persons` in the files of the datasets names the kinds and the column of each. Note the
+`id` of the answer: no answer names the person. The request is complete when a search found nothing in any store. That
+takes about 8 days, because Kafka keeps dead letters for 7 and the search is once a day. The marts have to be built in
+between. Table versions with the person can no longer be restored.
+
+Two things are not covered: data that the source still has and sends again, so erase the person there first; and the
+last 5 backups of `etl-db`, which hold the identifier of requests that were open when they were made.
+
+### A request to erase a person is late
+
+`EtlErasureLate`: a request is open for more than 12 of its 14 days.
+`GET http://127.0.0.1:18123/v1/erasures/{id}` shows the store with `"isClean":false`:
+
+| Store | Action |
+|---|---|
+| all of them, `erasedRecords` 0 | [Deletion only reports](#deletion-only-reports-at-first). |
+| `raw-files`, `lake-tables` | The person comes again and again: erase them in the source. |
+| `warehouse` | The job `build-marts` does not run, or a mart is held back. |
+| `event-topics` | The source still sends events of the person with old times, or the retention of a topic was raised. |
+| one is missing | It could not be searched: the log of `etl-transform` says why. |
+
+### Data is not deleted
+
+`EtlDeletionFailed`: a store could not be cleaned for 3 hours. The log of `etl-transform` has
+`nothing was deleted from the store` with the reason. The next round makes up for it.
 
 ### Build the marts
 
@@ -293,7 +382,8 @@ version. `GET /v1/jobs/build-marts/runs` names the tests in `failure`; the table
 2. Correct the source, or the model in `services/etl/dbt/models`, and deliver.
 3. Start the job again. The alert ends with the first build that passes.
 
-`readers did not let go of the published table` means that queries held the table for more than 80 seconds. The
+`the data of … does not meet its rules` is no failed test: [a data rule is broken](#a-data-rule-is-broken), and the mart
+is built again once it is met. `readers did not let go of the published table` means that queries held the table for more than 80 seconds. The
 next build tries again.
 
 ### A mart is overdue
@@ -427,6 +517,12 @@ The readiness of `etl-stream` is `UP` only while events are processed.
 | `kbi_etl_warehouse_rows_loaded_total` | clean events loaded into the warehouse, per `dataset_name` |
 | `kbi_etl_warehouse_load_delay_milliseconds` | how old the oldest event of a batch was when it was in `raw`; the objective is 95% within 60 seconds |
 | `kbi_etl_warehouse_dbt_runs_total` | builds of the marts, per `outcome`: `complete` or `failed` |
+| `kbi_etl_quality_rules_failed` | 1 while a rule is broken, per `dataset_name`, `rule_name` and `rule_severity` |
+| `kbi_etl_quality_jobs_failed`, `kbi_etl_quality_manifests_missing` | 1 while the last run of a job failed, or of a source is without its manifest |
+| `kbi_etl_quality_events_overdue`, `kbi_etl_quality_dead_letters` | events that wait too long, per `consumer_name`, and dead letters of the last hour; marks of transactions are counted with them |
+| `kbi_etl_quality_records_expired_total` | records older than their retention, per `store_name` and `outcome`: `deleted` or `reported` |
+| `kbi_etl_quality_deletion_failed` | 1 while a store could not be cleaned |
+| `kbi_etl_quality_erasures_completed_total`, `kbi_etl_quality_erasure_age_seconds` | requests that are complete, and how long the oldest open one waits |
 | `kbi_etl_warehouse_mart_refused`, `kbi_etl_warehouse_mart_overdue` | 1 while the last build did not replace a mart, or while it is older than its limit, per `mart_name` |
 | `kbi_etl_warehouse_disk_used_ratio` | the share of its disk limit that the warehouse takes |
 | `kbi_etl_warehouse_queries_stopped_total` | queries of readers that took more than 60 seconds |
@@ -435,9 +531,9 @@ After a crash the counters of the stream can hold events of a transaction that w
 
 Security events are log lines with `security.event`: `authentication_failed`, `authorization_denied`,
 `endpoint_refused`, `sender_refused`, `rate_limited`. The alerts `EtlAvailability` and `EtlLatency` come from [slo.yaml](slo.yaml),
-`EtlReplicationSlotGrows`, `EtlCaptureDown`, `EtlTransformFailed`, `EtlBatchRefused`, `EtlMartRefused`,
-`EtlMartOverdue` and `EtlWarehouseFull` from
-[alert-rules.yaml](alert-rules.yaml).
+all others from [alert-rules.yaml](alert-rules.yaml), whose annotation `runbook` names the section here.
+Alertmanager mails an alert to the label `owner` and mails again when it is over, or after 12 hours. Silence one at
+`http://127.0.0.1:19093`. In the local deployment Mailpit holds all mails; `@name` becomes `name@owners.kbi.example`.
 
 ## Common failures
 
@@ -506,7 +602,8 @@ senders get 401 or 404 and nothing is stored; events in Kafka stay until their r
 `ETL_FEATURES_STREAM_PROCESSING=false` raw events wait up to 3 days and are processed once it is on again. With `ETL_FEATURES_CHANGE_CAPTURE=false`
 the connectors stop, but **the replication slots stay and make the databases keep their log**:
 [remove them](#stop-a-capture) unless the capture goes on soon. With `ETL_FEATURES_WAREHOUSE=false` the marts keep
-their last version, and clean events wait up to 3 days.
+their last version, and clean events wait up to 3 days. With `ETL_FEATURES_DATA_QUALITY=false` the rules only report,
+nothing is deleted, and requests to erase a person stay open.
 
 ## Secrets and keys
 

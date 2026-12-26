@@ -8,6 +8,7 @@ import com.kbi.etl.domain.model.Layer;
 import com.kbi.etl.domain.model.TableName;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
@@ -32,6 +33,14 @@ public interface LakeTables {
    * @return false when somebody else was first, and nothing was changed
    */
   boolean commit(TableName table, @Nullable TableSnapshot base, TableChange change);
+
+  /**
+   * Adds a version with other files in place of some, which have the same rows except those that
+   * were erased. Who reads only what is new does not get them once more.
+   *
+   * @return false when somebody else was first, and nothing was changed
+   */
+  boolean replace(TableSnapshot base, Map<DataFile, List<DataFile>> files);
 
   /** Removes versions that were replaced before the time, and files that no version needs. */
   void tidy(TableName table, Instant before);

@@ -5,5 +5,9 @@ global:
 otlp:
   # The services' resource attributes become labels; job is <service.namespace>/<service.name>.
   promote_resource_attributes: [service.name, service.namespace]
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: [alertmanager:9093]
 rule_files:
   - /etc/prometheus/rules/*.yaml

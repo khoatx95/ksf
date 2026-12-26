@@ -1,5 +1,6 @@
 package com.kbi.etl.application.service.extraction;
 
+import com.kbi.etl.application.model.result.ExtractionManifest;
 import com.kbi.etl.application.model.result.ExtractionProgress;
 import com.kbi.etl.application.model.result.SourceRecord;
 import com.kbi.etl.domain.model.ChangeMarkers;
@@ -16,11 +17,9 @@ import org.jspecify.annotations.Nullable;
 record Extraction(
     Run run, Source source, ExtractionSettings settings, ExtractionProgress progress) {
 
-  /** Where the files of the run are; the date is the run's, so a repeated step finds them. */
+  /** Where the files of the run are. */
   String path() {
-    return "raw/source=%s/dt=%s/run_id=%s/"
-        .formatted(
-            source.name().value(), LocalDate.ofInstant(run.createdAt(), ZoneOffset.UTC), run.id());
+    return ExtractionManifest.folder(source.name(), run);
   }
 
   /** Where the steps keep what each partition did, until the manifest is stored. */

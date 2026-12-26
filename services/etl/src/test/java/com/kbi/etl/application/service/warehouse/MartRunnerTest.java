@@ -4,17 +4,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.kbi.etl.application.model.result.MartResult;
+import com.kbi.etl.application.model.result.RuleResult;
 import com.kbi.etl.application.model.result.StepContext;
 import com.kbi.etl.application.model.result.StepResult;
 import com.kbi.etl.domain.exception.StepFailedException;
+import com.kbi.etl.domain.model.DatasetName;
 import com.kbi.etl.domain.model.JobDefinition;
 import com.kbi.etl.domain.model.JobKind;
 import com.kbi.etl.domain.model.JobName;
+import com.kbi.etl.domain.model.QualityRule.Severity;
 import com.kbi.etl.domain.model.Run;
 import com.kbi.etl.domain.model.RunProgress;
 import com.kbi.etl.domain.model.RunState;
 import com.kbi.etl.domain.model.RunTrigger;
 import com.kbi.etl.support.Lakehouse;
+import com.kbi.etl.support.MemoryQuality;
 import com.kbi.etl.support.MemoryWarehouse;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -31,18 +35,24 @@ import org.junit.jupiter.api.io.TempDir;
 class MartRunnerTest {
 
   private static final MartResult GOOD =
-      new MartResult("orders_by_day", "@me", Duration.ofHours(3), List.of(), 2);
+      new MartResult("orders_by_day", "@me", Duration.ofHours(3), List.of(), 2, false);
   private static final MartResult BAD =
-      new MartResult("customers", "@me", Duration.ofHours(3), List.of("unique_id"), 0);
+      new MartResult("customers", "@me", Duration.ofHours(3), List.of("unique_id"), 0, false);
 
   @TempDir Path folder;
 
+  private final MemoryQuality quality = new MemoryQuality();
+  private boolean isBlocking = true;
   private final MemoryWarehouse warehouse = new MemoryWarehouse();
 
   private MartRunner runner() throws IOException {
     Lakehouse lakehouse = new Lakehouse(folder);
     return new MartRunner(
-        warehouse.ports(), lakehouse.ports.tables(), lakehouse.ports.design(), warehouse.clock);
+        warehouse.ports(),
+        lakehouse.ports.tables(),
+        lakehouse.ports.design(),
+        quality,
+        new MartRunner.Settings(isBlocking, warehouse.clock));
   }
 
   private static StepContext step(@Nullable String checkpoint) {
@@ -97,6 +107,35 @@ class MartRunnerTest {
 
     assertThat(warehouse.recorded).containsExactly(GOOD, BAD);
     assertThat(warehouse.builds("failed")).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("PRD-023 FR-002: a dataset that breaks a blocking rule is held back from the marts")
+  void holdsDataBack() throws IOException {
+    DatasetName orders = new DatasetName("orders");
+    quality.record(
+        List.of(
+            new RuleResult(orders, "rows", Severity.BLOCKING, false, 0, 1, Instant.EPOCH),
+            new RuleResult(
+                new DatasetName("devices"), "rows", Severity.WARNING, false, 0, 1, Instant.EPOCH),
+            // The run is not loaded, so the data of the dataset is still good.
+            new RuleResult(
+                new DatasetName("customers"),
+                RuleResult.UNIQUE_IN_RUN,
+                Severity.BLOCKING,
+                false,
+                1,
+                0,
+                Instant.EPOCH)));
+    warehouse.results =
+        List.of(new MartResult("sales", "@me", Duration.ofHours(3), List.of("held"), 0, true));
+
+    assertThat(runner().run(step("build"))).isEqualTo(StepResult.done(null));
+    assertThat(warehouse.held).containsExactly(orders);
+
+    isBlocking = false;
+    runner().run(step("build"));
+    assertThat(warehouse.held).isEmpty();
   }
 
   @Test

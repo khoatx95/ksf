@@ -2,6 +2,11 @@ owner: "@khoatx95"
 description: The latest state of each shipment of the synthetic partner.
 key: [shipmentId]
 latest-by: occurredAt
+quality:
+  fresh: {severity: warning, within: 72h}
+  rows: {severity: blocking, at-least: 1}
+  unique: {severity: blocking}
+  required: {severity: blocking, columns: [shipmentId, orderId, state, occurredAt]}
 gold:
   shipment-states:
     owner: "@khoatx95"

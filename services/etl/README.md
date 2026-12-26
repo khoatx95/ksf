@@ -12,7 +12,9 @@ Kafka ([PRD-018](../../docs/prd/PRD-018-etl-event-ingestion.md)) and turned into
 partners arrive the same way ([PRD-020](../../docs/prd/PRD-020-etl-cdc-and-partner-streams.md)).
 Events and batches meet in the tables of the lakehouse
 ([PRD-021](../../docs/prd/PRD-021-etl-lakehouse.md)), and builds tested marts from them in a warehouse
-([PRD-022](../../docs/prd/PRD-022-etl-warehouse-and-marts.md)). Later milestones add modules.
+([PRD-022](../../docs/prd/PRD-022-etl-warehouse-and-marts.md)). Rules check the data, alerts go to its owners, and what
+has expired or belongs to an erased person is deleted everywhere
+([PRD-023](../../docs/prd/PRD-023-etl-data-quality-and-retention.md)). Later milestones add modules.
 
 The service is one build and one image; each container turns its own modules on with feature flags
 ([DEC-032](../../knowledge/decisions/DEC-032-etl-platform.md) Q1). The choices that the PRDs leave
@@ -30,6 +32,7 @@ open are in [DEC-033](../../knowledge/decisions/DEC-033-etl-implementation-choic
 | `change-capture` | Follows the changes in registered databases and mirrors the streams of partners into raw topics, with the connectors of the container `etl-connect`. On in the container `etl-ingest` | [020](../../docs/prd/PRD-020-etl-cdc-and-partner-streams.md) |
 | `lakehouse` | Keeps every raw event in the lake and turns events and batches into typed tables; its jobs need `orchestrator`. On in the container `etl-transform`, with Spark in `etl-spark` | [021](../../docs/prd/PRD-021-etl-lakehouse.md) |
 | `warehouse` | Loads clean events and gold tables into the warehouse and has the marts built there; needs `lakehouse`, and its job `orchestrator`. On in the container `etl-transform`, with dbt in `etl-dbt` | [022](../../docs/prd/PRD-022-etl-warehouse-and-marts.md) |
+| `data-quality` | Lets blocking rules hold data back and deletes expired and erased data in every store; needs `lakehouse` and `orchestrator`. On in the container `etl-transform` | [023](../../docs/prd/PRD-023-etl-data-quality-and-retention.md) |
 
 ## Layout
 
@@ -44,6 +47,8 @@ Base package `com.kbi.etl`, one Maven module,
 | `application.service.events` | Who may send events, and how they are stored; the topics of the contract; what makes an event clean, and the replay of dead letters |
 | `application.service.capture` | Which connectors run, and which are stopped |
 | `application.service.lakehouse` | The archive of events, the loading of batches, the merge into silver, the building of gold, and the restoring of tables |
+| `application.service.quality` | The results of the quality rules, and the watch that finds what is wrong for the alerts |
+| `application.service.deletion` | One keeper for each store, which deletes expired data and erased persons there; the requests to erase a person |
 | `application.service.warehouse` | The loading of clean events, the job that brings the marts up to date, and the watch over size, queries and age |
 | `application.port.out`, `application.model` | What the use cases need and exchange |
 | `adapter.in.scheduling` | The planner's timer, the lease heartbeat, the worker threads and the supervisor of the connectors |
@@ -252,11 +257,24 @@ The events of partners become events of their dataset like any other. The positi
 clusters is stored with the events, so a restart neither loses nor repeats one. **A Kinesis stream is read again
 from the beginning after a restart**; events of the last 24 hours are recognized as repetitions.
 
+## What is checked and deleted
+
+`src/main/resources/lakehouse/<dataset>.yaml` holds the rules of a dataset under `quality`: `fresh`, `rows`, `unique`
+and `required`, each `blocking` or `warning`. They are checked after each load, before gold tables are built. Runs of
+sources also have to be complete and to have each key once, or they are not loaded. While a blocking rule is broken,
+gold tables and marts keep their last version. Without the flag `data-quality` the rules only report.
+
+`persons` in the same file, and in a gold table, says which column names a person; `retired-on` ends a dataset.
+`src/main/resources/stores.yaml` declares every store. **A new store needs an entry there and a `StoreKeeper` with its
+name**, or the service does not start and `DataStoresTest` fails.
+
+Each version of a table names what it was built from: `GET /v1/tables/{layer}/{name}/versions/{version}/inputs`.
+
 ## API
 
 Contract: [api/openapi.yaml](api/openapi.yaml). In the local deployment `etl-ingest` answers `/v1/events/…`
 at `http://127.0.0.1:18121`, `etl-stream` answers `/v1/dead-letters/…` at `http://127.0.0.1:18122`, `etl-transform` answers
-`/v1/tables/…` at `http://127.0.0.1:18123`, and `etl`
+`/v1/tables/…`, `/v1/quality-results` and `/v1/erasures` at `http://127.0.0.1:18123`, and `etl`
 answers the rest.
 
 | Operation | Role |
@@ -270,6 +288,10 @@ answers the rest.
 | `PUT /v1/jobs/{name}` | administrator |
 | `POST /v1/events/…` | none: the signature or key of the source |
 | `GET /v1/dead-letters/{dataset}`, `…/{offset}`; `POST …/replays` | operator |
+| `GET /v1/tables/…`, `GET /v1/quality-results` | reader |
+| `POST /v1/tables/{layer}/{name}/restores` | operator |
+| `GET /v1/erasures`, `GET /v1/erasures/{id}` | operator |
+| `POST /v1/erasures` | administrator |
 
 - Callers present an access token of Keycloak for the audience `etl-api`. Its roles are those of the
   client `etl-api`; an administrator may do what an operator may, and an operator what a reader may.
@@ -309,6 +331,10 @@ Each setting is an environment variable too: `etl.vault.url` is `ETL_VAULT_URL`.
 | `change-capture.ca-file` | none | a file with the certificates to trust for databases in place of the public ones |
 | `lake.endpoint`, `lake.access-key`, `lake.secret-key` | required with `batch-extraction` | the object storage |
 | `lake.region`, `lake.bucket` | `us-east-1`, `etl-lake` | where in it |
+| `data-quality.delete` | `false` | whether expired and erased data is deleted, and not only reported |
+| `data-quality.retention` | `30d` | how long received records are kept in files, tables and the warehouse |
+| `data-quality.check-interval` | `30s` | how often the state of the data is looked at for the alerts |
+| `data-quality.expire-interval`, `.erase-interval`, `.search-interval` | `1h`, `1m`, `1d` | how often expired data and new requests are looked for, and when a person is searched for again |
 
 ## Build and test
 
