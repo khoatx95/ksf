@@ -9,8 +9,9 @@ extractor reads REST and GraphQL sources into the lake
 ([PRD-017](../../docs/prd/PRD-017-etl-batch-extraction.md)), and events that senders push are kept in
 Kafka ([PRD-018](../../docs/prd/PRD-018-etl-event-ingestion.md)) and turned into clean events there
 ([PRD-019](../../docs/prd/PRD-019-etl-stream-processing.md)). Changes in databases and the streams of
-partners arrive the same way ([PRD-020](../../docs/prd/PRD-020-etl-cdc-and-partner-streams.md)). Later
-milestones add modules.
+partners arrive the same way ([PRD-020](../../docs/prd/PRD-020-etl-cdc-and-partner-streams.md)).
+Events and batches meet in the tables of the lakehouse
+([PRD-021](../../docs/prd/PRD-021-etl-lakehouse.md)). Later milestones add modules.
 
 The service is one build and one image; each container turns its own modules on with feature flags
 ([DEC-032](../../knowledge/decisions/DEC-032-etl-platform.md) Q1). The choices that the PRDs leave
@@ -25,8 +26,8 @@ open are in [DEC-033](../../knowledge/decisions/DEC-033-etl-implementation-choic
 | `batch-extraction` | Reads REST and GraphQL sources into the lake; needs `orchestrator`. On in the container `etl-extractor` | [017](../../docs/prd/PRD-017-etl-batch-extraction.md) |
 | `event-ingestion` | Takes webhooks, clickstream batches and MQTT messages into raw topics. On in the container `etl-ingest` | [018](../../docs/prd/PRD-018-etl-event-ingestion.md) |
 | `stream-processing` | Checks, deduplicates, enriches and normalizes raw events, and sets aside those that it cannot process. On in the container `etl-stream` | [019](../../docs/prd/PRD-019-etl-stream-processing.md) |
-
 | `change-capture` | Follows the changes in registered databases and mirrors the streams of partners into raw topics, with the connectors of the container `etl-connect`. On in the container `etl-ingest` | [020](../../docs/prd/PRD-020-etl-cdc-and-partner-streams.md) |
+| `lakehouse` | Keeps every raw event in the lake and turns events and batches into typed tables; its jobs need `orchestrator`. On in the container `etl-transform`, with Spark in `etl-spark` | [021](../../docs/prd/PRD-021-etl-lakehouse.md) |
 
 ## Layout
 
@@ -40,23 +41,61 @@ Base package `com.kbi.etl`, one Maven module,
 | `application.service.extraction` | How a source is read, chunk by chunk |
 | `application.service.events` | Who may send events, and how they are stored; the topics of the contract; what makes an event clean, and the replay of dead letters |
 | `application.service.capture` | Which connectors run, and which are stopped |
+| `application.service.lakehouse` | The archive of events, the loading of batches, the merge into silver, the building of gold, and the restoring of tables |
 | `application.port.out`, `application.model` | What the use cases need and exchange |
 | `adapter.in.scheduling` | The planner's timer, the lease heartbeat, the worker threads and the supervisor of the connectors |
-| `adapter.in.messaging` | One session with the broker of each MQTT source |
+| `adapter.in.messaging` | One session with the broker of each MQTT source, and the reader that puts raw topics into the lake |
 | `adapter.in.streaming` | The topology of Kafka Streams with its state |
 | `adapter.in.web` | REST controllers, request and response types, error answers, the request limit |
-| `adapter.out.persistence` | The PostgreSQL stores, in plain SQL, and the lake over the S3 API |
-| `adapter.out.client` | Vault, name lookups, the sources that are pulled, and the schema registry |
+| `adapter.out.persistence` | The PostgreSQL stores, in plain SQL; the lake over the S3 API, the log of its Delta tables, and DuckDB, which transforms them |
+| `adapter.out.client` | Vault, name lookups, the sources that are pulled, the schema registry, and the container of Spark |
 | `adapter.out.messaging` | The producer of the raw topics, the creation of all topics, and the reading of dead letters |
 | `adapter.out.connect` | The settings of the connectors, and the API of Kafka Connect |
-| `adapter.out.contract` | The topics and schemas of [api/asyncapi.yaml](api/asyncapi.yaml), and what is captured (`resources/captures`) |
+| `adapter.out.contract` | The topics and schemas of [api/asyncapi.yaml](api/asyncapi.yaml), what is captured (`resources/captures`), and the tables of the lake (`resources/lakehouse`) |
 | `adapter.out.json`, `.validation` | The documents of an extraction, the cutting of batches into events, and the check of records against JSON Schemas |
 | `adapter.out.limit` | The request rate of each sender |
 | `adapter.out.calendar`, `.logging`, `.metrics`, `.tracing` | Cron expressions, audit log lines, business counters, the trace ID |
 | `bootstrap` | Entry point, configuration, security and wiring |
 
 [connect/](connect/) is a build of its own: the image of Kafka Connect, with the connectors and their
-libraries pinned by version and checksum, and the few classes that run inside it (`adapter.in.connect`).
+libraries pinned by version and checksum, and the few classes that run inside it (`adapter.in.connect`). [spark/](spark/) is the same for the image of
+Spark (`adapter.in.spark`).
+
+## The tables of the lake
+
+| Layer | Content | Kept |
+|---|---|---|
+| `raw/` | The batches as the extractor wrote them | 30 days, from PRD-023 on |
+| `bronze/<dataset>` | Every event and record as it came, by source and date, and why an event is invalid | 30 days, from PRD-023 on |
+| `silver/<dataset>` | One typed row for each key: its latest state; deleted rows are gone | until the dataset is retired |
+| `gold/<table>` | What readers use, built from the silver table of one dataset | until the dataset is retired |
+
+All are [Delta tables](https://github.com/delta-io/delta/blob/master/PROTOCOL.md) (reader version 1, writer
+version 2). **Only the service may write them**; any reader of Delta Lake can read them.
+
+A file in `src/main/resources/lakehouse` describes each dataset, and a change of it needs a review and a
+release:
+
+```yaml
+owner: "@khoatx95"
+description: The orders of all sources.
+key: [orderId]              # one silver row for each
+latest-by: occurredAt       # the row with the latest one wins; without it, the last to arrive
+types: {amount: "DECIMAL(10,2)"}   # accepts this type, or changes to it
+retired: [note]             # accepts that the sources do not send it any more
+gold:
+  order-totals:
+    owner: "@khoatx95"
+    description: Orders and their sum, by currency and status.
+    columns: {currency: STRING, status: STRING, orders: BIGINT, amount_cents: BIGINT}
+    sql: SELECT … FROM silver GROUP BY currency, status
+```
+
+The columns come from the JSON Schema of each source and of the contract. The SQL has to run in DuckDB and in
+Spark; the tests build each table with DuckDB, and compare both engines for `orders`.
+
+`etl.lakehouse.engines` assigns a dataset to an engine: `transform-worker` (DuckDB inside `etl-transform`) or
+`spark`. A job of the kind `TRANSFORM` with the option `dataset` does the same work with each.
 
 Data: PostgreSQL tables `source`, `source_version` and `source_schema`; `job`, `job_version`, `job_schedule`,
 `job_cursor`, `job_run`, `job_run_input` and `job_run_transition`; and the append-only `audit_event`.
@@ -187,7 +226,8 @@ from the beginning after a restart**; events of the last 24 hours are recognized
 ## API
 
 Contract: [api/openapi.yaml](api/openapi.yaml). In the local deployment `etl-ingest` answers `/v1/events/…`
-at `http://127.0.0.1:18121`, `etl-stream` answers `/v1/dead-letters/…` at `http://127.0.0.1:18122`, and `etl`
+at `http://127.0.0.1:18121`, `etl-stream` answers `/v1/dead-letters/…` at `http://127.0.0.1:18122`, `etl-transform` answers
+`/v1/tables/…` at `http://127.0.0.1:18123`, and `etl`
 answers the rest.
 
 | Operation | Role |

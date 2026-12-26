@@ -115,8 +115,7 @@ public final class JacksonEventFormats implements EventFormats {
       event.set(field, json.readTree(cleanEvent).required("data"));
     }
 
-    @Override
-    public String cleaned(CloudEvent attributes) {
+    private void toUtc() {
       for (String field : timeFields) {
         int name = field.lastIndexOf('/');
         value(field)
@@ -125,6 +124,18 @@ public final class JacksonEventFormats implements EventFormats {
                 ((ObjectNode) event.at(field.substring(0, name)))
                     .put(field.substring(name + 1), time));
       }
+    }
+
+    @Override
+    public String data() {
+      toUtc();
+      return json.writeValueAsString(
+          change().map(change -> row(change).required("row")).orElse(event));
+    }
+
+    @Override
+    public String cleaned(CloudEvent attributes) {
+      toUtc();
       ObjectNode clean = json.createObjectNode();
       clean.put("specversion", "1.0");
       clean.put("id", attributes.id());

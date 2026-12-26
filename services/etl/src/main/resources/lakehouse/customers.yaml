@@ -1,0 +1,14 @@
+owner: "@khoatx95"
+description: The rows of the customer table of the synthetic shop as they are now.
+key: [customer_id]
+gold:
+  customers-by-city:
+    owner: "@khoatx95"
+    description: How many customers live in a city.
+    columns:
+      city: STRING
+      customers: BIGINT
+    sql: |
+      select city, count(*) as customers
+      from silver
+      group by city

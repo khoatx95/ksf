@@ -11,9 +11,11 @@ For the local deployment on Docker Compose ([deploy/local](../../deploy/local/RE
 | `etl-ingest` | `http://127.0.0.1:18121`, only `/v1/events/…` | none of its own; the same image as `etl` |
 | `etl-stream` | `http://127.0.0.1:18122`, only `/v1/dead-letters/…` | volume `kbi-local_etl-stream-data`: the IDs of 24 hours, with a copy in Kafka |
 | `etl-connect` (Kafka Connect) | only `etl-ingest` reaches its API | none of its own: settings and positions are in Kafka, topics `etl-connect-…` |
+| `etl-transform` | `http://127.0.0.1:18123`, only `/v1/tables/…` | volume `kbi-local_etl-transform-data`: files during a run; the same image as `etl` |
+| `etl-spark` | only `etl-transform` reaches it, with a password | volume `kbi-local_etl-spark-data`: files during a job |
 | `kafka` | `127.0.0.1:19094` | volume `kbi-local_kafka-data`: the events of the last 3 days, and dead letters of 7 |
 | `apicurio` (Apicurio Registry) | only containers on the network `events` reach it | in Kafka, topic `kafkasql-journal` |
-| `etl-lake` (SeaweedFS) | only `etl-extractor` reaches it | volume `kbi-local_etl-lake-data` |
+| `etl-lake` (SeaweedFS) | only `etl-extractor`, `etl-transform` and `etl-spark` reach it | volume `kbi-local_etl-lake-data` |
 | `etl-db` (PostgreSQL with pgvector) | only the containers of etl reach it | volume `kbi-local_etl-db-data` |
 | `vault` (HashiCorp Vault) | only the containers of etl reach it | volume `kbi-local_vault-data`, with its unseal key |
 | `keycloak` | `http://127.0.0.1:18180`, realm `factory` | shared with `factory` |
@@ -22,12 +24,14 @@ For the local deployment on Docker Compose ([deploy/local](../../deploy/local/RE
 
 ```sh
 python3 scripts/deliver-local.py etl                                 # deploy the committed version
-docker compose -f deploy/local/compose.yaml stop etl-ingest etl-connect etl-stream etl-extractor etl \
+docker compose -f deploy/local/compose.yaml stop etl-ingest etl-connect etl-stream etl-extractor \
+  etl-transform etl-spark etl \
   apicurio kafka etl-lake vault                               # stop, keeping the data
 docker start kbi-local-etl-db-1 kbi-local-vault-1 kbi-local-keycloak-1 \
   kbi-local-etl-lake-1 kbi-local-kafka-1 kbi-local-apicurio-1 \
   kbi-local-etl-1 kbi-local-etl-extractor-1 kbi-local-etl-ingest-1 \
-  kbi-local-etl-stream-1 kbi-local-etl-connect-1                     # start again
+  kbi-local-etl-stream-1 kbi-local-etl-connect-1 \
+  kbi-local-etl-spark-1 kbi-local-etl-transform-1                    # start again
 ```
 
 To change a setting of the deployed version, follow
@@ -211,6 +215,53 @@ fill up.
 | `the source database cannot be asked` | Address, TLS certificate, user or password (`PostgreSQL answered 28P01`). |
 | none of these | `docker logs kbi-local-etl-connect-1` shows the error of the connector. It is started again every 15 seconds. |
 
+### Fill the tables of a dataset
+
+Events reach the lake by themselves, every two minutes. The tables need a job for each dataset, which an
+administrator creates once, here with a run every ten minutes:
+
+```sh
+curl -X PUT http://127.0.0.1:18120/v1/jobs/transform-orders -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"version":0,"kind":"TRANSFORM","enabled":true,
+  "schedule":"*/10 * * * *","options":{"dataset":"orders"}}'
+```
+
+A job that depends on an extraction (`"dependsOn":["extract-…"]`) runs after it instead. `GET
+http://127.0.0.1:18123/v1/tables/silver` shows the tables with their versions and rows.
+
+### Restore a table
+
+1. Stop its job, or the next run changes the table again: `PUT /v1/jobs/transform-…` with `"enabled":false`
+   and the version that `GET` shows.
+2. `GET /v1/tables/silver/orders/versions` lists the versions, each with its time. Those of the last 7 days
+   can be restored.
+3. `POST /v1/tables/silver/orders/restores` with `{"version":12}`. This is a new version with the content of
+   the old one, so it can be undone the same way.
+4. Remove the cause and turn the job on. It adds what arrives from now on, **not what was merged between the
+   restored version and the restore**. To merge those days again, start a run with a backfill:
+   `POST /v1/jobs/transform-orders/runs` with `{"backfill":{"from":"2026-12-25","to":"2026-12-26"}}`.
+
+A gold table is built again whenever its silver table changes, so restore the silver table if that one is wrong.
+
+### A transform fails
+
+`EtlTransformFailed`: a run used up its three attempts. The tables keep their last version, and other datasets
+go on. `GET /v1/jobs/transform-…/runs` shows the `failure`:
+
+| Failure | Action |
+|---|---|
+| a column `was removed`, or `was` one type `and is` another `now` | If the source is wrong, register the right schema. If the change is meant, name the column in `retired` or `types` of `src/main/resources/lakehouse/<dataset>.yaml` and deliver. |
+| `The transform failed in DuckDB` | `docker logs kbi-local-etl-transform-1` |
+| `The transform failed in Spark` | `docker logs kbi-local-etl-spark-1`; for `OutOfMemoryError` raise its memory limit in `compose.yaml`. |
+| `Somebody else changed the table at the same time` | A restore met the run. The next attempt continues. |
+| `The lake does not take or give data` | `docker logs kbi-local-etl-lake-1`. |
+
+### A batch is refused
+
+`EtlBatchRefused`: a file of a run in the lake is not the one that its manifest names, so nothing of the run was
+loaded. The log of `etl-transform` names the run. Read the period again: start a backfill of the job
+`extract-…`. The broken run is reported with each transform until its folder below `raw/` is removed.
+
 ### Read a topic
 
 ```sh
@@ -288,6 +339,8 @@ docker logs kbi-local-etl-extractor-1
 docker logs kbi-local-etl-ingest-1
 docker logs kbi-local-etl-stream-1
 docker logs kbi-local-etl-connect-1
+docker logs kbi-local-etl-transform-1
+docker logs kbi-local-etl-spark-1
 ```
 
 The readiness of `etl-stream` is `UP` only while events are processed.
@@ -308,12 +361,18 @@ The readiness of `etl-stream` is `UP` only while events are processed.
 | `kbi_etl_cdc_lag_milliseconds` | from the change in the database until it is clean; the objective is 95% within 10 seconds |
 | `kbi_etl_cdc_slot_retained_bytes` | the log that a database keeps for the capture, per `source_name` |
 | `kbi_etl_cdc_down` | 1 while a source should be captured but is not |
+| `kbi_etl_lakehouse_events_archived_total` | events put into the lake, per `dataset_name` |
+| `kbi_etl_lakehouse_archive_delay_milliseconds` | how old the oldest event of a file was when it was in the lake; the objective is 95% within 10 minutes |
+| `kbi_etl_lakehouse_rows_merged_total`, `kbi_etl_lakehouse_rows_deleted_total` | rows that a transform wrote into and removed from a silver table |
+| `kbi_etl_lakehouse_rows_refused_total` | records without a key or with a value that does not fit its type; they stay in bronze |
+| `kbi_etl_lakehouse_batches_refused_total`, `kbi_etl_lakehouse_runs_failed_total` | batches with a wrong file, and transforms that used up their attempts |
 
 After a crash the counters of the stream can hold events of a transaction that was not kept.
 
 Security events are log lines with `security.event`: `authentication_failed`, `authorization_denied`,
 `endpoint_refused`, `sender_refused`, `rate_limited`. The alerts `EtlAvailability` and `EtlLatency` come from [slo.yaml](slo.yaml),
-`EtlReplicationSlotGrows` and `EtlCaptureDown` from [alert-rules.yaml](alert-rules.yaml).
+`EtlReplicationSlotGrows`, `EtlCaptureDown`, `EtlTransformFailed` and `EtlBatchRefused` from
+[alert-rules.yaml](alert-rules.yaml).
 
 ## Common failures
 
@@ -355,6 +414,8 @@ registry.
 
 **The lake is not backed up either.** If its volume is lost, reset the cursor of each `extract-…` job to
 the beginning (`PUT /v1/jobs/{name}/cursor` with `{}`) and run it: the source is read again as it is now.
+Then restart `etl-transform`: it keeps its position in the lake, so it reads the events of the last 3 days
+from Kafka again. **Older events are lost.**
 
 **Kafka is not backed up.** If its volume is lost, the events of the last 3 days that nobody has read yet are
 lost. The service creates the topics and registers the schemas again by itself.

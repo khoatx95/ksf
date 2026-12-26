@@ -25,6 +25,8 @@
     <lz4-java.version>1.11.4</lz4-java.version>
     <snappy-java.version>1.1.10.13</snappy-java.version>
     <paho-mqtt.version>1.2.5</paho-mqtt.version>
+    <delta-kernel.version>4.5.0</delta-kernel.version>
+    <duckdb.version>2.0.1.0</duckdb.version>
     <aws-sdk.version>2.61.5</aws-sdk.version>
     <json-schema-validator.version>3.0.8</json-schema-validator.version>
     <json-schema-validator-contract.version>2.0.1</json-schema-validator-contract.version>
@@ -128,6 +130,40 @@
       <version>${paho-mqtt.version}</version>
     </dependency>
     <!-- The S3 API of the lake, over the JDK's HTTP client only (DEC-017). -->
+    <!-- Without its native library, which /tmp of the container may not run; the image has it in
+         /native, and the tests take it from the complete library. -->
+    <dependency>
+      <groupId>org.duckdb</groupId>
+      <artifactId>duckdb_jdbc</artifactId>
+      <version>${duckdb.version}</version>
+      <classifier>nolib</classifier>
+    </dependency>
+    <!-- Reads the tables in the tests, to prove that other readers of Delta Lake can. -->
+    <dependency>
+      <groupId>io.delta</groupId>
+      <artifactId>delta-kernel-api</artifactId>
+      <version>${delta-kernel.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>io.delta</groupId>
+      <artifactId>delta-kernel-defaults</artifactId>
+      <version>${delta-kernel.version}</version>
+      <scope>test</scope>
+      <exclusions>
+        <!-- For catalogs, which these tables do not have. -->
+        <exclusion>
+          <groupId>io.unitycatalog</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.duckdb</groupId>
+      <artifactId>duckdb_jdbc</artifactId>
+      <version>${duckdb.version}</version>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>software.amazon.awssdk</groupId>
       <artifactId>s3</artifactId>
@@ -344,7 +380,7 @@
         </executions>
       </plugin>
       <!-- The plugins of Kafka Connect are a build of their own, with their own checksums and unit tests;
-           the integration tests of the capture use them (PRD-020). -->
+           the integration tests of the capture use them (PRD-020). The same goes for Spark (PRD-021). -->
       <plugin>
         <groupId>org.codehaus.mojo</groupId>
         <artifactId>exec-maven-plugin</artifactId>
@@ -356,6 +392,21 @@
             <goals><goal>exec</goal></goals>
             <configuration>
               <workingDirectory>${project.basedir}/connect</workingDirectory>
+              <executable>${project.basedir}/mvnw</executable>
+              <arguments>
+                <argument>--batch-mode</argument>
+                <argument>--no-transfer-progress</argument>
+                <argument>clean</argument>
+                <argument>package</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <execution>
+            <id>spark-jobs</id>
+            <phase>pre-integration-test</phase>
+            <goals><goal>exec</goal></goals>
+            <configuration>
+              <workingDirectory>${project.basedir}/spark</workingDirectory>
               <executable>${project.basedir}/mvnw</executable>
               <arguments>
                 <argument>--batch-mode</argument>

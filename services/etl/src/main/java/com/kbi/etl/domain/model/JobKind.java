@@ -4,6 +4,8 @@ package com.kbi.etl.domain.model;
 public enum JobKind {
   /** Reads a source; its jobs come from the source registry. */
   EXTRACT,
+  /** Brings the raw records of a dataset into its tables (PRD-021). */
+  TRANSFORM,
   /** Does nothing but take steps, to check the orchestrator itself. */
   PROBE;
 

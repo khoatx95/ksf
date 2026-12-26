@@ -20,7 +20,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,12 +32,10 @@ public final class EventCleaner implements CleanEventUseCase {
   /** Leaves room for key and headers below the 2 MB of a clean topic. */
   private static final int MAX_BYTES = 2_000_000;
 
-  private record Rules(EventDataset dataset, Function<String, List<String>> check) {}
-
   private final StreamPorts ports;
   private final SchemaVersions versions;
   private final Clock clock;
-  private final Map<DatasetName, Rules> rules;
+  private final Map<DatasetName, EventRules> rules;
 
   /** Cleans the events of all datasets of the contract. */
   public EventCleaner(StreamPorts ports, SchemaVersions versions, Clock clock) {
@@ -50,7 +47,7 @@ public final class EventCleaner implements CleanEventUseCase {
             .collect(
                 Collectors.toMap(
                     EventDataset::name,
-                    dataset -> new Rules(dataset, ports.checks().of(dataset.schema()))));
+                    dataset -> new EventRules(dataset, ports.formats(), ports.checks())));
   }
 
   @Override
@@ -67,7 +64,7 @@ public final class EventCleaner implements CleanEventUseCase {
     String version = versions.of(EventTopic.raw(dataset));
     CleanResult result;
     try {
-      Rules rule = Objects.requireNonNull(rules.get(dataset));
+      EventRules rule = Objects.requireNonNull(rules.get(dataset));
       result = cleaned(event, rule, remember, references, version);
     } catch (InvalidEventException e) {
       result = new CleanResult.Refused(e.code(), String.valueOf(e.getMessage()), version);
@@ -91,7 +88,7 @@ public final class EventCleaner implements CleanEventUseCase {
 
   private CleanResult cleaned(
       ReceivedEvent event,
-      Rules rule,
+      EventRules rule,
       BiPredicate<String, String> remember,
       BiFunction<DatasetName, String, Optional<String>> references,
       String version) {
@@ -99,7 +96,7 @@ public final class EventCleaner implements CleanEventUseCase {
     if (source == null) {
       throw new InvalidEventException("NO_SOURCE", "The event does not name its source", null);
     }
-    EventDocument document = valid(event, rule);
+    EventDocument document = rule.read(event.key(), event.body());
     String id = event.id();
     enrich(document, rule.dataset(), references);
     String clean =
@@ -127,26 +124,6 @@ public final class EventCleaner implements CleanEventUseCase {
                     change.operation(),
                     Duration.between(change.changedAt(), clock.instant())));
     return new CleanResult.Cleaned(clean, version);
-  }
-
-  private EventDocument valid(ReceivedEvent event, Rules rule) {
-    String body = event.body();
-    if (body == null) {
-      throw new InvalidEventException("NOT_TEXT", "The event is not UTF-8", null);
-    }
-    EventDocument document = ports.formats().read(body, rule.dataset());
-    List<String> violations = rule.check().apply(body);
-    if (violations.isEmpty()) {
-      violations = document.invalidTimes();
-    }
-    if (!violations.isEmpty()) {
-      throw new InvalidEventException("SCHEMA_VIOLATED", String.join("; ", violations), null);
-    }
-    if (rule.dataset().isReference() && event.key() == null) {
-      throw new InvalidEventException(
-          "NO_KEY", "A record of a reference dataset needs a key", null);
-    }
-    return document;
   }
 
   /** An event whose reference is not there yet goes on without it: waiting would hold up others. */

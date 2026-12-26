@@ -1,0 +1,20 @@
+owner: "@khoatx95"
+description: Each reading of the synthetic devices once.
+key: [id]
+latest-by: occurredAt
+gold:
+  device-metrics-hourly:
+    owner: "@khoatx95"
+    description: What each device measured in an hour (UTC).
+    columns:
+      device_id: STRING
+      metric: STRING
+      measured_hour: TIMESTAMP
+      readings: BIGINT
+      lowest: DOUBLE
+      highest: DOUBLE
+    sql: |
+      select deviceId as device_id, metric, date_trunc('hour', occurredAt) as measured_hour,
+        count(*) as readings, min(value) as lowest, max(value) as highest
+      from silver
+      group by deviceId, metric, date_trunc('hour', occurredAt)

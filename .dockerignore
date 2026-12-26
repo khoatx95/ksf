@@ -5,7 +5,7 @@
 !deploy/container/
 !services/*/
 !starters/
-services/*/target/
+services/**/target/
 starters/**/target/
 services/*/build/
 **/node_modules/

@@ -16,6 +16,9 @@ fileExistenceTests:
   - name: health probe
     path: /probe/HealthProbe.class
     shouldExist: true
+  - name: engine of the transforms
+    path: /native/libduckdb_java.so
+    shouldExist: true
   - name: no shell
     path: /bin/sh
     shouldExist: false

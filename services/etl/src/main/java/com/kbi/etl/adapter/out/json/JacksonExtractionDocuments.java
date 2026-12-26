@@ -57,6 +57,11 @@ public final class JacksonExtractionDocuments implements ExtractionDocuments {
   }
 
   @Override
+  public ExtractionManifest manifest(String text) {
+    return json.readValue(text, ExtractionManifest.class);
+  }
+
+  @Override
   public String rejected(String record, List<String> violations) {
     // The record is one JSON document on one line already; parsing it again could change numbers.
     return "{\"violations\":" + json.writeValueAsString(violations) + ",\"record\":" + record + "}";

@@ -26,6 +26,8 @@ tags:
     description: Events that senders push.
   - name: dead-letters
     description: Events that could not be processed.
+  - name: tables
+    description: The tables of the lake.
   - name: audit
     description: The audit trail.
 paths:
@@ -1079,6 +1081,178 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/tables/{layer}:
+    get:
+      tags:
+        - tables
+      operationId: listTables
+      summary: List the tables of a layer
+      description: In name order, each at its latest version.
+      parameters:
+        - name: layer
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - silver
+              - gold
+          description: Silver has one typed row for each key, gold the tables for readers.
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Page size.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 600
+            pattern: '^[A-Za-z0-9_-]+$'
+          description: The nextCursor of the previous page.
+      responses:
+        '200':
+          description: List the tables of a layer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TablePage'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/tables/{layer}/{name}/versions:
+    get:
+      tags:
+        - tables
+      operationId: listTableVersions
+      summary: List the versions of a table
+      description: The latest first. Versions that were replaced more than 8 days ago may be gone.
+      parameters:
+        - name: layer
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - silver
+              - gold
+          description: Silver has one typed row for each key, gold the tables for readers.
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 63
+            pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+          description: Name of the table.
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Page size.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 600
+            pattern: '^[A-Za-z0-9_-]+$'
+          description: The nextCursor of the previous page.
+      responses:
+        '200':
+          description: List the versions of a table.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableVersionPage'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/tables/{layer}/{name}/restores:
+    post:
+      tags:
+        - tables
+      operationId: restoreTable
+      summary: Bring back an earlier version of a table
+      description: Operators only. Makes a new version with the content of the earlier one. The next run of the job adds what comes after this; a backfill merges days again.
+      x-idempotency: natural-key
+      x-idempotency-reason: A repeated request brings back the same content.
+      parameters:
+        - name: layer
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - silver
+              - gold
+          description: Silver has one typed row for each key, gold the tables for readers.
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 63
+            pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+          description: Name of the table.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RestoreTable'
+      responses:
+        '200':
+          description: Bring back an earlier version of a table.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Table'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
 components:
   securitySchemes:
     singleSignOn:
@@ -1376,6 +1550,7 @@ components:
           type: string
           enum:
             - EXTRACT
+            - TRANSFORM
             - PROBE
           description: What the job does.
         enabled:
@@ -1420,6 +1595,7 @@ components:
           type: string
           enum:
             - EXTRACT
+            - TRANSFORM
             - PROBE
           description: What the job does.
         dependsOn:
@@ -1686,6 +1862,110 @@ components:
       description: One event; its fields are those of the schema of its dataset (asyncapi.yaml).
       properties: {}
       additionalProperties: true
+    RestoreTable:
+      type: object
+      description: Which version is brought back.
+      required:
+        - version
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          format: int64
+          minimum: 0
+    Table:
+      type: object
+      description: A table of the lake at its latest version.
+      required:
+        - layer
+        - name
+        - version
+        - changedAt
+        - rows
+        - columns
+      properties:
+        layer:
+          type: string
+          enum:
+            - silver
+            - gold
+        name:
+          type: string
+        version:
+          type: integer
+          format: int64
+        changedAt:
+          type: string
+          format: date-time
+        rows:
+          type: integer
+          format: int64
+        columns:
+          type: array
+          maxItems: 1000
+          items:
+            type: object
+            required:
+              - name
+              - type
+            properties:
+              name:
+                type: string
+              type:
+                type: string
+                description: STRING, BIGINT, DOUBLE, BOOLEAN, TIMESTAMP, DATE or DECIMAL with its digits.
+          description: Names that begin with an underscore are for the service.
+        owner:
+          type: string
+          description: Who answers for it.
+        description:
+          type: string
+          description: What it holds.
+    TablePage:
+      type: object
+      description: One page.
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Table'
+        nextCursor:
+          type: string
+          description: Cursor of the next page; absent on the last.
+    TableVersion:
+      type: object
+      description: A version of a table.
+      required:
+        - version
+        - changedAt
+        - operation
+      properties:
+        version:
+          type: integer
+          format: int64
+        changedAt:
+          type: string
+          format: date-time
+        operation:
+          type: string
+          description: What made it, such as MERGE, BUILD or RESTORE.
+    TableVersionPage:
+      type: object
+      description: One page.
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/TableVersion'
+        nextCursor:
+          type: string
+          description: Cursor of the next page; absent on the last.
     DeadLetter:
       type: object
       description: An event that could not be processed, without its text.

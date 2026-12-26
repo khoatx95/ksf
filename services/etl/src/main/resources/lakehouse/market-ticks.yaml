@@ -1,0 +1,19 @@
+owner: "@khoatx95"
+description: Each price of the synthetic partner once.
+key: [symbol, occurredAt]
+latest-by: occurredAt
+gold:
+  daily-prices:
+    owner: "@khoatx95"
+    description: The lowest and highest price of a symbol on a day (UTC).
+    columns:
+      symbol: STRING
+      traded_on: DATE
+      ticks: BIGINT
+      lowest: DOUBLE
+      highest: DOUBLE
+    sql: |
+      select symbol, cast(occurredAt as date) as traded_on, count(*) as ticks,
+        min(price) as lowest, max(price) as highest
+      from silver
+      group by symbol, cast(occurredAt as date)

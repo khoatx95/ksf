@@ -153,16 +153,22 @@ SERVICES = {
                     "ETL_VAULT_SECRET_ID": "password",
                     # The same for Kafka Connect, which may read only the captured sources (PRD-020).
                     "ETL_CONNECT_VAULT_SECRET_ID": "password",
-                    "ETL_LAKE_ACCESS_KEY": "password", "ETL_LAKE_SECRET_KEY": "password"},
+                    "ETL_LAKE_ACCESS_KEY": "password", "ETL_LAKE_SECRET_KEY": "password",
+                    # What the service shows to Spark, which works for whoever knows it (PRD-021).
+                    "ETL_SPARK_PASSWORD": "password"},
         "settings": {"ETL_FEATURES_SOURCE_REGISTRY": "true", "ETL_FEATURES_ORCHESTRATOR": "true",
                      "ETL_FEATURES_BATCH_EXTRACTION": "true", "ETL_FEATURES_EVENT_INGESTION": "true",
-                     "ETL_FEATURES_STREAM_PROCESSING": "true", "ETL_FEATURES_CHANGE_CAPTURE": "true"},
+                     "ETL_FEATURES_STREAM_PROCESSING": "true", "ETL_FEATURES_CHANGE_CAPTURE": "true",
+                     "ETL_FEATURES_LAKEHOUSE": "true"},
         # More containers of the same image, each with its own modules on (DEC-032 Q1).
-        "containers": ["etl-extractor", "etl-ingest", "etl-stream", "etl-connect"],
+        "containers": ["etl-extractor", "etl-ingest", "etl-stream", "etl-connect", "etl-transform",
+                       "etl-spark"],
         # Images of its own beside the service's, released with it: Kafka Connect with the reviewed
-        # connectors (PRD-020).
+        # connectors (PRD-020), and Spark (PRD-021).
         "companions": {"etl-connect": {"image": "ETL_CONNECT_IMAGE",
-                                       "dockerfile": "services/etl/connect/Dockerfile"}},
+                                       "dockerfile": "services/etl/connect/Dockerfile"},
+                       "etl-spark": {"image": "ETL_SPARK_IMAGE",
+                                     "dockerfile": "services/etl/spark/Dockerfile"}},
         # Object storage that is not backed up: the lake can be read again from its sources (DEC-033).
         "buckets": [{"container": "etl-lake", "bucket": "etl-lake"}],
         "sbom": "/app/META-INF/sbom/application.cdx.json",
@@ -183,7 +189,8 @@ SERVICES = {
                                      "e2e-operator": ["etl-api:operator"], "e2e-user": ["etl-api:reader"]}},
             # Containers that answer some paths of the API, on ports of their own.
             "modules": [{"container": "etl-ingest", "port": "28121", "paths": "^/v1/events/"},
-                        {"container": "etl-stream", "port": "28122", "paths": "^/v1/dead-letters/"}],
+                        {"container": "etl-stream", "port": "28122", "paths": "^/v1/dead-letters/"},
+                        {"container": "etl-transform", "port": "28123", "paths": "^/v1/tables/"}],
             # Credentials that the end-to-end tests need in the throwaway stack's Vault.
             "vault": {"container": "vault", "path": "etl/e2e/sender", "fields": ["signing_key", "key"]},
         },

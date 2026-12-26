@@ -1,0 +1,30 @@
+# The structure of the image of Spark (scripts/check-image.py).
+schemaVersion: 2.0.0
+
+metadataTest:
+  user: nonroot
+  entrypoint: ["/opt/java/bin/java", "-XX:MaxRAMPercentage=60", "-Dorg.xerial.snappy.lib.path=/native", "-Dorg.xerial.snappy.lib.name=libsnappyjava.so", "-DZstdNativePath=/native/libzstd-jni.so", "-jar", "/app/libs/etl-spark-0.1.0.jar"]
+  exposedPorts: ["8080"]
+
+fileExistenceTests:
+  - name: application
+    path: /app/libs/etl-spark-0.1.0.jar
+    shouldExist: true
+  - name: software bill of materials
+    path: /app/META-INF/sbom/application.cdx.json
+    shouldExist: true
+  - name: health probe
+    path: /probe/HealthProbe.class
+    shouldExist: true
+  - name: compression library
+    path: /native/libzstd-jni.so
+    shouldExist: true
+  - name: no shell
+    path: /bin/sh
+    shouldExist: false
+
+commandTests:
+  - name: the runtime is Java 21
+    command: /opt/java/bin/java
+    args: ["-version"]
+    expectedError: ['version "21\.']

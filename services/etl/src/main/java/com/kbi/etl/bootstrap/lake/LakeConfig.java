@@ -2,9 +2,11 @@ package com.kbi.etl.bootstrap.lake;
 
 import com.kbi.etl.adapter.out.persistence.S3LakeStore;
 import java.time.Duration;
+import org.springframework.boot.autoconfigure.condition.AnyNestedCondition;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
@@ -14,9 +16,23 @@ import software.amazon.awssdk.services.s3.S3Client;
 
 /** The object storage of the lake, for the containers whose modules use it. */
 @Configuration(proxyBeanMethods = false)
-@ConditionalOnBooleanProperty("etl.features.batch-extraction")
+@Conditional(LakeConfig.IsUsed.class)
 @EnableConfigurationProperties(LakeProperties.class)
 class LakeConfig {
+
+  /** One of the modules that use it is on. */
+  static class IsUsed extends AnyNestedCondition {
+
+    IsUsed() {
+      super(ConfigurationPhase.PARSE_CONFIGURATION);
+    }
+
+    @ConditionalOnBooleanProperty("etl.features.batch-extraction")
+    static class Extraction {}
+
+    @ConditionalOnBooleanProperty("etl.features.lakehouse")
+    static class Lakehouse {}
+  }
 
   // A slow or dead store cannot hang a worker (STD-REL-01); an attempt covers a part of 128 MB.
   private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(2);

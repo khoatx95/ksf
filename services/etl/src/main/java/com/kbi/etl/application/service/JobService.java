@@ -13,6 +13,7 @@ import com.kbi.etl.domain.model.AuditAction;
 import com.kbi.etl.domain.model.AuditEvent;
 import com.kbi.etl.domain.model.Cursor;
 import com.kbi.etl.domain.model.JobDefinition;
+import com.kbi.etl.domain.model.JobKind;
 import com.kbi.etl.domain.model.JobName;
 import com.kbi.etl.domain.model.Role;
 import java.util.ArrayDeque;
@@ -43,6 +44,7 @@ public final class JobService implements SaveJobUseCase, ReadJobsUseCase, ResetC
     if (schedule != null && !ports.calendar().isValid(schedule)) {
       throw JobDefinition.invalid("The schedule is a cron expression of five fields");
     }
+    refuseIncomplete(definition);
     refuseCycle(definition);
     AuditEvent event =
         audit.event(
@@ -53,6 +55,12 @@ public final class JobService implements SaveJobUseCase, ReadJobsUseCase, ResetC
     ports.jobs().save(definition, event);
     audit.published(event);
     return definition;
+  }
+
+  private static void refuseIncomplete(JobDefinition definition) {
+    if (definition.kind() == JobKind.TRANSFORM && !definition.options().containsKey("dataset")) {
+      throw JobDefinition.invalid("A job that transforms names its dataset in its options");
+    }
   }
 
   private void refuseCycle(JobDefinition definition) {

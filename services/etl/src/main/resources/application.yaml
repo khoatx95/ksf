@@ -102,6 +102,7 @@ etl:
     event-ingestion: false
     stream-processing: false
     change-capture: false
+    lakehouse: false
   sources:
     # The hosts that sources may use (PRD-015 FR-005): ETL_SOURCES_ALLOWED_HOSTS, a comma-separated
     # list of names or *.example.com. An exact name may lead to a private address; a wildcard not.
@@ -149,6 +150,19 @@ etl:
     # ETL_LAKE_ENDPOINT, _ACCESS_KEY and _SECRET_KEY name the object storage.
     region: us-east-1
     bucket: etl-lake
+  lakehouse:
+    # The datasets that Spark transforms, as "<dataset>: spark"; the others stay in this process
+    # (PRD-021 FR-006). ETL_LAKEHOUSE_SPARK_URL and _PASSWORD name the container of Spark.
+    engines: {}
+    work-directory: ${java.io.tmpdir}/etl-lakehouse
+    # Outside of the heap, for each transform and each file that is written.
+    memory: 512MB
+    # Events are in the lake after this time; the target is 10 minutes (NFR-002).
+    archive-interval: 2m
+    archive-size: 32MB
+    # Replaced versions can be restored for 7 days (NFR-003), with a day to spare.
+    retention: 8d
+    spark: {}
   vault:
     # The address and the AppRole come from ETL_VAULT_URL, _ROLE_ID and _SECRET_ID.
     mount: secret

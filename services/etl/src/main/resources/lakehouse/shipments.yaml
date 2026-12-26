@@ -1,0 +1,15 @@
+owner: "@khoatx95"
+description: The latest state of each shipment of the synthetic partner.
+key: [shipmentId]
+latest-by: occurredAt
+gold:
+  shipment-states:
+    owner: "@khoatx95"
+    description: How many shipments are in a state.
+    columns:
+      state: STRING
+      shipments: BIGINT
+    sql: |
+      select state, count(*) as shipments
+      from silver
+      group by state

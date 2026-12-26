@@ -35,3 +35,44 @@ tests:
             exp_annotations:
               summary: The source shop-db is registered but has not been captured for 10 minutes.
               runbook: services/etl/RUNBOOK.md#a-source-is-not-captured
+  # PRD-021 AC-005, AC-002: only the dataset with the failure, and for an hour.
+  - interval: 1m
+    input_series:
+      - series: 'kbi_etl_lakehouse_runs_failed_total{job="kbi/etl",dataset_name="orders"}'
+        values: '0x5 1x70'
+      - series: 'kbi_etl_lakehouse_runs_failed_total{job="kbi/etl",dataset_name="devices"}'
+        values: '3x80'
+    alert_rule_test:
+      - alertname: EtlTransformFailed
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: EtlTransformFailed
+        eval_time: 7m
+        exp_alerts:
+          - exp_labels: {dataset_name: orders, severity: ticket, owner: etl}
+            exp_annotations:
+              summary: The tables of orders are not up to date, because their transform failed.
+              runbook: services/etl/RUNBOOK.md#a-transform-fails
+      - alertname: EtlTransformFailed
+        eval_time: 70m
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'kbi_etl_lakehouse_batches_refused_total{job="kbi/etl",dataset_name="orders"}'
+        values: '0x5 1x70'
+      - series: 'kbi_etl_lakehouse_batches_refused_total{job="kbi/etl",dataset_name="devices"}'
+        values: '3x80'
+    alert_rule_test:
+      - alertname: EtlBatchRefused
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: EtlBatchRefused
+        eval_time: 7m
+        exp_alerts:
+          - exp_labels: {dataset_name: orders, severity: ticket, owner: etl}
+            exp_annotations:
+              summary: A batch of orders was not loaded, because a file does not match its manifest.
+              runbook: services/etl/RUNBOOK.md#a-batch-is-refused
+      - alertname: EtlBatchRefused
+        eval_time: 70m
+        exp_alerts: []

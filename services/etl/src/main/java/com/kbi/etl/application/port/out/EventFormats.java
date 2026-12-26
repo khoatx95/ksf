@@ -27,6 +27,9 @@ public interface EventFormats {
     /** Adds the data of a clean event as a field. */
     void add(String field, String cleanEvent);
 
+    /** The event itself, or for a change the row, with all times in UTC. */
+    String data();
+
     /** The event as a CloudEvent, with all times in UTC. */
     String cleaned(CloudEvent attributes);
   }

@@ -17,6 +17,7 @@ public final class HttpClients {
 
   private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(2);
   private static final Duration READ_TIMEOUT = Duration.ofSeconds(5);
+  private static final Duration JOB_TIMEOUT = Duration.ofMinutes(25);
   private static final Duration SOURCE_TIMEOUT = Duration.ofSeconds(60);
 
   private HttpClients() {}
@@ -26,6 +27,16 @@ public final class HttpClients {
     return RestClient.builder()
         .baseUrl(base.toString())
         .requestFactory(requests(client().build(), READ_TIMEOUT))
+        .observationRegistry(observations)
+        .build();
+  }
+
+  /** A client of a container whose answer comes when a job is done, within the time of a step. */
+  public static RestClient jobClient(URI base, String password, ObservationRegistry observations) {
+    return RestClient.builder()
+        .baseUrl(base.toString())
+        .defaultHeaders(headers -> headers.setBearerAuth(password))
+        .requestFactory(requests(client().build(), JOB_TIMEOUT))
         .observationRegistry(observations)
         .build();
   }

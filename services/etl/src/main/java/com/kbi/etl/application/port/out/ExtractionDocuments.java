@@ -29,6 +29,9 @@ public interface ExtractionDocuments {
   /** Reads a cursor back, also a plain marker that an operator set. */
   ExtractionCursor cursor(String text);
 
+  /** Reads a manifest back. */
+  ExtractionManifest manifest(String text);
+
   /** One line of a rejected part: the record and the rules it breaks. */
   String rejected(String record, List<String> violations);
 }

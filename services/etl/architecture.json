@@ -1,7 +1,7 @@
 {
   "basePackage": "com.kbi.etl",
-  "buildCommand": ["./mvnw", "--batch-mode", "--no-transfer-progress", "clean", "process-classes", "exec:exec@connect-plugins"],
-  "classDirectories": ["target/classes", "connect/target/classes"],
+  "buildCommand": ["./mvnw", "--batch-mode", "--no-transfer-progress", "clean", "process-classes", "exec:exec@connect-plugins", "exec:exec@spark-jobs"],
+  "classDirectories": ["target/classes", "connect/target/classes", "spark/target/classes"],
   "communication": ["request-response", "event-driven"],
   "data": ["crud"],
   "patterns": [

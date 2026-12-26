@@ -1,0 +1,21 @@
+# The tables of the dataset in the lake (PRD-021). A new column of the source appears by itself; to give one
+# another type, name it under "types", and to let the source drop one, under "retired".
+owner: "@khoatx95"
+description: The latest state of each order of the synthetic shop.
+key: [orderId]
+latest-by: occurredAt
+gold:
+  order-totals:
+    owner: "@khoatx95"
+    description: How many orders were changed last on a day (UTC), and their total, by status and currency.
+    columns:
+      changed_on: DATE
+      status: STRING
+      currency: STRING
+      orders: BIGINT
+      amount_cents: BIGINT
+    sql: |
+      select cast(occurredAt as date) as changed_on, status, currency, count(*) as orders,
+        sum(amountCents) as amount_cents
+      from silver
+      group by cast(occurredAt as date), status, currency

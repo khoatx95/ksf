@@ -44,6 +44,15 @@ allowed_groups := {
 	"org.apache.camel.kafkaconnector",
 	"com.fasterxml.jackson.core",
 	"org.apache.logging.log4j",
+	# DuckDB and Spark, the engines of the lakehouse, with Hadoop's file system for S3 (PRD-021, DEC-033).
+	"org.duckdb",
+	"org.apache.spark",
+	"org.apache.hadoop",
+	# Test only. Delta Lake's own library reads the tables that the service writes; JUnit and AssertJ
+	# test the build of Spark, which has no Spring Boot starter for them.
+	"io.delta",
+	"org.junit.jupiter",
+	"org.assertj",
 	# Eclipse Paho, the MQTT 5 client of etl's event ingestion (PRD-018, DEC-033).
 	"org.eclipse.paho",
 	# The AWS SDK's S3 client, for object storage through the S3 API (DEC-017).

@@ -21,3 +21,23 @@ groups:
         annotations:
           summary: The source {{ $labels.source_name }} is registered but has not been captured for 10 minutes.
           runbook: services/etl/RUNBOOK.md#a-source-is-not-captured
+  - name: etl-lakehouse
+    rules:
+      # PRD-021 AC-005: a run that used up its attempts, for example because a column changed its type.
+      - alert: EtlTransformFailed
+        expr: sum by (dataset_name) (increase(kbi_etl_lakehouse_runs_failed_total{job="kbi/etl"}[1h])) > 0
+        labels:
+          severity: ticket
+          owner: etl
+        annotations:
+          summary: The tables of {{ $labels.dataset_name }} are not up to date, because their transform failed.
+          runbook: services/etl/RUNBOOK.md#a-transform-fails
+      # PRD-021 AC-002: a file of a batch is not the one that its manifest names.
+      - alert: EtlBatchRefused
+        expr: sum by (dataset_name) (increase(kbi_etl_lakehouse_batches_refused_total{job="kbi/etl"}[1h])) > 0
+        labels:
+          severity: ticket
+          owner: etl
+        annotations:
+          summary: A batch of {{ $labels.dataset_name }} was not loaded, because a file does not match its manifest.
+          runbook: services/etl/RUNBOOK.md#a-batch-is-refused

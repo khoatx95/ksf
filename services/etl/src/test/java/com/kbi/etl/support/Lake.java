@@ -9,6 +9,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.zip.GZIPInputStream;
 import org.jspecify.annotations.Nullable;
@@ -79,7 +80,8 @@ public final class Lake {
     return shared;
   }
 
-  private String endpoint() {
+  /** Where its S3 API is. */
+  public String endpoint() {
     return "http://" + container.getHost() + ":" + container.getMappedPort(PORT);
   }
 
@@ -102,6 +104,24 @@ public final class Lake {
     registry.add("etl.lake.endpoint", this::endpoint);
     registry.add("etl.lake.access-key", () -> ACCESS_KEY);
     registry.add("etl.lake.secret-key", () -> SECRET_KEY);
+  }
+
+  /** What Spark needs to reach this storage. */
+  Map<String, String> sparkSettings() {
+    return Map.of(
+        "ETL_SPARK_LAKE_BUCKET",
+        BUCKET,
+        "ETL_SPARK_LAKE_ENDPOINT",
+        endpoint(),
+        "ETL_SPARK_LAKE_ACCESS_KEY",
+        ACCESS_KEY,
+        "ETL_SPARK_LAKE_SECRET_KEY",
+        SECRET_KEY);
+  }
+
+  /** Removes all objects below the prefix. */
+  public void clear(String prefix) {
+    keys(prefix).forEach(key -> client.deleteObject(request -> request.bucket(BUCKET).key(key)));
   }
 
   /** The keys below the prefix, in order. */

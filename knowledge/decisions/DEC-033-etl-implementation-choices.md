@@ -162,6 +162,33 @@ answered 400 now.
 Known limits: if the first snapshot is interrupted, it starts again, and a row deleted in between is not reported as
 deleted. The snapshot of a large table has not been measured.
 
+### PRD-021: lakehouse and transforms
+
+| ID | Choice | Alternatives |
+|---|---|---|
+| 021-1 | The service writes the log of its Delta tables itself, in the oldest format (reader version 1, writer version 2) and with a conditional put of the object storage, so that only one of two writers wins. **DEC-032 names Delta Lake: the format is Delta, the writer is ours.** Tests read the tables with Delta's own library | The library of Delta, which needs a Hadoop file system and a separate lock for S3, and twice: in the service and in Spark |
+| 021-2 | An engine is given files and SQL and gives back new files. Loading, merging, building, versions and restoring exist once, for both engines | A Spark program for each dataset, with a second implementation of the merge |
+| 021-3 | The transform worker uses DuckDB inside the container `etl-transform` | A cluster for amounts that fit into one process |
+| 021-4 | Spark runs in local mode in a container of its own with 1.5 GB, asked over HTTP with a password. A cluster needs another master and no other code | A cluster on one machine; starting containers through the Docker socket |
+| 021-5 | The deployment gives `shipments` to Spark, so that both engines are in use; all other datasets stay in the worker | Spark for none, where nobody notices when it breaks |
+| 021-6 | Events come into the lake from Kafka every two minutes or 32 MB. The position is stored in the table with the events, so each event is there once | Kafka Connect with an S3 connector, whose files can repeat events |
+| 021-7 | Bronze holds batches and events in one table for each dataset, with the text as it came and the reason why an event is invalid | One table for each source |
+| 021-8 | Of two rows with a key the one with the later `latest-by` wins; with the same time, the first to arrive. A deletion is applied when it is merged and leaves no trace, so **a row that arrives after its deletion, with an earlier time, comes back** | Keeping deleted keys, which works against erasure (PRD-023) |
+| 021-9 | A gold table reads the silver table of its own dataset only and is built anew after each change | Joins of datasets here; they belong to the warehouse (PRD-022) |
+| 021-10 | Gold tables of seven synthetic datasets show the ways to define one; no real reader exists yet | Waiting for a reader |
+| 021-11 | A restored silver table gets what arrives afterwards; what was merged in between needs a backfill of those days | Merging it again at once, which brings the error back |
+| 021-12 | Versions stay for 8 days. A tidy run once a day removes files that no kept version needs | Cleaning by hand |
+| 021-13 | The jobs `transform-…` are created by an administrator, as the extraction jobs are | Jobs that appear with a release |
+
+Tried by hand on 2026-12-26: twelve writers of one version at the same time gave one winner on SeaweedFS; one million
+rows were written in 2.2 seconds with DuckDB, and 500 000 rows went through Spark over the object storage in 3.4 seconds
+after a first job of 11.9 seconds. NFR-001 (30 minutes) and NFR-002 (10 minutes) hold in the tests with small
+amounts; **they have not been measured with the volumes of DEC-031**, nor has a silver table with more than one
+million rows.
+
+Known limits: the pins of newer libraries under Spark replace versions with 25 known vulnerabilities, and only
+what this service uses of Spark is tested with them. Bronze and raw files are not removed before PRD-023.
+
 ## Trade-offs
 
 Going on without asking finishes the milestones sooner; a choice the owner rejects later has to be

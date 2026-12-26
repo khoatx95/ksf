@@ -695,6 +695,106 @@ services:
       - etl-data
       - events
 
+  # Puts the raw events into the lake and turns them and the batches into typed tables (PRD-021). It is
+  # the transform worker itself; shipments go through Spark, so that both engines stay in use.
+  etl-transform:
+    image: ${ETL_IMAGE}
+    environment:
+      <<: *etl-environment
+      ETL_FEATURES_SOURCE_REGISTRY: "false"
+      ETL_FEATURES_LAKEHOUSE: ${ETL_FEATURES_LAKEHOUSE:-false}
+      ETL_LAKEHOUSE_WORK_DIRECTORY: /state
+      ETL_LAKEHOUSE_ENGINES_SHIPMENTS: ${ETL_LAKEHOUSE_ENGINES_SHIPMENTS:-spark}
+      ETL_LAKEHOUSE_SPARK_URL: http://etl-spark:8080
+      ETL_LAKEHOUSE_SPARK_PASSWORD: ${ETL_SPARK_PASSWORD}
+      ETL_LAKE_ENDPOINT: http://etl-lake:8333
+      ETL_LAKE_ACCESS_KEY: ${ETL_LAKE_ACCESS_KEY}
+      ETL_LAKE_SECRET_KEY: ${ETL_LAKE_SECRET_KEY}
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      OTEL_RESOURCE_ATTRIBUTES: service.instance.id=etl-transform
+    ports:
+      - "127.0.0.1:${ETL_TRANSFORM_PORT:-18123}:8080"
+    depends_on:
+      # Which migrates the database.
+      etl:
+        condition: service_healthy
+      etl-lake:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    volumes:
+      # Files on their way from and to the lake; empty after each run.
+      - etl-transform-data:/state
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "/opt/java/bin/java", "-XX:TieredStopAtLevel=1", "-cp", "/probe", "HealthProbe",
+             "http://127.0.0.1:8080/actuator/health/readiness"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+    deploy:
+      resources:
+        limits:
+          # The engine works outside of the heap, with up to 512 MB for each run.
+          memory: 2048m
+          cpus: "2"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - services
+      - etl-data
+      - etl-objects
+      - events
+
+  # Spark in one process (PRD-021 FR-006), an image of its own from services/etl/spark. Whoever knows
+  # its password can read and write the lake, so only etl-transform gets it.
+  etl-spark:
+    image: ${ETL_SPARK_IMAGE}
+    environment:
+      ETL_SPARK_PORT: "8080"
+      ETL_SPARK_PASSWORD: ${ETL_SPARK_PASSWORD}
+      ETL_SPARK_LAKE_BUCKET: etl-lake
+      ETL_SPARK_LAKE_ENDPOINT: http://etl-lake:8333
+      ETL_SPARK_LAKE_ACCESS_KEY: ${ETL_LAKE_ACCESS_KEY}
+      ETL_SPARK_LAKE_SECRET_KEY: ${ETL_LAKE_SECRET_KEY}
+      ETL_SPARK_WORK_DIRECTORY: /work
+    depends_on:
+      etl-lake:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    volumes:
+      # What does not fit into memory.
+      - etl-spark-data:/work
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "/opt/java/bin/java", "-XX:TieredStopAtLevel=1", "-cp", "/probe", "HealthProbe",
+             "http://127.0.0.1:8080/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+    deploy:
+      resources:
+        limits:
+          memory: 1536m
+          cpus: "2"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - etl-objects
+
   # The schemas of the topics for their readers (PRD-018 FR-006), kept in Kafka itself. The contract
   # services/etl/api/asyncapi.yaml is their source, so there is nothing to back up.
   apicurio:
@@ -963,6 +1063,9 @@ volumes:
   etl-lake-data:
   # The IDs of the last 24 hours (PRD-019); Kafka has a copy.
   etl-stream-data:
+  # Files that the transforms work on (PRD-021).
+  etl-transform-data:
+  etl-spark-data:
   # Vault's storage with its unseal key (deploy/local/vault/start.sh).
   vault-data:
   registry-data:

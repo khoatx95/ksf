@@ -1,0 +1,19 @@
+owner: "@khoatx95"
+description: Each click on the synthetic website once.
+key: [id]
+latest-by: occurredAt
+gold:
+  page-visits:
+    owner: "@khoatx95"
+    description: How often a page was viewed on a day (UTC), and in how many visits.
+    columns:
+      visited_on: DATE
+      page: STRING
+      views: BIGINT
+      visits: BIGINT
+    sql: |
+      select cast(occurredAt as date) as visited_on, page, count(*) as views,
+        count(distinct sessionId) as visits
+      from silver
+      where action = 'view'
+      group by cast(occurredAt as date), page
