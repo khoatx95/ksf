@@ -1,11 +1,13 @@
 package com.kbi.etl.adapter.in.streaming;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.InstanceOfAssertFactories.LONG;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.kbi.etl.support.StreamTest;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
@@ -79,17 +81,27 @@ class DeadLetterApiIT extends StreamTest {
     long second = dead("orders", source, 2).getLast().offset();
     String token = operator();
 
+    // Other tests share the topic, so letters of theirs can lie before, between and after.
+    List<Long> offsets = offsets(getPath(token, LETTERS + "?limit=100"));
+    assertThat(offsets).isSortedAccordingTo(Comparator.reverseOrder());
+    assertThat(offsets).containsSubsequence(second, first);
+
     String page =
-        getPath(token, LETTERS + "?limit=1")
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.items.length()").value(1))
-            .andExpect(jsonPath("$.items[0].offset").value(second))
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
+        getPath(token, LETTERS + "?limit=1").andReturn().getResponse().getContentAsString();
+    long newest = json.readTree(page).at("/items/0/offset").asLong();
     String cursor = json.readTree(page).get("nextCursor").asString();
-    getPath(token, LETTERS + "?limit=1&cursor=" + cursor)
-        .andExpect(jsonPath("$.items[0].offset").value(first));
+    assertThat(offsets(getPath(token, LETTERS + "?limit=1&cursor=" + cursor)))
+        .singleElement(LONG)
+        .isLessThan(newest);
+  }
+
+  private List<Long> offsets(ResultActions answer) throws Exception {
+    String page = answer.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    return json.readTree(page)
+        .get("items")
+        .valueStream()
+        .map(letter -> letter.get("offset").asLong())
+        .toList();
   }
 
   @Test

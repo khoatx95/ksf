@@ -3,7 +3,7 @@ schemaVersion: 2.0.0
 
 metadataTest:
   user: nonroot
-  entrypoint: ["/opt/java/bin/java", "-XX:MaxRAMPercentage=75", "-jar", "/app/application.jar"]
+  entrypoint: ["/opt/java/bin/java", "-XX:MaxRAMPercentage=75", "-Djava.library.path=/native", "-jar", "/app/application.jar"]
   exposedPorts: ["8080"]
 
 fileExistenceTests:

@@ -86,7 +86,8 @@ public final class KafkaBroker {
     container.getDockerClient().startContainerCmd(container.getContainerId()).exec();
   }
 
-  private KafkaConsumer<String, String> consumer() {
+  /** A consumer without a group that reads what is committed. */
+  public KafkaConsumer<String, String> consumer() {
     Map<String, Object> settings =
         Map.of(
             ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,

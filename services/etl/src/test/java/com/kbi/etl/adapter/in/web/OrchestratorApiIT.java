@@ -94,6 +94,9 @@ class OrchestratorApiIT extends ApiTest {
             .andReturn();
     assertThat(Contract.violations(second)).isEmpty();
     putJson(operator(), "/v1/jobs/" + name + "/cursor", "{}").andExpect(status().isConflict());
+    // A stop at the moment when a worker takes the run is a concurrent change, which the API
+    // refuses.
+    awaitState(run, "RUNNING");
     postJson(operator(), "/v1/runs/" + run + "/stop", "").andExpect(status().isOk());
     awaitState(run, "STOPPED");
     postJson(operator(), "/v1/runs/" + run + "/restart", "").andExpect(status().isConflict());

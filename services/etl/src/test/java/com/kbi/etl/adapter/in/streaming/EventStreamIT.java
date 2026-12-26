@@ -9,30 +9,29 @@ import com.kbi.etl.adapter.out.validation.JsonSchemaChecks;
 import com.kbi.etl.support.Concurrently;
 import com.kbi.etl.support.KafkaBroker;
 import com.kbi.etl.support.StreamTest;
-import io.micrometer.core.instrument.MeterRegistry;
-import io.micrometer.core.instrument.Timer;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Function;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.consumer.ConsumerRecords;
+import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.clients.producer.KafkaProducer;
+import org.apache.kafka.common.TopicPartition;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
 import tools.jackson.databind.JsonNode;
 
 class EventStreamIT extends StreamTest {
-
-  @Autowired private MeterRegistry registry;
 
   private void accepted(String source, String id, String body) throws Exception {
     webhook(source, SIGNING_KEY, Instant.now(), id, body).andExpect(status().isAccepted());
@@ -199,6 +198,7 @@ class EventStreamIT extends StreamTest {
     int perSecond = 1000;
     int seconds = 20;
     AtomicReference<Exception> failure = new AtomicReference<>();
+    CompletableFuture<List<Duration>> delays = delays(source, perSecond * seconds);
     try (KafkaProducer<String, String> producer = kafka.producer()) {
       Instant start = Instant.now();
       for (int i = 0; i < perSecond * seconds; i++) {
@@ -223,18 +223,41 @@ class EventStreamIT extends StreamTest {
       }
     }
     assertThat(failure.get()).isNull();
-    clean("orders", source, perSecond * seconds);
-    List<ConsumerRecord<String, String>> events = kafka.records("etl.clean-orders.v1", source);
-    assertThat(events).hasSize(perSecond * seconds);
-    // The time of a clean record is that of its raw one, so the broker's order of arrival tells
-    // nothing; the service measured the delay itself.
-    Timer delay = registry.get("kbi.etl.stream.delay").timer();
-    double inTime =
-        Arrays.stream(delay.takeSnapshot().histogramCounts())
-            .filter(bucket -> bucket.bucket(TimeUnit.SECONDS) == 5)
-            .findFirst()
-            .orElseThrow()
-            .count();
-    assertThat(inTime / delay.count()).isGreaterThan(0.95);
+    List<Duration> sorted = delays.get(60, TimeUnit.SECONDS).stream().sorted().toList();
+    assertThat(sorted).hasSize(perSecond * seconds);
+    assertThat(sorted.get(sorted.size() * 95 / 100)).isLessThan(Duration.ofSeconds(5));
+  }
+
+  /**
+   * How long each clean event of the source took until it could be read. Measured here and not by
+   * the metric, which also counts the events of other tests.
+   */
+  private CompletableFuture<List<Duration>> delays(String source, int expected) {
+    KafkaConsumer<String, String> consumer = kafka.consumer();
+    List<TopicPartition> partitions =
+        consumer.partitionsFor("etl.clean-orders.v1").stream()
+            .map(info -> new TopicPartition(info.topic(), info.partition()))
+            .toList();
+    consumer.assign(partitions);
+    consumer.seekToEnd(partitions);
+    // The end is only looked up when it is asked for.
+    partitions.forEach(consumer::position);
+    return CompletableFuture.supplyAsync(() -> {
+      try (consumer) {
+        List<Duration> delays = new ArrayList<>();
+        Instant deadline = Instant.now().plusSeconds(80);
+        while (delays.size() < expected && Instant.now().isBefore(deadline)) {
+          ConsumerRecords<String, String> events = consumer.poll(Duration.ofMillis(100));
+          Instant now = Instant.now();
+          for (ConsumerRecord<String, String> event : events) {
+            if (KafkaBroker.header(event, "source").equals(source)) {
+              Instant received = Instant.parse(KafkaBroker.header(event, "received-at"));
+              delays.add(Duration.between(received, now));
+            }
+          }
+        }
+        return delays;
+      }
+    });
   }
 }
