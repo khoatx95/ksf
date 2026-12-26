@@ -6,17 +6,26 @@ import java.io.UncheckedIOException;
 import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+import org.apache.kafka.clients.admin.Admin;
+import org.apache.kafka.clients.admin.AdminClientConfig;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
+import org.apache.kafka.clients.producer.KafkaProducer;
+import org.apache.kafka.clients.producer.ProducerConfig;
+import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.header.Header;
 import org.apache.kafka.common.serialization.StringDeserializer;
+import org.apache.kafka.common.serialization.StringSerializer;
 import org.jspecify.annotations.Nullable;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.testcontainers.kafka.KafkaContainer;
@@ -87,6 +96,54 @@ public final class KafkaBroker {
             ConsumerConfig.MAX_POLL_RECORDS_CONFIG,
             5000);
     return new KafkaConsumer<>(settings, new StringDeserializer(), new StringDeserializer());
+  }
+
+  /** Where clients reach the broker. */
+  public String address() {
+    return container.getBootstrapServers();
+  }
+
+  /** How many processes of Kafka Streams share the partitions of the group now. */
+  public int instances(String group) throws Exception {
+    try (Admin admin =
+        Admin.create(
+            Map.<String, Object>of(
+                AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, container.getBootstrapServers()))) {
+      var groups =
+          admin.describeConsumerGroups(List.of(group)).all().get(30, TimeUnit.SECONDS).values();
+      return groups.stream()
+          .flatMap(description -> description.members().stream())
+          .filter(member -> !member.assignment().topicPartitions().isEmpty())
+          .map(member -> member.clientId().replaceAll("-StreamThread.*", ""))
+          .collect(Collectors.toSet())
+          .size();
+    }
+  }
+
+  /** A producer that waits for the broker. */
+  public KafkaProducer<String, String> producer() {
+    return new KafkaProducer<>(
+        Map.of(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, container.getBootstrapServers()),
+        new StringSerializer(),
+        new StringSerializer());
+  }
+
+  /** A message with its time and headers. */
+  public static ProducerRecord<String, String> message(
+      String topic, String key, String value, Instant at, Map<String, String> headers) {
+    ProducerRecord<String, String> message =
+        new ProducerRecord<>(topic, null, at.toEpochMilli(), key, value);
+    headers.forEach(
+        (name, text) -> message.headers().add(name, text.getBytes(StandardCharsets.UTF_8)));
+    return message;
+  }
+
+  /** Writes one message, past the service. */
+  public void send(String topic, String key, String value, Instant at, Map<String, String> headers)
+      throws Exception {
+    try (KafkaProducer<String, String> producer = producer()) {
+      producer.send(message(topic, key, value, at, headers)).get(30, TimeUnit.SECONDS);
+    }
   }
 
   /** The names of the topics. */

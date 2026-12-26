@@ -114,6 +114,10 @@
       <artifactId>spring-boot-starter-kafka</artifactId>
     </dependency>
     <dependency>
+      <groupId>org.apache.kafka</groupId>
+      <artifactId>kafka-streams</artifactId>
+    </dependency>
+    <dependency>
       <groupId>com.bucket4j</groupId>
       <artifactId>bucket4j_jdk17-core</artifactId>
       <version>${bucket4j.version}</version>
@@ -303,6 +307,7 @@
               <excludes>
                 <exclude>**/adapter/in/web/extraction/**</exclude>
                 <exclude>**/adapter/in/messaging/**</exclude>
+                <exclude>**/adapter/in/streaming/**</exclude>
               </excludes>
               <classpathDependencyExcludes>
                 <classpathDependencyExclude>com.networknt:json-schema-validator</classpathDependencyExclude>
@@ -326,6 +331,7 @@
               <includes>
                 <include>**/adapter/in/web/extraction/*IT.java</include>
                 <include>**/adapter/in/messaging/*IT.java</include>
+                <include>**/adapter/in/streaming/*IT.java</include>
               </includes>
               <summaryFile>${project.build.directory}/failsafe-reports/failsafe-summary-extraction.xml</summaryFile>
             </configuration>

@@ -6,8 +6,11 @@ info:
     The topics of the data platform. The service reads this document at startup: it registers each
     schema in the schema registry and creates the topic with the settings below (PRD-018 FR-006).
     A dataset that receives events needs a raw topic here before its source can be registered.
-    Raw topics carry events exactly as they were received, so a schema says what senders promise;
-    the stream processor checks it (PRD-019).
+    Raw topics carry events exactly as they were received, so a schema says what senders promise.
+    The stream processor of the service checks it, and writes each event either to the clean topic or
+    to the dead-letter topic of its dataset (PRD-019). Read the clean topics, with the isolation level
+    read_committed. A clean channel with x-enrichment gets a field with the latest clean event of
+    another dataset, found by the key at the given place.
 defaultContentType: application/json
 channels:
   rawWebClicks:
@@ -36,6 +39,84 @@ channels:
     messages:
       RawDeviceReading: {$ref: '#/components/messages/RawDeviceReading'}
     bindings: *raw-topic
+  rawDevices:
+    address: etl.raw-devices.v1
+    description: Synthetic master data of the devices, a reference dataset (PRD-019 FR-004).
+    messages:
+      RawDevice: {$ref: '#/components/messages/RawDevice'}
+    bindings: *raw-topic
+  cleanWebClicks:
+    address: etl.clean-web-clicks.v1
+    description: Clicks, checked and without repetitions.
+    messages:
+      CleanWebClick: {$ref: '#/components/messages/CleanWebClick'}
+    bindings: &clean-topic
+      kafka:
+        partitions: 3
+        topicConfiguration:
+          # 3 days (DEC-030 Q6).
+          retention.ms: 259200000
+          max.message.bytes: 2097152
+        bindingVersion: 0.5.0
+  cleanOrders:
+    address: etl.clean-orders.v1
+    description: Changes of orders, checked and without repetitions.
+    messages:
+      CleanOrder: {$ref: '#/components/messages/CleanOrder'}
+    bindings: *clean-topic
+  cleanDeviceReadings:
+    address: etl.clean-device-readings.v1
+    description: Readings, checked and without repetitions, with the master data of the device.
+    messages:
+      CleanDeviceReading: {$ref: '#/components/messages/CleanDeviceReading'}
+    x-enrichment: {dataset: devices, key: /deviceId, field: device}
+    bindings: *clean-topic
+  cleanDevices:
+    address: etl.clean-devices.v1
+    description: Master data of the devices.
+    messages:
+      CleanDevice: {$ref: '#/components/messages/CleanDevice'}
+    bindings:
+      kafka:
+        partitions: 3
+        topicConfiguration:
+          # The latest event for each key is kept, as other datasets are enriched from it.
+          cleanup.policy: [compact]
+          max.message.bytes: 2097152
+        bindingVersion: 0.5.0
+  deadWebClicks:
+    address: etl.raw-web-clicks.v1.dlt
+    description: Events of web-clicks that could not be processed.
+    messages:
+      DeadLetter: {$ref: '#/components/messages/DeadLetter'}
+    bindings: &dead-topic
+      kafka:
+        # One, so that an offset names a letter.
+        partitions: 1
+        topicConfiguration:
+          # 7 days (DEC-030 Q6).
+          retention.ms: 604800000
+          # A raw event with the headers of its error.
+          max.message.bytes: 3145728
+        bindingVersion: 0.5.0
+  deadOrders:
+    address: etl.raw-orders.v1.dlt
+    description: Events of orders that could not be processed.
+    messages:
+      DeadLetter: {$ref: '#/components/messages/DeadLetter'}
+    bindings: *dead-topic
+  deadDeviceReadings:
+    address: etl.raw-device-readings.v1.dlt
+    description: Events of device-readings that could not be processed.
+    messages:
+      DeadLetter: {$ref: '#/components/messages/DeadLetter'}
+    bindings: *dead-topic
+  deadDevices:
+    address: etl.raw-devices.v1.dlt
+    description: Events of devices that could not be processed.
+    messages:
+      DeadLetter: {$ref: '#/components/messages/DeadLetter'}
+    bindings: *dead-topic
 operations:
   sendRawWebClicks:
     action: send
@@ -52,6 +133,51 @@ operations:
     description: Stores MQTT messages before they are acknowledged.
     channel: {$ref: '#/channels/rawDeviceReadings'}
     messages: [{$ref: '#/channels/rawDeviceReadings/messages/RawDeviceReading'}]
+  sendRawDevices:
+    action: send
+    description: Stores master data once its sender is known.
+    channel: {$ref: '#/channels/rawDevices'}
+    messages: [{$ref: '#/channels/rawDevices/messages/RawDevice'}]
+  sendCleanWebClicks:
+    action: send
+    description: Publishes clean clicks.
+    channel: {$ref: '#/channels/cleanWebClicks'}
+    messages: [{$ref: '#/channels/cleanWebClicks/messages/CleanWebClick'}]
+  sendDeadWebClicks:
+    action: send
+    description: Sets aside clicks that cannot be processed.
+    channel: {$ref: '#/channels/deadWebClicks'}
+    messages: [{$ref: '#/channels/deadWebClicks/messages/DeadLetter'}]
+  sendCleanOrders:
+    action: send
+    description: Publishes clean order changes.
+    channel: {$ref: '#/channels/cleanOrders'}
+    messages: [{$ref: '#/channels/cleanOrders/messages/CleanOrder'}]
+  sendDeadOrders:
+    action: send
+    description: Sets aside order changes that cannot be processed.
+    channel: {$ref: '#/channels/deadOrders'}
+    messages: [{$ref: '#/channels/deadOrders/messages/DeadLetter'}]
+  sendCleanDeviceReadings:
+    action: send
+    description: Publishes clean readings.
+    channel: {$ref: '#/channels/cleanDeviceReadings'}
+    messages: [{$ref: '#/channels/cleanDeviceReadings/messages/CleanDeviceReading'}]
+  sendDeadDeviceReadings:
+    action: send
+    description: Sets aside readings that cannot be processed.
+    channel: {$ref: '#/channels/deadDeviceReadings'}
+    messages: [{$ref: '#/channels/deadDeviceReadings/messages/DeadLetter'}]
+  sendCleanDevices:
+    action: send
+    description: Publishes clean master data.
+    channel: {$ref: '#/channels/cleanDevices'}
+    messages: [{$ref: '#/channels/cleanDevices/messages/CleanDevice'}]
+  sendDeadDevices:
+    action: send
+    description: Sets aside master data that cannot be processed.
+    channel: {$ref: '#/channels/deadDevices'}
+    messages: [{$ref: '#/channels/deadDevices/messages/DeadLetter'}]
 components:
   messages:
     RawWebClick:
@@ -94,6 +220,85 @@ components:
             value: 71.4
             unit: Cel
             occurredAt: '2026-12-26T09:30:00Z'
+    RawDevice:
+      name: com.kbi.etl.raw-devices.v1
+      title: Master data of a device
+      contentType: application/json
+      headers: {$ref: '#/components/schemas/RawHeaders'}
+      payload: {$ref: '#/components/schemas/Device'}
+      examples:
+        - payload: {deviceId: pump-7, site: hall-2, model: CR-15}
+    CleanWebClick:
+      name: com.kbi.etl.clean-web-clicks.v1
+      title: Clean click
+      contentType: application/cloudevents+json
+      headers: {$ref: '#/components/schemas/CleanHeaders'}
+      payload: {$ref: '#/components/schemas/CleanWebClick'}
+      examples:
+        - payload:
+            specversion: '1.0'
+            id: 0f7c1a52-7f0e-4f3f-9b0f-5a7a3f3f1c11
+            source: /etl/sources/web-clicks
+            type: com.kbi.etl.clean-web-clicks.v1
+            subject: s-1042
+            time: '2026-12-26T09:30:01Z'
+            datacontenttype: application/json
+            data: {id: 0f7c1a52-7f0e-4f3f-9b0f-5a7a3f3f1c11, sessionId: s-1042, action: view, page: /pricing, occurredAt: '2026-12-26T09:30:00Z'}
+    CleanOrder:
+      name: com.kbi.etl.clean-orders.v1
+      title: Clean change of an order
+      contentType: application/cloudevents+json
+      headers: {$ref: '#/components/schemas/CleanHeaders'}
+      payload: {$ref: '#/components/schemas/CleanOrder'}
+      examples:
+        - payload:
+            specversion: '1.0'
+            id: msg-551
+            source: /etl/sources/orders
+            type: com.kbi.etl.clean-orders.v1
+            subject: o-7731
+            time: '2026-12-26T09:30:01Z'
+            datacontenttype: application/json
+            data: {orderId: o-7731, status: PAID, amountCents: 129900, currency: EUR, occurredAt: '2026-12-26T09:30:00Z'}
+    CleanDeviceReading:
+      name: com.kbi.etl.clean-device-readings.v1
+      title: Clean reading of a device
+      contentType: application/cloudevents+json
+      headers: {$ref: '#/components/schemas/CleanHeaders'}
+      payload: {$ref: '#/components/schemas/CleanDeviceReading'}
+      examples:
+        - payload:
+            specversion: '1.0'
+            id: r-90211
+            source: /etl/sources/device-readings
+            type: com.kbi.etl.clean-device-readings.v1
+            subject: pump-7
+            time: '2026-12-26T09:30:01Z'
+            datacontenttype: application/json
+            data: {id: r-90211, deviceId: pump-7, metric: temperature, value: 71.4, unit: Cel, occurredAt: '2026-12-26T09:30:00Z', device: {deviceId: pump-7, site: hall-2, model: CR-15}}
+    CleanDevice:
+      name: com.kbi.etl.clean-devices.v1
+      title: Clean master data of a device
+      contentType: application/cloudevents+json
+      headers: {$ref: '#/components/schemas/CleanHeaders'}
+      payload: {$ref: '#/components/schemas/CleanDevice'}
+      examples:
+        - payload:
+            specversion: '1.0'
+            id: msg-12
+            source: /etl/sources/devices
+            type: com.kbi.etl.clean-devices.v1
+            subject: pump-7
+            time: '2026-12-26T09:30:01Z'
+            datacontenttype: application/json
+            data: {deviceId: pump-7, site: hall-2, model: CR-15}
+    DeadLetter:
+      name: com.kbi.etl.dead-letter.v1
+      title: Event that could not be processed
+      headers: {$ref: '#/components/schemas/DeadLetterHeaders'}
+      payload: {$ref: '#/components/schemas/DeadLetter'}
+      examples:
+        - payload: {orderId: o-7731, status: UNKNOWN}
   schemas:
     RawHeaders:
       type: object
@@ -137,3 +342,98 @@ components:
         value: {type: number, description: Measured value.}
         unit: {type: string, maxLength: 20, description: UCUM code of the unit.}
         occurredAt: {type: string, format: date-time, description: When it was measured.}
+    Device:
+      type: object
+      required: [deviceId, site, model]
+      properties:
+        deviceId: {type: string, minLength: 1, maxLength: 256, description: Key of the device.}
+        site: {type: string, minLength: 1, maxLength: 100, description: Where it stands.}
+        model: {type: string, minLength: 1, maxLength: 100, description: What it is.}
+    CleanHeaders:
+      type: object
+      description: The headers of the raw event, and what the processor adds.
+      required: [source, received-at, schema-version, content-type]
+      properties:
+        source: {type: string, description: Name of the registered source.}
+        received-at: {type: string, format: date-time, description: When the service received the event.}
+        schema-version: {type: string, description: Version of the raw schema that the event met.}
+        content-type: {type: string, description: Always application/cloudevents+json.}
+        event-id: {type: string, description: ID that the sender gave the event.}
+        trace-id: {type: string, description: W3C trace ID of the request that brought the event.}
+        traceparent: {type: string, description: W3C trace context.}
+    DeadLetterHeaders:
+      type: object
+      description: The headers of the raw event, and why it could not be processed.
+      required: [error-code, error-message, source-topic, source-partition, source-offset, schema-version]
+      properties:
+        error-code:
+          type: string
+          description: >-
+            NOT_TEXT, NOT_JSON, SCHEMA_VIOLATED, NO_SOURCE, NO_KEY, TOO_LARGE or PROCESSING_FAILED.
+        error-message: {type: string, description: Which rule was broken and where; never a value of the event.}
+        source-topic: {type: string, description: Topic of the raw event.}
+        source-partition: {type: string, description: Its partition.}
+        source-offset: {type: string, description: Its offset.}
+        schema-version: {type: string, description: Version of the schema that it was checked against.}
+        source: {type: string, description: Name of the registered source.}
+        event-id: {type: string, description: ID that the sender gave the event.}
+    DeadLetter:
+      description: The raw event, unchanged; it need not be JSON.
+    EnrichedDeviceReading:
+      allOf:
+        - {$ref: '#/components/schemas/DeviceReading'}
+        - type: object
+          properties:
+            device: {$ref: '#/components/schemas/Device'}
+    CleanWebClick:
+      type: object
+      description: A CloudEvent 1.0; all times are in UTC.
+      required: [specversion, id, source, type, time, datacontenttype, data]
+      properties:
+        specversion: &ce-specversion {type: string, enum: ['1.0'], description: Version of CloudEvents.}
+        id: &ce-id {type: string, minLength: 1, description: 'The ID that the sender gave, else the place of the raw event.'}
+        source: &ce-source {type: string, minLength: 1, description: '/etl/sources/ and the name of the source.'}
+        type: &ce-type {type: string, minLength: 1, description: 'com.kbi. and the name of the topic.'}
+        subject: &ce-subject {type: string, description: The key of the event.}
+        time: &ce-time {type: string, format: date-time, description: 'When the service received it, in UTC.'}
+        datacontenttype: &ce-datacontenttype {type: string, enum: [application/json], description: Format of the data.}
+        data: {$ref: '#/components/schemas/WebClick'}
+    CleanOrder:
+      type: object
+      description: A CloudEvent 1.0; all times are in UTC.
+      required: [specversion, id, source, type, time, datacontenttype, data]
+      properties:
+        specversion: *ce-specversion
+        id: *ce-id
+        source: *ce-source
+        type: *ce-type
+        subject: *ce-subject
+        time: *ce-time
+        datacontenttype: *ce-datacontenttype
+        data: {$ref: '#/components/schemas/Order'}
+    CleanDeviceReading:
+      type: object
+      description: A CloudEvent 1.0; all times are in UTC.
+      required: [specversion, id, source, type, time, datacontenttype, data]
+      properties:
+        specversion: *ce-specversion
+        id: *ce-id
+        source: *ce-source
+        type: *ce-type
+        subject: *ce-subject
+        time: *ce-time
+        datacontenttype: *ce-datacontenttype
+        data: {$ref: '#/components/schemas/EnrichedDeviceReading'}
+    CleanDevice:
+      type: object
+      description: A CloudEvent 1.0; all times are in UTC.
+      required: [specversion, id, source, type, time, datacontenttype, data]
+      properties:
+        specversion: *ce-specversion
+        id: *ce-id
+        source: *ce-source
+        type: *ce-type
+        subject: *ce-subject
+        time: *ce-time
+        datacontenttype: *ce-datacontenttype
+        data: {$ref: '#/components/schemas/Device'}

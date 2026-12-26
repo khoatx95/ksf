@@ -19,6 +19,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -55,6 +56,8 @@ class BrokerRestartIT extends EventTest {
                     .incrementAndGet();
                 if (answer.getStatus() == 202) {
                   accepted.add(id);
+                  // Stays below the highest limit, on any machine.
+                  LockSupport.parkNanos(Duration.ofMillis(10).toNanos());
                 } else {
                   refused.add(id);
                   assertThat(answer.getHeader("Retry-After"))

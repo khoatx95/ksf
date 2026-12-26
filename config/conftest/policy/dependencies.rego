@@ -36,6 +36,8 @@ allowed_groups := {
 	# BCrypt cannot hash passwords longer than 72 bytes.
 	"org.springframework.security",
 	"org.bouncycastle",
+	# Kafka Streams, the stream processor of etl (PRD-019, DEC-033).
+	"org.apache.kafka",
 	# Eclipse Paho, the MQTT 5 client of etl's event ingestion (PRD-018, DEC-033).
 	"org.eclipse.paho",
 	# The AWS SDK's S3 client, for object storage through the S3 API (DEC-017).

@@ -1,6 +1,7 @@
 package com.kbi.etl.adapter.in.web.error;
 
 import com.kbi.etl.domain.exception.EventsNotStoredException;
+import com.kbi.etl.domain.exception.EventsUnavailableException;
 import com.kbi.etl.domain.exception.RateLimitedException;
 import com.kbi.etl.domain.exception.SenderRefusedException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -15,7 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-/** Answers senders of events whose events were not taken (PRD-018). */
+/** Answers when events are not taken or cannot be read (PRD-018, PRD-019). */
 @RestControllerAdvice
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class EventExceptionHandler {
@@ -45,6 +46,18 @@ public class EventExceptionHandler {
             Problems.of(
                 HttpStatus.TOO_MANY_REQUESTS,
                 "RATE_LIMITED",
+                String.valueOf(failure.getMessage())));
+  }
+
+  @ExceptionHandler(EventsUnavailableException.class)
+  ResponseEntity<ProblemDetail> unavailable(EventsUnavailableException failure) {
+    LOG.warn("Events cannot be read: {}", failure.getMessage());
+    return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+        .header(HttpHeaders.RETRY_AFTER, RETRY_AFTER_SECONDS)
+        .body(
+            Problems.of(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "EVENTS_UNAVAILABLE",
                 String.valueOf(failure.getMessage())));
   }
 

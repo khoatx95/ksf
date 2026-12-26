@@ -1264,10 +1264,16 @@
         "UNIQUE constraint",
         "JUnit"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "events",
-      "verifiers": [],
-      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "MSG-009 and IDEM-002 of services with the capability messaging. An ID is remembered for a limited time."
     },
     {
       "id": "distributed-transaction/event-sourcing",
@@ -1369,10 +1375,16 @@
         "TC broker",
         "JUnit"
       ],
-      "state": "not-yet-applicable",
-      "verifiers": [],
-      "trigger": "events",
-      "applicableWhen": "A service uses the pattern. Broker tests assert contract and delivery; ARCH-ADAPTER-SEPARATION already forbids direct adapter dependencies."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "MSG-001 to MSG-004 and CONTRACT-005 of services with the capability messaging. The evidence gate shows that tagged tests ran, not that they cover every topic."
     },
     {
       "id": "messaging/request-reply",
@@ -1471,10 +1483,16 @@
         "JUnit",
         "WireMock"
       ],
-      "state": "not-yet-applicable",
-      "verifiers": [],
-      "trigger": "events",
-      "applicableWhen": "A service uses the pattern. Tests assert the enriched fields and the dependency failure policy."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "MSG-002 of services with the capability messaging: etl tests one enriched dataset (PRD-019)."
     },
     {
       "id": "messaging/splitter",
@@ -1530,10 +1548,16 @@
         "TC broker",
         "JUnit"
       ],
-      "state": "not-yet-applicable",
-      "trigger": "events",
-      "verifiers": [],
-      "applicableWhen": "A service publishes or consumes events. That service's tests show this and are listed here as verifiers."
+      "state": "enforced",
+      "verifiers": [
+        {
+          "tool": "integration-evidence",
+          "rule": "rule-evidence",
+          "gate": true,
+          "check": "scripts/check-integration-tests.py"
+        }
+      ],
+      "unverified": "MSG-005 and MSG-007 of services with the capability messaging. Alerts on dead letters come with PRD-023."
     },
     {
       "id": "messaging/retry-topic",

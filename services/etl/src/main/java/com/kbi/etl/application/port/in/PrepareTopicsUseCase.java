@@ -5,4 +5,7 @@ public interface PrepareTopicsUseCase {
 
   /** Registers every schema, then creates its topic; does nothing where both exist. */
   void prepare();
+
+  /** Whether all topics were there once. */
+  boolean isReady();
 }

@@ -9,7 +9,8 @@ For the local deployment on Docker Compose ([deploy/local](../../deploy/local/RE
 | `etl` | `http://127.0.0.1:18120` | none of its own |
 | `etl-extractor` | no published port | none of its own; the same image as `etl` |
 | `etl-ingest` | `http://127.0.0.1:18121`, only `/v1/events/…` | none of its own; the same image as `etl` |
-| `kafka` | `127.0.0.1:19094` | volume `kbi-local_kafka-data`: the events of the last 3 days |
+| `etl-stream` | `http://127.0.0.1:18122`, only `/v1/dead-letters/…` | volume `kbi-local_etl-stream-data`: the IDs of 24 hours, with a copy in Kafka |
+| `kafka` | `127.0.0.1:19094` | volume `kbi-local_kafka-data`: the events of the last 3 days, and dead letters of 7 |
 | `apicurio` (Apicurio Registry) | only containers on the network `events` reach it | in Kafka, topic `kafkasql-journal` |
 | `etl-lake` (SeaweedFS) | only `etl-extractor` reaches it | volume `kbi-local_etl-lake-data` |
 | `etl-db` (PostgreSQL with pgvector) | only the containers of etl reach it | volume `kbi-local_etl-db-data` |
@@ -20,11 +21,12 @@ For the local deployment on Docker Compose ([deploy/local](../../deploy/local/RE
 
 ```sh
 python3 scripts/deliver-local.py etl                                 # deploy the committed version
-docker compose -f deploy/local/compose.yaml stop etl-ingest etl-extractor etl \
+docker compose -f deploy/local/compose.yaml stop etl-ingest etl-stream etl-extractor etl \
   apicurio kafka etl-lake vault                               # stop, keeping the data
 docker start kbi-local-etl-db-1 kbi-local-vault-1 kbi-local-keycloak-1 \
   kbi-local-etl-lake-1 kbi-local-kafka-1 kbi-local-apicurio-1 \
-  kbi-local-etl-1 kbi-local-etl-extractor-1 kbi-local-etl-ingest-1   # start again
+  kbi-local-etl-1 kbi-local-etl-extractor-1 kbi-local-etl-ingest-1 \
+  kbi-local-etl-stream-1                                             # start again
 ```
 
 To change a setting of the deployed version, follow
@@ -139,6 +141,34 @@ docker exec kbi-local-kafka-1 /opt/kafka/bin/kafka-console-consumer.sh --bootstr
   --property print.headers=true
 ```
 
+### Work with dead letters
+
+1. `GET http://127.0.0.1:18122/v1/dead-letters/orders` lists them, newest first, with the broken rules. The
+   entry with `/{offset}` shows the event.
+2. Find the cause. If the sender is right and the schema wrong, change [api/asyncapi.yaml](api/asyncapi.yaml)
+   and deliver first.
+3. Replay up to 100 letters, corrected or as they were:
+
+   ```sh
+   curl -X POST http://127.0.0.1:18122/v1/dead-letters/orders/replays -H "Authorization: Bearer $TOKEN" \
+     -H 'Content-Type: application/json' \
+     -d '{"letters":[{"offset":12},{"offset":15,"event":{"orderId":"o-1","status":"PAID"}}]}'
+   ```
+
+A letter is replayed once. If it fails again, it is a new letter. A replayed event comes after the later
+events with its key. The audit trail shows `DEAD_LETTER_REPLAYED` or `DEAD_LETTER_CORRECTED`.
+
+### Process events again from the beginning
+
+Raw events of the last 3 days can be processed again, for example after an error in the processor. **Readers
+of the clean topics then get those events a second time.** Stop `etl-stream`, then:
+
+```sh
+docker exec kbi-local-kafka-1 /opt/kafka/bin/kafka-streams-application-reset.sh \
+  --bootstrap-server localhost:9092 --application-id etl-stream --input-topics etl.raw-orders.v1
+docker volume rm kbi-local_etl-stream-data
+```
+
 ### Measure the ingestion
 
 With a clickstream source `load` that has the option `rate.per-minute` `60000`:
@@ -178,7 +208,10 @@ count: without it the registry works, and only reading credentials fails.
 docker logs kbi-local-etl-1
 docker logs kbi-local-etl-extractor-1
 docker logs kbi-local-etl-ingest-1
+docker logs kbi-local-etl-stream-1
 ```
+
+The readiness of `etl-stream` is `UP` only while events are processed.
 
 | Metric | Meaning |
 |---|---|
@@ -188,6 +221,12 @@ docker logs kbi-local-etl-ingest-1
 | `kbi_etl_extractions_records_total`, `kbi_etl_extractions_rejected_total` | records stored and refused by finished runs, per `source_name` |
 | `kbi_etl_events_received_total` | events stored in raw topics, per `source_name` |
 | `kbi_etl_events_rejected_total` | refused requests and messages, per `reason`: `unauthenticated`, `rate_limited`, `invalid`, `too_large` (MQTT only; HTTP answers 413 before the counter) and `unavailable` |
+| `kbi_etl_stream_processed_total`, `kbi_etl_stream_repeated_total` | events that became clean, and those dropped as repetitions, per `dataset_name` |
+| `kbi_etl_stream_dead_lettered_total` | events set aside, per `dataset_name` and `reason` |
+| `kbi_etl_stream_reference_missing_total` | clean events whose reference was not there |
+| `kbi_etl_stream_delay_milliseconds` | from the ingestion of an event until it is clean; the objective is 95% within 5 seconds |
+
+After a crash the counters of the stream can hold events of a transaction that was not kept.
 
 Security events are log lines with `security.event`: `authentication_failed`, `authorization_denied`,
 `endpoint_refused`, `sender_refused`, `rate_limited`. The alerts `EtlAvailability` and `EtlLatency` come from [slo.yaml](slo.yaml).
@@ -214,6 +253,10 @@ Security events are log lines with `security.event`: `authentication_failed`, `a
 | `EVENTS_NOT_STORED` | The log says what is away: Kafka (`docker logs kbi-local-kafka-1`) or Vault. Senders repeat; nothing that was answered 202 is lost. After failures the service waits 4 seconds before it asks Kafka again. |
 | `The topics cannot be prepared` | The schema registry or Kafka is away. It is tried again every 30 seconds; existing topics keep working. |
 | `a broker cannot be reached` or `a source cannot be subscribed to` | The MQTT broker refuses the credential, its certificate is not trusted, or its host is not allowed. It is tried again every 5 seconds; the broker keeps up to 3 days of messages if it is set up to. |
+| Many dead letters `SCHEMA_VIOLATED` | A sender changed its events. The message names the rule and the place. |
+| Dead letters `PROCESSING_FAILED` | An error of the service: the log has the stack trace. Replay them after the fix. |
+| `etl-stream` is unhealthy | It waits for the topics (`The topics cannot be prepared`), or Kafka is away. After an error that it cannot handle it is started anew within 5 seconds; the log says why. |
+| `EVENTS_UNAVAILABLE` | Kafka does not answer while dead letters are read. |
 | `The contract has no topic` | Add the dataset to `api/asyncapi.yaml` and deliver. |
 | `CREDENTIAL_UNAVAILABLE`, `The credential cannot be read from Vault` | Vault does not answer or refuses the AppRole: `docker logs kbi-local-vault-1`. After 5 failures the service waits 30 seconds before it asks again. |
 | `vault` stays unhealthy | It could not open its storage. Its log says why; the unseal key is in the volume. |
@@ -238,7 +281,8 @@ Delivery rolls back by itself when the new version is unhealthy. To turn a modul
 rollback, set its flag, such as `ETL_FEATURES_SOURCE_REGISTRY=false`. Migrations only add, so the
 previous version works with the newer schema. With `ETL_FEATURES_BATCH_EXTRACTION=false` the runs of
 sources wait in the queue; files in the lake and cursors stay. With `ETL_FEATURES_EVENT_INGESTION=false`
-senders get 401 or 404 and nothing is stored; events in Kafka stay until their retention ends.
+senders get 401 or 404 and nothing is stored; events in Kafka stay until their retention ends. With
+`ETL_FEATURES_STREAM_PROCESSING=false` raw events wait up to 3 days and are processed once it is on again.
 
 ## Secrets and keys
 

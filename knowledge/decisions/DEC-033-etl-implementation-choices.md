@@ -109,6 +109,30 @@ requests per second for 60 seconds, 95% within 21 ms, none refused. With 1 CPU a
 the objective for its first two minutes. AC-006 was tried on the contract itself: `check-api.sh` refuses the
 removal of a required field of `orders` and accepts a new optional one.
 
+### PRD-019: stream processing
+
+| ID | Choice | Alternatives |
+|---|---|---|
+| 019-1 | A fourth container `etl-stream` runs Kafka Streams with its "exactly once" setting. Clean readers must read committed events only | A consumer with its own table of IDs in PostgreSQL, a transaction per event |
+| 019-2 | An ID counts per source, and is compared within one partition. An event keeps its partition because its key is its ordering value, or its ID when it has none. **If a sender uses one ID for events with different keys, both are kept** | Sorting the events by ID first, which loses their order |
+| 019-3 | The first event with an ID counts, even if a later one with this ID holds something else. An event without an ID is never dropped | Comparing the contents |
+| 019-4 | An event that is refused does not use up its ID, so a corrected one may carry it | New IDs for corrected events |
+| 019-5 | A reference dataset is an event dataset whose clean topic keeps the latest event of each key. The first is `devices`, for `device-readings`. The contract declares the enrichment, one per dataset | A table in PostgreSQL; an API for reference data |
+| 019-6 | An event whose reference is missing goes on without it and is counted | Holding it back, which holds up the events behind it; a dead letter |
+| 019-7 | Times are the fields with `format: date-time`, also in nested objects. One without an offset from UTC is refused | Reading it as UTC, which guesses |
+| 019-8 | The dead-letter topics have one partition, so an offset names a letter. Its headers never hold values of the event; the event itself is there unchanged, for 7 days | The place in the raw topic as name, which is gone after 3 days |
+| 019-9 | A replay goes through the raw topic again, so it is checked and enriched as any event, and comes after later events with its key. Each letter can be replayed once; one that fails again is a new letter | Writing the corrected event to the clean topic directly |
+| 019-10 | Operators may read dead letters with their contents, since they correct them | Administrators only |
+| 019-11 | The group `org.apache.kafka` joins the approved dependencies, for the library Kafka Streams, which has the version of the client that the service uses already | Apache Flink, a cluster of its own |
+| 019-12 | The native library of the state store (RocksDB) is part of the image, and the container does not start without it. By default it unpacks itself to `/tmp`, where our containers may not run anything | Allowing programs in `/tmp`; unpacking to the volume of the state |
+
+Measured for NFR-001 in the test suite on 2026-12-26: 1,000 events per second for 20 seconds, more than 95%
+clean within 5 seconds. Another test kills one of two instances while 20,000 events are processed: every event
+is clean once and in the order of its key, within 2 minutes. In a deployed stack the
+container was killed while 30,000 events arrived at 1,000 per second: 29 seconds later all were clean, each once
+and in order. **Not measured: restoring the IDs of a full day at
+1,000 events per second (86 million) from Kafka**, which a new instance without the volume has to do.
+
 ## Trade-offs
 
 Going on without asking finishes the milestones sooner; a choice the owner rejects later has to be

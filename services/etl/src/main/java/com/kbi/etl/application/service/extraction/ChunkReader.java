@@ -61,7 +61,8 @@ final class ChunkReader {
                 ports
                     .schemas()
                     .find(source.name(), extraction.progress().schemaVersion())
-                    .orElseThrow());
+                    .orElseThrow()
+                    .document());
     PartFile valid = new PartFile();
     PartFile rejected = new PartFile();
     ExtractionCursor high = before.high();

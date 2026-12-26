@@ -3,9 +3,10 @@ info:
   title: etl API
   version: 0.1.0
   description: 'The ETL service: which sources it reads (PRD-015), the schemas of their records (PRD-017)
-    the jobs that read them (PRD-016) and the events that it receives (PRD-018). Requests need an access
-    token from the single sign-on provider with a role of this service; senders of events sign them or
-    present their key instead. Each group of endpoints exists only while its feature flag is on.'
+    the jobs that read them (PRD-016), the events that it receives (PRD-018) and those that could not
+    be processed (PRD-019). Requests need an access token from the single sign-on provider with a role
+    of this service; senders of events sign them or present their key instead. Each group of endpoints
+    exists only while its feature flag is on.'
   contact:
     name: etl maintainers
     url: https://github.com/khoatx95/ksf
@@ -23,6 +24,8 @@ tags:
     description: Runs of jobs.
   - name: events
     description: Events that senders push.
+  - name: dead-letters
+    description: Events that could not be processed.
   - name: audit
     description: The audit trail.
 paths:
@@ -932,6 +935,150 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/dead-letters/{dataset}:
+    get:
+      tags:
+        - dead-letters
+      operationId: listDeadLetters
+      summary: List the dead letters of a dataset
+      description: Operators only; newest first. Letters are kept for 7 days.
+      parameters:
+        - name: dataset
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 63
+            pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+          description: Name of the dataset.
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Page size.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 600
+            pattern: '^[A-Za-z0-9_-]+$'
+          description: The nextCursor of the previous page.
+      responses:
+        '200':
+          description: List the dead letters of a dataset.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeadLetterPage'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/dead-letters/{dataset}/{offset}:
+    get:
+      tags:
+        - dead-letters
+      operationId: getDeadLetter
+      summary: Read a dead letter
+      description: Operators only; with the text of the event.
+      parameters:
+        - name: dataset
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 63
+            pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+          description: Name of the dataset.
+        - name: offset
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+          description: Place of the letter in the dead-letter topic.
+      responses:
+        '200':
+          description: Read a dead letter.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeadLetterDetails'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/dead-letters/{dataset}/replays:
+    post:
+      tags:
+        - dead-letters
+      operationId: replayDeadLetters
+      summary: Replay dead letters
+      description: 'Operators only. Sends each event through the processor again, corrected or as it was,
+        and records who did it. After 503 repeat the request: what was replayed is not replayed again.'
+      x-idempotency: natural-key
+      x-idempotency-reason: Each letter is replayed at most once; a repeated request reports ALREADY_REPLAYED.
+      parameters:
+        - name: dataset
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 63
+            pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+          description: Name of the dataset.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplayLetters'
+      responses:
+        '200':
+          description: Replay dead letters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReplayResult'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
 components:
   securitySchemes:
     singleSignOn:
@@ -1539,6 +1686,138 @@ components:
       description: One event; its fields are those of the schema of its dataset (asyncapi.yaml).
       properties: {}
       additionalProperties: true
+    DeadLetter:
+      type: object
+      description: An event that could not be processed, without its text.
+      required:
+        - offset
+        - failedAt
+        - code
+        - message
+        - sourcePartition
+        - sourceOffset
+        - schemaVersion
+      properties:
+        offset:
+          type: integer
+          format: int64
+        failedAt:
+          type: string
+          format: date-time
+          description: When it was set aside.
+        code:
+          type: string
+          description: The kind of failure, such as SCHEMA_VIOLATED.
+        message:
+          type: string
+          description: The broken rules and their places, never values.
+        sourcePartition:
+          type: integer
+          format: int32
+          description: Its partition in the raw topic.
+        sourceOffset:
+          type: integer
+          format: int64
+          description: Its offset there.
+        schemaVersion:
+          type: string
+          description: Version of the schema that it was checked against.
+        source:
+          type: string
+          description: Name of the source.
+        eventId:
+          type: string
+          description: ID that the sender gave it.
+        replayedAt:
+          type: string
+          format: date-time
+          description: Absent until it is replayed.
+        replayedBy:
+          type: string
+          description: Subject of the caller.
+    DeadLetterPage:
+      type: object
+      description: One page.
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/DeadLetter'
+        nextCursor:
+          type: string
+          description: Cursor of the next page; absent on the last.
+    DeadLetterDetails:
+      type: object
+      description: An event that could not be processed.
+      required:
+        - letter
+      properties:
+        letter:
+          $ref: '#/components/schemas/DeadLetter'
+        event:
+          type: string
+          description: Its text, unchanged; absent when it is no text.
+    LetterToReplay:
+      type: object
+      description: One dead letter.
+      required:
+        - offset
+      additionalProperties: false
+      properties:
+        offset:
+          type: integer
+          format: int64
+          minimum: 0
+        event:
+          type: object
+          additionalProperties: true
+          description: The corrected event; absent to replay the event as it was.
+    ReplayLetters:
+      type: object
+      description: The dead letters to replay.
+      required:
+        - letters
+      additionalProperties: false
+      properties:
+        letters:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/LetterToReplay'
+          minItems: 1
+    ReplayOutcome:
+      type: object
+      description: What became of one letter.
+      required:
+        - offset
+        - status
+      properties:
+        offset:
+          type: integer
+          format: int64
+        status:
+          type: string
+          enum:
+            - REPLAYED
+            - ALREADY_REPLAYED
+            - NOT_FOUND
+            - NOT_REPLAYABLE
+          description: NOT_REPLAYABLE when its source is unknown, or when it is no text and no corrected
+            event is given.
+    ReplayResult:
+      type: object
+      description: What became of each letter, in the order of the request.
+      required:
+        - outcomes
+      properties:
+        outcomes:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/ReplayOutcome'
     Problem:
       type: object
       description: RFC 9457 problem details.

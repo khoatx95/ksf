@@ -8,31 +8,33 @@ import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 /** Builds audit events and publishes the stored ones; shared by the services. */
-final class AuditTrail {
+public final class AuditTrail {
 
   private final AuditPorts ports;
 
-  AuditTrail(AuditPorts ports) {
+  /** Uses the ports of the trail. */
+  public AuditTrail(AuditPorts ports) {
     this.ports = ports;
   }
 
   /** The time of a change, at the precision the database keeps. */
-  Instant now() {
+  public Instant now() {
     return ports.clock().instant().truncatedTo(ChronoUnit.MICROS);
   }
 
-  AuditEvent event(String actor, AuditAction action, String target, Instant at) {
+  /** The event of a change; it still has to be stored. */
+  public AuditEvent event(String actor, AuditAction action, String target, Instant at) {
     return new AuditEvent(
         UUID.randomUUID(), actor, action, target, at, ports.traces().currentTraceId());
   }
 
   /** Writes a stored event to the log. */
-  void published(AuditEvent event) {
+  public void published(AuditEvent event) {
     ports.journal().published(event);
   }
 
   /** Stores and publishes the event of a change that has no store of its own. */
-  void record(String actor, AuditAction action, String target) {
+  public void record(String actor, AuditAction action, String target) {
     AuditEvent event = event(actor, action, target, now());
     ports.store().append(event);
     published(event);

@@ -10,8 +10,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.kbi.etl.adapter.out.contract.AsyncApiTopics;
 import com.kbi.etl.adapter.out.validation.JsonSchemaChecks;
 import com.kbi.etl.application.model.result.EventTopic;
-import com.kbi.etl.domain.model.SourceName;
-import com.kbi.etl.domain.model.SourceSchema;
 import com.kbi.etl.support.EventTest;
 import com.kbi.etl.support.KafkaBroker;
 import com.kbi.etl.support.SchemaRegistryServer;
@@ -225,12 +223,16 @@ class EventIngestionIT extends EventTest {
         json.valueToTree(new Yaml().<Object>load(contract("contract/asyncapi.yaml")))
             .requiredAt("/components/messages");
 
-    assertThat(topics.topics()).hasSize(3);
+    assertThat(topics.topics()).hasSize(12);
     for (EventTopic topic : topics.topics()) {
       String schema = SchemaRegistryServer.shared().latest(topic.name());
       assertThat(json.readTree(schema)).isEqualTo(json.readTree(topic.schema()));
       // The service registers at every start and every second here, but only changes add versions.
       assertThat(SchemaRegistryServer.shared().versions(topic.name())).isEqualTo(1);
+      if (topic.name().endsWith(".dlt")) {
+        // Its messages are events that broke a schema.
+        continue;
+      }
       JsonNode message =
           messages
               .valueStream()
@@ -238,13 +240,7 @@ class EventIngestionIT extends EventTest {
               .findFirst()
               .orElseThrow();
       String example = message.requiredAt("/examples/0/payload").toString();
-      assertThat(
-              new JsonSchemaChecks()
-                  .of(
-                      new SourceSchema(
-                          new SourceName("contract"), 1, schema, Instant.EPOCH, "contract"))
-                  .apply(example))
-          .isEmpty();
+      assertThat(new JsonSchemaChecks().of(schema).apply(example)).isEmpty();
     }
   }
 

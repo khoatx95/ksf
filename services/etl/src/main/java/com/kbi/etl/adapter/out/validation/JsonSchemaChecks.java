@@ -1,7 +1,6 @@
 package com.kbi.etl.adapter.out.validation;
 
 import com.kbi.etl.application.port.out.RecordChecks;
-import com.kbi.etl.domain.model.SourceSchema;
 import com.networknt.schema.Schema;
 import com.networknt.schema.SchemaLocation;
 import com.networknt.schema.SchemaRegistry;
@@ -58,8 +57,8 @@ public final class JsonSchemaChecks implements RecordChecks {
   }
 
   @Override
-  public Function<String, List<String>> of(SourceSchema schema) {
-    Schema compiled = registry().getSchema(json.readTree(schema.document()));
+  public Function<String, List<String>> of(String schema) {
+    Schema compiled = registry().getSchema(json.readTree(schema));
     return record ->
         compiled.validate(json.readTree(record)).stream()
             .limit(MAX_VIOLATIONS)

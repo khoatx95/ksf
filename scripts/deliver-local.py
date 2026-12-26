@@ -153,9 +153,10 @@ SERVICES = {
                     "ETL_VAULT_SECRET_ID": "password",
                     "ETL_LAKE_ACCESS_KEY": "password", "ETL_LAKE_SECRET_KEY": "password"},
         "settings": {"ETL_FEATURES_SOURCE_REGISTRY": "true", "ETL_FEATURES_ORCHESTRATOR": "true",
-                     "ETL_FEATURES_BATCH_EXTRACTION": "true", "ETL_FEATURES_EVENT_INGESTION": "true"},
+                     "ETL_FEATURES_BATCH_EXTRACTION": "true", "ETL_FEATURES_EVENT_INGESTION": "true",
+                     "ETL_FEATURES_STREAM_PROCESSING": "true"},
         # More containers of the same image, each with its own modules on (DEC-032 Q1).
-        "containers": ["etl-extractor", "etl-ingest"],
+        "containers": ["etl-extractor", "etl-ingest", "etl-stream"],
         # Object storage that is not backed up: the lake can be read again from its sources (DEC-033).
         "buckets": [{"container": "etl-lake", "bucket": "etl-lake"}],
         "sbom": "/app/META-INF/sbom/application.cdx.json",
@@ -174,8 +175,9 @@ SERVICES = {
                          # "<client>:<role>" is a role of a client, here of the service itself.
                          "clients": {"e2e-admin": ["etl-api:administrator"],
                                      "e2e-operator": ["etl-api:operator"], "e2e-user": ["etl-api:reader"]}},
-            # The events are taken by a container of their own, on a port of its own.
-            "modules": [{"container": "etl-ingest", "port": "28121", "paths": "^/v1/events/"}],
+            # Containers that answer some paths of the API, on ports of their own.
+            "modules": [{"container": "etl-ingest", "port": "28121", "paths": "^/v1/events/"},
+                        {"container": "etl-stream", "port": "28122", "paths": "^/v1/dead-letters/"}],
             # Credentials that the end-to-end tests need in the throwaway stack's Vault.
             "vault": {"container": "vault", "path": "etl/e2e/sender", "fields": ["signing_key", "key"]},
         },

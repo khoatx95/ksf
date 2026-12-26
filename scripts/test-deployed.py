@@ -34,11 +34,11 @@ Each service's "test" settings in SERVICES of scripts/deliver-local.py, all opti
 "checks" (SQL on the service's database that must give true once the stack runs),
 "dependencies" (services its stack also runs), "excluded" (Schemathesis options for operations the
 fuzzer must not call), "identity" (the Keycloak container, realm, audience and test callers with
-their roles, of the realm or as "<client>:<role>"; fuzzing and the scan sign in as the first caller), "modules" (containers that answer some paths of
-the API on a port of their own, given to the tests as <NAME>_E2E_<MODULE>_URL and fuzzed there),
-"vault" (random credentials written to the stack's Vault, given to the tests as
-<NAME>_E2E_SENDER_<FIELD>) and "previousRelease" (a path the previous release must answer with 200
-on the new schema; the readiness probe by default).
+their roles, of the realm or as "<client>:<role>"; fuzzing and the scan sign in as the first
+caller), "modules" (containers that answer some paths of the API on a port of their own, given to
+the tests as <NAME>_E2E_<MODULE>_URL and fuzzed there), "vault" (random credentials written to the
+stack's Vault, given to the tests as <NAME>_E2E_SENDER_<FIELD>) and "previousRelease" (a path the
+previous release must answer with 200 on the new schema; the readiness probe by default).
 
 Reports go to build/reports/deployed/. Exit codes: 0 every suite passed, 1 a suite failed,
 2 the stack could not start or a tool failed.
@@ -117,7 +117,8 @@ def zap_gate(report, exceptions, repo=REPO, out=print):
                 if (str(alert.get("pluginid")), instance.get("uri", "")) in accepted:
                     out(f"  APPROVED {alert.get('name')} {instance.get('uri')}")
                 else:
-                    blocking.append(f"{alert.get('name')} ({alert.get('pluginid')}) at {instance.get('uri')}")
+                    blocking.append(f"{alert.get('name')} ({alert.get('pluginid')}) at {instance.get('uri')}"
+                                    + (f", evidence: {instance['evidence']}" if instance.get("evidence") else ""))
     out("ZAP alerts: " + (", ".join(f"{risk} {count}" for risk, count in sorted(counts.items())) or "none")
         + ". Gate (DEC-013 K25 Q2): High fails; the rest is reported only.")
     return blocking

@@ -7,7 +7,8 @@ places in Vault and the audit trail
 after other jobs and on request ([PRD-016](../../docs/prd/PRD-016-etl-orchestrator.md)). The
 extractor reads REST and GraphQL sources into the lake
 ([PRD-017](../../docs/prd/PRD-017-etl-batch-extraction.md)), and events that senders push are kept in
-Kafka ([PRD-018](../../docs/prd/PRD-018-etl-event-ingestion.md)). Later milestones add modules.
+Kafka ([PRD-018](../../docs/prd/PRD-018-etl-event-ingestion.md)) and turned into clean events there
+([PRD-019](../../docs/prd/PRD-019-etl-stream-processing.md)). Later milestones add modules.
 
 The service is one build and one image; each container turns its own modules on with feature flags
 ([DEC-032](../../knowledge/decisions/DEC-032-etl-platform.md) Q1). The choices that the PRDs leave
@@ -21,6 +22,7 @@ open are in [DEC-033](../../knowledge/decisions/DEC-033-etl-implementation-choic
 | `orchestrator` | Jobs, schedules, runs and cursors, and the workers that run them | [016](../../docs/prd/PRD-016-etl-orchestrator.md) |
 | `batch-extraction` | Reads REST and GraphQL sources into the lake; needs `orchestrator`. On in the container `etl-extractor` | [017](../../docs/prd/PRD-017-etl-batch-extraction.md) |
 | `event-ingestion` | Takes webhooks, clickstream batches and MQTT messages into raw topics. On in the container `etl-ingest` | [018](../../docs/prd/PRD-018-etl-event-ingestion.md) |
+| `stream-processing` | Checks, deduplicates, enriches and normalizes raw events, and sets aside those that it cannot process. On in the container `etl-stream` | [019](../../docs/prd/PRD-019-etl-stream-processing.md) |
 
 ## Layout
 
@@ -32,14 +34,15 @@ Base package `com.kbi.etl`, one Maven module,
 | `domain.model`, `domain.exception` | Sources, jobs, runs and their state machine, cursors, allowed hosts, roles, audit events |
 | `application.port.in`, `application.service` | The use cases, each naming the role it needs; the workers and the runners, one per kind of job |
 | `application.service.extraction` | How a source is read, chunk by chunk |
-| `application.service.events` | Who may send events, and how they are stored; the topics of the contract |
+| `application.service.events` | Who may send events, and how they are stored; the topics of the contract; what makes an event clean, and the replay of dead letters |
 | `application.port.out`, `application.model` | What the use cases need and exchange |
 | `adapter.in.scheduling` | The planner's timer, the lease heartbeat and the worker threads |
 | `adapter.in.messaging` | One session with the broker of each MQTT source |
+| `adapter.in.streaming` | The topology of Kafka Streams with its state |
 | `adapter.in.web` | REST controllers, request and response types, error answers, the request limit |
 | `adapter.out.persistence` | The PostgreSQL stores, in plain SQL, and the lake over the S3 API |
 | `adapter.out.client` | Vault, name lookups, the sources that are pulled, and the schema registry |
-| `adapter.out.messaging` | The producer of the raw topics, and their creation |
+| `adapter.out.messaging` | The producer of the raw topics, the creation of all topics, and the reading of dead letters |
 | `adapter.out.contract` | The topics and schemas of [api/asyncapi.yaml](api/asyncapi.yaml) |
 | `adapter.out.json`, `.validation` | The documents of an extraction, the cutting of batches into events, and the check of records against JSON Schemas |
 | `adapter.out.limit` | The request rate of each sender |
@@ -127,10 +130,34 @@ An event is acknowledged only after all in-sync replicas of Kafka have it. Until
 The size and rate limits on events hold for each instance. Run one instance of `etl-ingest`: an MQTT broker
 keeps one session for each source.
 
+## How events become clean
+
+For each dataset the processor reads `etl.raw-<dataset>.v1` and writes each event to one of two topics:
+
+- `etl.clean-<dataset>.v1`: a CloudEvent whose `data` is the event, with every `date-time` of the schema in
+  UTC. Its `id` is that of the sender, its `subject` the key. Events with one key stay in order.
+- `etl.raw-<dataset>.v1.dlt`: the raw event, unchanged, with the error and its place in headers: `error-code`,
+  `error-message`, `source-topic`, `source-partition`, `source-offset`, `schema-version`.
+
+An event whose ID the source has sent in the last 24 hours is dropped, whatever it holds. Only clean events
+count, so a corrected event may use the ID of the one that was refused.
+
+**Read clean topics with `isolation.level=read_committed`.** Then a crash neither loses nor repeats an event:
+the event, its ID and its result are one transaction.
+
+A dataset can get a field from another one: `x-enrichment` at its clean channel in
+[api/asyncapi.yaml](api/asyncapi.yaml) names the reference dataset, the place of the key and the new field. A
+reference dataset is a dataset like others whose clean topic keeps the latest event of each key. An event
+whose reference has not arrived yet goes on without the field.
+
+`/v1/dead-letters/{dataset}` lists what was set aside. `POST …/replays` sends letters through the processor
+again, corrected or as they were; each letter once.
+
 ## API
 
-Contract: [api/openapi.yaml](api/openapi.yaml). In the local deployment `etl-ingest` answers `/v1/events/…`,
-at `http://127.0.0.1:18121`; `etl` answers the rest.
+Contract: [api/openapi.yaml](api/openapi.yaml). In the local deployment `etl-ingest` answers `/v1/events/…`
+at `http://127.0.0.1:18121`, `etl-stream` answers `/v1/dead-letters/…` at `http://127.0.0.1:18122`, and `etl`
+answers the rest.
 
 | Operation | Role |
 |---|---|
@@ -142,6 +169,7 @@ at `http://127.0.0.1:18121`; `etl` answers the rest.
 | `POST /v1/jobs/{name}/runs`, `PUT /v1/jobs/{name}/cursor`, `POST /v1/runs/{id}/stop`, `/restart`, `/abandon` | operator |
 | `PUT /v1/jobs/{name}` | administrator |
 | `POST /v1/events/…` | none: the signature or key of the source |
+| `GET /v1/dead-letters/{dataset}`, `…/{offset}`; `POST …/replays` | operator |
 
 - Callers present an access token of Keycloak for the audience `etl-api`. Its roles are those of the
   client `etl-api`; an administrator may do what an operator may, and an operator what a reader may.
@@ -170,7 +198,9 @@ Each setting is an environment variable too: `etl.vault.url` is `ETL_VAULT_URL`.
 | `extraction.chunk-size` | `32MB` | the text of a part before compression |
 | `extraction.retry-delay` | `1s` | the pause after the first failed request; it doubles |
 | `extraction.ssl-bundle` | none | a Spring SSL bundle with the certificates to trust in place of the public ones |
-| `ingestion.registry-url` | required with `event-ingestion` | the schema registry |
+| `streaming.state-directory`, `.threads` | a temporary directory, `2` | where the IDs of 24 hours are kept, and how many partitions are worked on at once |
+| `streaming.check-interval` | `5s` | how soon a processor that stopped is started anew |
+| `ingestion.registry-url` | required with `event-ingestion` or `stream-processing` | the schema registry |
 | `ingestion.replicas` | `1` | on how many brokers each topic is kept; one of them may be away |
 | `ingestion.topic-interval`, `.subscription-interval` | `30s`, `5s` | how often topics are compared with the contract, and MQTT sources looked for |
 | `ingestion.ssl-bundle` | none | as for `extraction`, for MQTT brokers |

@@ -1,6 +1,5 @@
 package com.kbi.etl.application.port.out;
 
-import com.kbi.etl.domain.model.SourceSchema;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
@@ -12,5 +11,5 @@ public interface RecordChecks {
   Optional<String> refusal(String schema);
 
   /** The check of one schema, which gives the violated rules of a record without its values. */
-  Function<String, List<String>> of(SourceSchema schema);
+  Function<String, List<String>> of(String schema);
 }

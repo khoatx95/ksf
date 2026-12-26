@@ -422,6 +422,9 @@ expect(deployed.zap_gate(zap_report(("10038", "CSP", "2", "http://demo:8080/")),
 blocking = deployed.zap_gate(zap_report(("40018", "SQL Injection", "3", "http://demo:8080/api/v1/users")), [],
                              out=quiet_out.append)
 expect(len(blocking) == 1 and "SQL Injection" in blocking[0], "High ZAP alerts fail")
+found = zap_report(("10062", "PII Disclosure", "3", "http://demo:8080/"))
+found["site"][0]["alerts"][0]["instances"][0]["evidence"] = "4111"
+expect(deployed.zap_gate(found, [], out=quiet_out.append)[0].endswith("evidence: 4111"), "a High alert shows its evidence")
 with tempfile.TemporaryDirectory(prefix="kbi zap ") as temporary:
     root = Path(temporary)
     entry = {"pluginId": "40018", "uri": "http://demo:8080/api/v1/users", "decision": "knowledge/decisions/DEC-999-zap.md",

@@ -18,7 +18,7 @@ class WebConfig {
   /** No request of the management API comes near this size. */
   private static final int MAX_REQUEST_BYTES = 128 * 1024;
 
-  /** One webhook or batch of events (PRD-018 NFR-003). */
+  /** One webhook, batch of events or corrected event (PRD-018 NFR-003). */
   private static final int MAX_EVENT_BYTES = 1024 * 1024;
 
   @Bean
@@ -53,6 +53,7 @@ class WebConfig {
         new RequestSizeLimitFilter(
             request ->
                 request.getRequestURI().startsWith("/v1/events/")
+                        || request.getRequestURI().startsWith("/v1/dead-letters/")
                     ? MAX_EVENT_BYTES
                     : MAX_REQUEST_BYTES,
             writer));
