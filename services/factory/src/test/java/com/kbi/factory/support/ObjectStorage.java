@@ -37,6 +37,7 @@ public final class ObjectStorage {
   private static @Nullable ObjectStorage shared;
 
   private final GenericContainer<?> container;
+  private final StallableRelay relay;
 
   private ObjectStorage() {
     String identities =
@@ -54,13 +55,14 @@ public final class ObjectStorage {
             .withExposedPorts(S3_PORT)
             .waitingFor(Wait.forHttp("/healthz").forPort(S3_PORT));
     container.start();
+    relay = new StallableRelay(container.getHost(), container.getMappedPort(S3_PORT));
     await().atMost(Duration.ofSeconds(60)).until(this::createsBucket);
     // The bucket exists before the storage has a volume for it: the first writes may fail.
     await().atMost(Duration.ofSeconds(60)).ignoreExceptions().until(this::takesWrites);
   }
 
   private String endpoint() {
-    return "http://" + container.getHost() + ":" + container.getMappedPort(S3_PORT);
+    return "http://localhost:" + relay.port();
   }
 
   /** The storage shared by the tests of one JVM; started on first use. */
@@ -78,14 +80,17 @@ public final class ObjectStorage {
     registry.add("factory.storage.secret-key", () -> SECRET_KEY);
   }
 
-  /** Freezes the storage: it accepts connections and answers nothing. */
+  /**
+   * Cuts the storage off: connections are accepted and nothing is answered. The engine itself is
+   * not frozen: all tests share it, and reads have failed after it was.
+   */
   public void pause() {
-    container.getDockerClient().pauseContainerCmd(container.getContainerId()).exec();
+    relay.pause();
   }
 
-  /** Lets a paused storage answer again. */
+  /** Lets the storage answer again, at once. */
   public void unpause() {
-    container.getDockerClient().unpauseContainerCmd(container.getContainerId()).exec();
+    relay.unpause();
   }
 
   /** Writes and removes one object, as the application would. */

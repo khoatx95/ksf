@@ -4,7 +4,11 @@ Each application, with its responsibility:
 
 | Application | Responsibility |
 |---|---|
-| [factory](factory/README.md) | Projects, members, roles and the audit trail of the AI Software Factory |
+| [factory](factory/README.md) | The control plane of the AI Software Factory: projects, runs, agent access, approvals and publishing |
+| [sandbox-runner](sandbox-runner/README.md) | Builds, tests and scans the code that agents submit, in sandboxes; the only service that reaches the Docker socket |
+
+To take a first product from an input to a merged pull request, follow
+[First real run](factory/FIRST-RUN.md).
 
 Place each application in `services/<application-name>/`. An application may
 contain multiple modules. Java production code belongs in `src/main/java/`
