@@ -128,14 +128,15 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-          cache-dependency-path: services/*/pom.xml
+          cache-dependency-path: services/**/pom.xml
       # Trivy reads POMs from ~/.m2 first; resolving them here keeps it from fetching each one from
       # Maven Central, which answers a burst of requests with 429 and fails the scan.
       - name: Resolve service dependencies into the local Maven repository
         run: |
-          for pom in services/*/pom.xml; do
-            [[ -f "$pom" ]] || continue
-            (cd "$(dirname "$pom")" && ./mvnw --batch-mode --quiet dependency:resolve)
+          # A service can hold further builds, such as the image of Kafka Connect.
+          find services -name pom.xml -not -path '*/target/*' | while read -r pom; do
+            mvnw="$PWD/$(cut -d/ -f1,2 <<< "$pom")/mvnw"
+            (cd "$(dirname "$pom")" && "$mvnw" --batch-mode --quiet dependency:resolve < /dev/null)
           done
       - name: Verify runner behavior
         run: python3 scripts/verification_mode.py run --name "Verify runner behavior" -- python3 scripts/test-dependencies.py
