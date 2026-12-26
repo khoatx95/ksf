@@ -76,7 +76,9 @@ class WarehouseConfig {
             "etl_dbt",
             passwords.dbt(),
             "etl_reader",
-            passwords.reader()));
+            passwords.reader(),
+            "etl_api",
+            passwords.api()));
     HikariConfig config = new HikariConfig();
     config.setPoolName("warehouse");
     config.setJdbcUrl(properties.url());

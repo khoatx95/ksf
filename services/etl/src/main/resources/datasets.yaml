@@ -1,0 +1,60 @@
+# What the data API publishes (PRD-024). A dataset is a mart or a gold table that the warehouse has; a client
+# reads it with the scope "dataset:<name>". A column that is RESTRICTED here is left out unless the token has
+# "dataset:<name>:restricted" as well. The key tells the rows apart and gives their order, and needs an index
+# in the warehouse. A client can filter by the columns under "filters" only.
+# A dataset or column that is new here needs its place in api/openapi.yaml and api/schema.graphqls as well; the
+# tests compare them.
+datasets:
+  orders-by-day:
+    mart: orders_by_day
+    description: How many orders were changed last on a day (UTC), and their total, by status and currency.
+    key: [changed_on, order_status, currency_code]
+    filters: [changed_on, order_status, currency_code]
+    columns:
+      changed_on: {type: DATE, description: Day of the latest change of the orders.}
+      order_status: {type: STRING, description: "State of the orders, such as PAID."}
+      currency_code: {type: STRING, description: Currency of the total as ISO 4217.}
+      order_count: {type: BIGINT, description: Number of orders.}
+      amount_cents: {type: BIGINT, description: Total of the orders in hundredths of the currency.}
+
+  order-deliveries:
+    mart: order_deliveries
+    description: Each order that changed in the last 30 days, with how much of it was delivered.
+    key: [order_id]
+    filters: [order_id, order_status, currency_code]
+    columns:
+      order_id: {type: STRING, description: Number of the order in the shop.}
+      order_status: {type: STRING, description: "State of the order, such as PAID."}
+      amount_cents: {type: BIGINT, description: Total of the order in hundredths of the currency.}
+      currency_code: {type: STRING, description: Currency of the total as ISO 4217.}
+      order_changed_at: {type: TIMESTAMP, description: When the order changed last.}
+      shipment_count: {type: BIGINT, description: Number of its shipments.}
+      delivered_count: {type: BIGINT, description: Number of its shipments that were delivered.}
+      shipment_changed_at:
+        type: TIMESTAMP
+        description: When a shipment of it changed last; empty without one.
+
+  customer-changes:
+    mart: customer_changes
+    description: The changes of customers in the last 30 days.
+    key: [customer_id, change_id]
+    filters: [customer_id, is_deleted]
+    columns:
+      customer_id: {type: BIGINT, description: Key of the customer in the shop.}
+      changed_at: {type: TIMESTAMP, description: When the shop changed the row.}
+      change_id: {type: STRING, description: Tells apart changes at the same time.}
+      is_deleted: {type: BOOLEAN, description: Whether the row was deleted; the other columns are empty then.}
+      customer_name: {type: STRING, description: Name of the customer., classification: RESTRICTED}
+      city_name: {type: STRING, description: City where the customer lives.}
+
+  order-totals:
+    gold: order-totals
+    description: The gold table behind orders-by-day, as soon as the lake has it.
+    key: [changed_on, status, currency]
+    filters: [changed_on, status, currency]
+    columns:
+      changed_on: {type: DATE, description: Day of the latest change of the orders.}
+      status: {type: STRING, description: "State of the orders, such as PAID."}
+      currency: {type: STRING, description: Currency of the total as ISO 4217.}
+      orders: {type: BIGINT, description: Number of orders.}
+      amount_cents: {type: BIGINT, description: Total of the orders in hundredths of the currency.}

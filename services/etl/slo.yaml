@@ -46,3 +46,44 @@ slos:
       ticket_alert:
         labels:
           severity: ticket
+  # The data API by itself: the requests of the other modules are many more and would hide it (PRD-024 NFR-001).
+  - name: data-api-availability
+    objective: 99.5
+    description: 99.5% of requests to the data API are answered without a server error over 30 days.
+    sli:
+      events:
+        error_query: >-
+          sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*",status=~"5.."}[{{.window}}]))
+          or vector(0)
+        total_query: >-
+          sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*"}[{{.window}}]))
+    alerting:
+      name: EtlDataApiAvailability
+      annotations:
+        summary: the data API of etl answers too many requests with a server error
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket
+  - name: data-api-latency
+    objective: 95
+    description: 95% of requests to the data API are answered within 500 ms over 30 days.
+    sli:
+      events:
+        error_query: >-
+          sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*"}[{{.window}}]))
+          - sum(rate(http_server_requests_milliseconds_bucket{job="kbi/etl",uri=~"/v1/(datasets|graphql).*",le=~"500|500[.]0"}[{{.window}}]))
+        total_query: >-
+          sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*"}[{{.window}}]))
+    alerting:
+      name: EtlDataApiLatency
+      annotations:
+        summary: the data API of etl answers too many requests slower than 500 ms
+      page_alert:
+        labels:
+          severity: page
+      ticket_alert:
+        labels:
+          severity: ticket

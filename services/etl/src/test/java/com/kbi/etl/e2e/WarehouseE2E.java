@@ -15,6 +15,11 @@ class WarehouseE2E {
   @Test
   @DisplayName("PRD-022: the job loads the gold tables, builds the marts and passes their tests")
   void buildsMarts() {
+    build();
+  }
+
+  /** Has the marts built and waits until they are there. */
+  static void build() {
     String job = Stack.setting("BASE_URL") + "/v1/jobs/build-marts";
     Stack.as(Stack.token("ADMIN"))
         .contentType(ContentType.JSON)

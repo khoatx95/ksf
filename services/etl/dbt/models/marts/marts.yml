@@ -1,10 +1,13 @@
 # The tables for readers. Each one needs an owner, a limit for its age in hours, a test that its rows are
 # unique, and a description for each column; the tests of services/etl refuse one without them (FR-005).
+# The data API reads a mart in pages by its key (PRD-024), which needs an index.
 version: 2
 models:
   - name: orders_by_day
     description: How many orders were changed last on a day (UTC), and their total, by status and currency.
-    config: {meta: {owner: "@khoatx95", refreshed_within_hours: 3}}
+    config:
+      meta: {owner: "@khoatx95", refreshed_within_hours: 3}
+      indexes: [{columns: [changed_on, order_status, currency_code]}]
     data_tests:
       - unique_together: {arguments: {columns: [changed_on, order_status, currency_code]}}
     columns:
@@ -16,7 +19,9 @@ models:
 
   - name: order_deliveries
     description: Each order that changed in the last 30 days, with how much of it was delivered.
-    config: {meta: {owner: "@khoatx95", refreshed_within_hours: 3}}
+    config:
+      meta: {owner: "@khoatx95", refreshed_within_hours: 3}
+      indexes: [{columns: [order_id]}]
     columns:
       - {name: order_id, description: Number of the order in the shop., data_tests: [not_null, unique]}
       - {name: order_status, description: "State of the order, such as PAID."}
@@ -29,13 +34,15 @@ models:
 
   - name: customer_changes
     description: The changes of customers in the last 30 days.
-    config: {meta: {owner: "@khoatx95", refreshed_within_hours: 3}}
+    config:
+      meta: {owner: "@khoatx95", refreshed_within_hours: 3}
+      indexes: [{columns: [customer_id, change_id]}]
     data_tests:
       - unique_together: {arguments: {columns: [customer_id, change_id]}}
     columns:
       - {name: customer_id, description: Key of the customer in the shop., data_tests: [not_null]}
       - {name: changed_at, description: When the shop changed the row.}
-      - {name: change_id, description: Tells apart changes at the same time.}
+      - {name: change_id, description: Tells apart changes at the same time., data_tests: [not_null]}
       - {name: is_deleted, description: Whether the row was deleted; the other columns are empty then.}
       - name: customer_name
         description: Name of the customer.

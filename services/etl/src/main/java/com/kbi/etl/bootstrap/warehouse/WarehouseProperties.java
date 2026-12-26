@@ -35,7 +35,8 @@ public record WarehouseProperties(
       @NotBlank String owner,
       @NotBlank String sink,
       @NotBlank String dbt,
-      @NotBlank String reader) {
+      @NotBlank String reader,
+      @NotBlank String api) {
 
     /** Leaves the passwords out. */
     @Override

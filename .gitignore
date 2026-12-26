@@ -8,6 +8,7 @@ __pycache__/
 /.schemathesis/
 /tools/spectral/node_modules/
 /tools/asyncapi-diff/node_modules/
+/tools/graphql-diff/node_modules/
 /tools/prd/node_modules/
 # Local, uncommitted application at the repository root; src/main/resources holds local credentials.
 /src/

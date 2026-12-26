@@ -760,6 +760,7 @@ services:
       ETL_WAREHOUSE_PASSWORDS_SINK: ${ETL_WAREHOUSE_SINK_PASSWORD}
       ETL_WAREHOUSE_PASSWORDS_DBT: ${ETL_WAREHOUSE_DBT_PASSWORD}
       ETL_WAREHOUSE_PASSWORDS_READER: ${ETL_WAREHOUSE_READER_PASSWORD}
+      ETL_WAREHOUSE_PASSWORDS_API: ${ETL_WAREHOUSE_API_PASSWORD}
       ETL_WAREHOUSE_DBT_URL: http://etl-dbt:8080
       ETL_WAREHOUSE_DBT_PASSWORD: ${ETL_DBT_PASSWORD}
       OTEL_RESOURCE_ATTRIBUTES: service.instance.id=etl-transform
@@ -806,6 +807,49 @@ services:
       - etl-data
       - etl-objects
       - events
+      - etl-marts
+
+  # Published marts and gold tables for other applications (PRD-024): /v1/datasets and /v1/graphql.
+  etl-data-api:
+    image: ${ETL_IMAGE}
+    environment:
+      <<: *etl-environment
+      ETL_FEATURES_SOURCE_REGISTRY: "false"
+      ETL_FEATURES_ORCHESTRATOR: "false"
+      ETL_FEATURES_DATA_API: ${ETL_FEATURES_DATA_API:-false}
+      ETL_DATA_API_URL: jdbc:postgresql://etl-warehouse:5432/warehouse
+      ETL_DATA_API_PASSWORD: ${ETL_WAREHOUSE_API_PASSWORD}
+      OTEL_RESOURCE_ATTRIBUTES: service.instance.id=etl-data-api
+    ports:
+      - "127.0.0.1:${ETL_DATA_API_PORT:-18124}:8080"
+    depends_on:
+      # Which makes the role of this container in the warehouse.
+      etl-transform:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "/opt/java/bin/java", "-XX:TieredStopAtLevel=1", "-cp", "/probe", "HealthProbe",
+             "http://127.0.0.1:8080/actuator/health/readiness"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "1"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - services
+      - etl-data
       - etl-marts
 
   # Spark in one process (PRD-021 FR-006), an image of its own from services/etl/spark. Whoever knows

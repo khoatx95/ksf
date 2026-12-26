@@ -779,6 +779,12 @@
           "rule": "backward-compatibility",
           "gate": true,
           "check": "scripts/check-api.sh"
+        },
+        {
+          "tool": "graphql-diff",
+          "rule": "backward-compatibility",
+          "gate": true,
+          "check": "scripts/check-api.sh"
         }
       ],
       "manualReview": "The version resolution convention, URI or header (STC-004), is not decided."

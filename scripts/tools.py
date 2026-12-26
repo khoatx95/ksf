@@ -121,6 +121,7 @@ def python_tool(name):
 NPM_TOOLS = {
     "spectral": ("tools/spectral", "node_modules/.bin/spectral"),
     "asyncapi-diff": ("tools/asyncapi-diff", "diff.cjs"),
+    "graphql-diff": ("tools/graphql-diff", "diff.cjs"),
     "prd-validate": ("tools/prd", "validate.mjs"),
     "markdownlint-cli2": ("tools/prd", "node_modules/.bin/markdownlint-cli2"),
     "cspell": ("tools/prd", "node_modules/.bin/cspell"),

@@ -5,6 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.kbi.etl.adapter.out.contract.YamlPublishedCatalog;
+import com.kbi.etl.adapter.out.persistence.PostgresPublishedRows;
+import com.kbi.etl.application.model.query.RowQuery;
+import com.kbi.etl.application.model.result.PublishedColumn;
+import com.kbi.etl.application.model.result.PublishedDataset;
 import com.kbi.etl.application.service.ports.LakehousePorts;
 import com.kbi.etl.domain.model.Layer;
 import com.kbi.etl.domain.model.TableName;
@@ -17,9 +22,11 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.CleanupMode;
@@ -27,6 +34,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
@@ -253,6 +261,42 @@ class WarehouseIT extends StreamTest {
             MartWarehouse.UncheckedSqlException.class,
             // A reader's transactions are read-only before its rights matter.
             e -> assertThat(e.state()).isIn("42501", "25006"));
+  }
+
+  /**
+   * Kafka and dbt decide the types of the marts, so only built ones tell whether they are right.
+   */
+  @Test
+  @DisplayName("PRD-024 FR-003: the data API can filter and page each published mart")
+  void servesMarts() throws Exception {
+    built();
+    PostgresPublishedRows rows = new PostgresPublishedRows(WAREHOUSE.source("etl_api"));
+
+    for (PublishedDataset dataset :
+        new YamlPublishedCatalog(new ClassPathResource("datasets.yaml"), json).datasets()) {
+      if (!dataset.isGold()) {
+        Map<PublishedColumn, Object> filters =
+            dataset.columns().stream()
+                .filter(PublishedColumn::isFilter)
+                .collect(Collectors.toMap(column -> column, WarehouseIT::value));
+        List<Object> after = dataset.key().stream().map(WarehouseIT::value).toList();
+
+        assertThat(rows.read(new RowQuery(dataset, filters, after, 2)))
+            .as(dataset.name().value())
+            .isEmpty();
+        rows.read(new RowQuery(dataset, Map.of(), List.of(), 2));
+      }
+    }
+  }
+
+  private static Object value(PublishedColumn column) {
+    return switch (column.type().name()) {
+      case "BIGINT" -> 7L;
+      case "BOOLEAN" -> true;
+      case "DATE" -> LocalDate.EPOCH;
+      case "TIMESTAMP" -> Instant.EPOCH;
+      default -> "none";
+    };
   }
 
   @Test

@@ -72,6 +72,7 @@ written to a file or put on a command line.
 | etl-stream | `http://127.0.0.1:18122` | The container of etl that cleans events and answers `/v1/dead-letters/…`; volume `kbi-local_etl-stream-data`; the throwaway test stack publishes it on `127.0.0.1:28122` |
 | etl-connect | none | Kafka Connect with the reviewed connectors of etl, an image of its own from `services/etl/connect`; its API is open to `etl-ingest` only, on the network `etl-capture` |
 | etl-transform | `http://127.0.0.1:18123` | The container of etl that fills the lake and its tables and answers `/v1/tables/…`, `/v1/quality-results` and `/v1/erasures`; volume `kbi-local_etl-transform-data`, empty between runs; the throwaway test stack publishes it on `127.0.0.1:28123` |
+| etl-data-api | `http://127.0.0.1:18124` | The container of etl that answers applications (`/v1/datasets/…`, `/v1/graphql`) from the marts; the throwaway test stack publishes it on `127.0.0.1:28124` |
 | etl-spark | none | Spark in one process for the datasets that `etl.lakehouse.engines` gives it, an image of its own from `services/etl/spark`; volume `kbi-local_etl-spark-data`, empty between jobs |
 | etl-warehouse | none | PostgreSQL with the marts of etl, on the network `etl-marts`; volume `kbi-local_etl-warehouse-data`, not backed up ([DEC-033](../../knowledge/decisions/DEC-033-etl-implementation-choices.md) 022-11) |
 | etl-dbt | none | dbt, which `etl-transform` asks to build the marts, an image of its own from `services/etl/dbt`; no data |

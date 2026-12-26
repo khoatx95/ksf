@@ -239,6 +239,28 @@ the person sends them again. An erasure reads every file of the tables concerned
 the volumes of DEC-031**. Of the conditions of AC-002, a failed job is followed to the mailbox in the deployed stack;
 the others are tested up to their gauge, and from the gauge to the alert and its end.
 
+### PRD-024: data API
+
+| ID | Choice | Alternatives |
+|---|---|---|
+| 024-1 | The API reads the marts where dbt publishes them. DEC-030 Q1 A describes PostgreSQL copies of marts for services; since the marts are in PostgreSQL already (022-1), there is no second copy | A copy in a further database, which would be older and need its own deletion |
+| 024-2 | One file, `datasets.yaml`, says what is published, and one program serves all of it, with a path of its own in the contract for each dataset. Tests compare the file with the marts, the gold tables and both contracts | A controller and classes for each dataset |
+| 024-3 | A role `etl_api` of the warehouse reads marts and copies of gold tables and nothing else. The service itself decides which client sees which dataset | A database role for each client |
+| 024-4 | Scopes are named `dataset:<name>` and `dataset:<name>:restricted`. The owner adds them to a client in Keycloak | Roles, which are for people here |
+| 024-5 | GraphQL has a schema for each set of rights, so a hidden dataset or field is unknown in every answer, suggestions and introspection included | One schema that answers "forbidden", which tells that the field exists |
+| 024-6 | The limit of 8 levels also holds for introspection. The usual query of GraphQL tools has more, so they need the file `schema.graphqls` | An exception for introspection |
+| 024-7 | The cost of a query is the size of its pages times the fields, at most 2,000 | Counting time, which is known only afterwards |
+| 024-8 | A refused GraphQL query gets HTTP 200 with `errors`; a warehouse that does not answer gives 503 in both APIs | Other statuses for GraphQL, which its clients seldom read |
+| 024-9 | Filters compare for equality only, on columns that the file names, and never on a restricted one | Ranges and sorting, when a client needs them |
+| 024-10 | The limit of 600 requests counts calendar minutes for each client, in the memory of the one container | Counting in a shared store, once there are more containers |
+| 024-11 | A query in the warehouse is stopped after 2 seconds, and the client gets 503 | A longer wait, which keeps connections busy |
+| 024-12 | The gate for contracts compares GraphQL schemas too, with graphql-js; a removed field fails | graphql-inspector, a larger package around the same comparison |
+| 024-13 | The data API has SLOs of its own, 99.5% without errors and 95% within 500 ms, because the many events of senders would hide it in those of the service | Only the SLOs of the service |
+| 024-14 | GraphQL Java alone runs the queries, in the version that Spring Boot names; it is a new approved group of dependencies | Spring for GraphQL, which has one schema for all clients (024-5) |
+
+NFR-001 (500 ms) holds in the test that reads 1,000 records in 10 pages; **it has not been measured with the volumes
+of DEC-031** or with many clients at once.
+
 ## Trade-offs
 
 Going on without asking finishes the milestones sooner; a choice the owner rejects later has to be

@@ -21,6 +21,7 @@ This prints the path to the executable or jar, and installs the tool on first us
 | Semgrep | 1.187.0 | Docker image, pinned by digest | Image index digest. Semgrep stopped publishing Intel macOS binaries with 1.183.0, so the image gives every platform the same binary |
 | Spectral | 6.17.1 | npm, via [tools/spectral](../../tools/spectral/package.json) | `package-lock.json` integrity hashes (`npm ci`) |
 | @asyncapi/diff | 0.6.1 (with js-yaml 5.5.0) | npm, via [tools/asyncapi-diff](../../tools/asyncapi-diff/package.json); `python3 scripts/tools.py path asyncapi-diff` prints its `diff.cjs` | `package-lock.json` integrity hashes (`npm ci`) |
+| graphql | 17.1.0 | npm, via [tools/graphql-diff](../../tools/graphql-diff/package.json); `python3 scripts/tools.py path graphql-diff` prints its `diff.cjs` | `package-lock.json` integrity hashes (`npm ci`) |
 | check-jsonschema | 0.40.0 | pip, into its own virtual environment ([tools/python](../../tools/python/check-jsonschema.txt)) | Top-level version pinned. Its transitive dependencies are resolved by pip and not hash-pinned |
 | PMD | 7.30.0 | Installed by its own runner, `scripts/pmd.sh` | Pinned SHA-256 in that script |
 | Cosign | 3.1.6 | Binary per platform from GitHub releases | `cosign_checksums.txt` of the release, recorded on 2026-12-05 |

@@ -1,5 +1,6 @@
 package com.kbi.etl.adapter.in.web.error;
 
+import com.kbi.etl.domain.exception.DataUnavailableException;
 import com.kbi.etl.domain.exception.EventsNotStoredException;
 import com.kbi.etl.domain.exception.EventsUnavailableException;
 import com.kbi.etl.domain.exception.RateLimitedException;
@@ -16,7 +17,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-/** Answers when events are not taken or cannot be read (PRD-018, PRD-019). */
+/**
+ * Answers when events are not taken or cannot be read (PRD-018, PRD-019), nor published data
+ * (PRD-024).
+ */
 @RestControllerAdvice
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class EventExceptionHandler {
@@ -58,6 +62,18 @@ public class EventExceptionHandler {
             Problems.of(
                 HttpStatus.SERVICE_UNAVAILABLE,
                 "EVENTS_UNAVAILABLE",
+                String.valueOf(failure.getMessage())));
+  }
+
+  @ExceptionHandler(DataUnavailableException.class)
+  ResponseEntity<ProblemDetail> dataUnavailable(DataUnavailableException failure) {
+    LOG.warn("Published data cannot be read", failure);
+    return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+        .header(HttpHeaders.RETRY_AFTER, RETRY_AFTER_SECONDS)
+        .body(
+            Problems.of(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "DATA_UNAVAILABLE",
                 String.valueOf(failure.getMessage())));
   }
 

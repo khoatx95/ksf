@@ -1,0 +1,202 @@
+# The graph of the data API (PRD-024). A client sees only the datasets and fields that its scopes include.
+"The changes of customers in the last 30 days."
+type CustomerChanges {
+  "Tells apart changes at the same time."
+  changeId: String!
+  "When the shop changed the row."
+  changedAt: DateTime
+  "City where the customer lives."
+  cityName: String
+  "Key of the customer in the shop."
+  customerId: Long!
+  "Name of the customer."
+  customerName: String
+  "Whether the row was deleted; the other columns are empty then."
+  isDeleted: Boolean
+}
+
+"Some of the records."
+type CustomerChangesPage {
+  "The records."
+  items: [CustomerChanges!]!
+  "The cursor of the next page; none on the last."
+  nextCursor: String
+  "When the data was last refreshed."
+  refreshedAt: DateTime!
+}
+
+"A published dataset."
+type Dataset {
+  "What it holds."
+  description: String!
+  "Its name."
+  name: String!
+  "When its data was last refreshed."
+  refreshedAt: DateTime
+}
+
+"Each order that changed in the last 30 days, with how much of it was delivered."
+type OrderDeliveries {
+  "Total of the order in hundredths of the currency."
+  amountCents: Long
+  "Currency of the total as ISO 4217."
+  currencyCode: String
+  "Number of its shipments that were delivered."
+  deliveredCount: Long
+  "When the order changed last."
+  orderChangedAt: DateTime
+  "Number of the order in the shop."
+  orderId: String!
+  "State of the order, such as PAID."
+  orderStatus: String
+  "When a shipment of it changed last; empty without one."
+  shipmentChangedAt: DateTime
+  "Number of its shipments."
+  shipmentCount: Long
+}
+
+"Some of the records."
+type OrderDeliveriesPage {
+  "The records."
+  items: [OrderDeliveries!]!
+  "The cursor of the next page; none on the last."
+  nextCursor: String
+  "When the data was last refreshed."
+  refreshedAt: DateTime!
+}
+
+"The gold table behind orders-by-day, as soon as the lake has it."
+type OrderTotals {
+  "Total of the orders in hundredths of the currency."
+  amountCents: Long
+  "Day of the latest change of the orders."
+  changedOn: Date!
+  "Currency of the total as ISO 4217."
+  currency: String!
+  "Number of orders."
+  orders: Long
+  "State of the orders, such as PAID."
+  status: String!
+}
+
+"Some of the records."
+type OrderTotalsPage {
+  "The records."
+  items: [OrderTotals!]!
+  "The cursor of the next page; none on the last."
+  nextCursor: String
+  "When the data was last refreshed."
+  refreshedAt: DateTime!
+}
+
+"How many orders were changed last on a day (UTC), and their total, by status and currency."
+type OrdersByDay {
+  "Total of the orders in hundredths of the currency."
+  amountCents: Long
+  "Day of the latest change of the orders."
+  changedOn: Date!
+  "Currency of the total as ISO 4217."
+  currencyCode: String!
+  "Number of orders."
+  orderCount: Long
+  "State of the orders, such as PAID."
+  orderStatus: String!
+}
+
+"Some of the records."
+type OrdersByDayPage {
+  "The records."
+  items: [OrdersByDay!]!
+  "The cursor of the next page; none on the last."
+  nextCursor: String
+  "When the data was last refreshed."
+  refreshedAt: DateTime!
+}
+
+type Query {
+  "The changes of customers in the last 30 days."
+  customerChanges(
+    "The nextCursor of the page before."
+    cursor: String,
+    "Which records."
+    filter: CustomerChangesFilter,
+    "How many records at most, up to 100."
+    limit: Int = 20
+  ): CustomerChangesPage
+  "The datasets that the client may read."
+  datasets: [Dataset!]!
+  "Each order that changed in the last 30 days, with how much of it was delivered."
+  orderDeliveries(
+    "The nextCursor of the page before."
+    cursor: String,
+    "Which records."
+    filter: OrderDeliveriesFilter,
+    "How many records at most, up to 100."
+    limit: Int = 20
+  ): OrderDeliveriesPage
+  "The gold table behind orders-by-day, as soon as the lake has it."
+  orderTotals(
+    "The nextCursor of the page before."
+    cursor: String,
+    "Which records."
+    filter: OrderTotalsFilter,
+    "How many records at most, up to 100."
+    limit: Int = 20
+  ): OrderTotalsPage
+  "How many orders were changed last on a day (UTC), and their total, by status and currency."
+  ordersByDay(
+    "The nextCursor of the page before."
+    cursor: String,
+    "Which records."
+    filter: OrdersByDayFilter,
+    "How many records at most, up to 100."
+    limit: Int = 20
+  ): OrdersByDayPage
+}
+
+"A day as ISO 8601, such as 2026-01-31."
+scalar Date
+
+"A point in time as RFC 3339, in UTC."
+scalar DateTime
+
+"A whole number of up to 64 bits."
+scalar Long
+
+"The records that have all of these values."
+input CustomerChangesFilter {
+  "Key of the customer in the shop."
+  customerId: Long
+  "Whether the row was deleted; the other columns are empty then."
+  isDeleted: Boolean
+}
+
+"The records that have all of these values."
+input OrderDeliveriesFilter {
+  "Currency of the total as ISO 4217."
+  currencyCode: String
+  "Number of the order in the shop."
+  orderId: String
+  "State of the order, such as PAID."
+  orderStatus: String
+}
+
+"The records that have all of these values."
+input OrderTotalsFilter {
+  "Day of the latest change of the orders."
+  changedOn: Date
+  "Currency of the total as ISO 4217."
+  currency: String
+  "State of the orders, such as PAID."
+  status: String
+}
+
+"The records that have all of these values."
+input OrdersByDayFilter {
+  "Day of the latest change of the orders."
+  changedOn: Date
+  "Currency of the total as ISO 4217."
+  currencyCode: String
+  "State of the orders, such as PAID."
+  orderStatus: String
+}

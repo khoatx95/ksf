@@ -309,7 +309,7 @@ def service_facts(directory, catalog=None):
     contracts = []
     for relative in files:
         if contracts_module.is_candidate(relative.as_posix()):
-            kind = contracts_module.kind((directory / relative).read_bytes())
+            kind = contracts_module.kind(relative, (directory / relative).read_bytes())
             if kind:
                 contracts.append({"path": relative.as_posix(), "kind": kind})
     sources = [("/" + f.as_posix()).split("/src/main/java/", 1)[1] for f in files

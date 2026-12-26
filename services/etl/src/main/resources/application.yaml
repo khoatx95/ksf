@@ -106,6 +106,8 @@ etl:
     warehouse: false
     # Off: the quality rules only report, nothing is held back or deleted (PRD-023).
     data-quality: false
+    # Published marts and gold tables for other applications (PRD-024).
+    data-api: false
   sources:
     # The hosts that sources may use (PRD-015 FR-005): ETL_SOURCES_ALLOWED_HOSTS, a comma-separated
     # list of names or *.example.com. An exact name may lead to a private address; a wildcard not.
@@ -191,3 +193,12 @@ etl:
     mount: secret
     # A credential rotated in Vault is in use within this time (PRD-015 NFR-003: 5 minutes).
     refresh-after: 60s
+  data-api:
+    # ETL_DATA_API_URL and _PASSWORD: the warehouse and the password of the role etl_api.
+    # How long a query in the warehouse may take before the client hears 503.
+    query-limit: 2s
+    # For each registered client (PRD-024 NFR-003).
+    requests-per-minute: 600
+    # Of a GraphQL query (NFR-002): its levels, and how many values it asks for at most.
+    max-depth: 8
+    max-cost: 2000

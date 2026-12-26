@@ -20,7 +20,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import javax.sql.DataSource;
 import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
@@ -92,7 +94,7 @@ public final class MartWarehouse {
   /** Points the application at it. */
   public void register(DynamicPropertyRegistry registry) {
     registry.add("etl.warehouse.url", container::getJdbcUrl);
-    for (String user : List.of("owner", "sink", "dbt", "reader")) {
+    for (String user : List.of("owner", "sink", "dbt", "reader", "api")) {
       registry.add("etl.warehouse.passwords." + user, () -> PASSWORD);
     }
     registry.add("etl.warehouse.dbt.url", () -> "http://localhost:" + port);
@@ -102,6 +104,11 @@ public final class MartWarehouse {
   /** A connection with one of the roles. */
   public Connection as(String role) throws SQLException {
     return DriverManager.getConnection(container.getJdbcUrl(), role, PASSWORD);
+  }
+
+  /** Connections with one of the roles. */
+  public DataSource source(String role) {
+    return new DriverManagerDataSource(container.getJdbcUrl(), role, PASSWORD);
   }
 
   /** Runs a statement as the owner. */

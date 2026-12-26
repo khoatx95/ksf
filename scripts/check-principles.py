@@ -73,6 +73,8 @@ def rule_exists(repo, tool, rule):
     if tool == "spectral":
         ruleset = read("config/spectral/ruleset.yaml")
         return bool(ruleset) and (rule in ruleset if rule.startswith("spectral:") else re.search(rf"^  {re.escape(rule)}:", ruleset, re.M))
+    if tool == "graphql-diff":
+        return rule == "backward-compatibility" and (repo / "tools/graphql-diff/package.json").is_file()
     if tool == "asyncapi-diff":
         if rule == "payload-compatibility":  # DEC-011 Q2
             return "function comparePayloads" in read("tools/asyncapi-diff/payload.cjs")

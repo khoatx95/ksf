@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.web.firewall.RequestRejectedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
@@ -28,6 +29,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         HttpStatusCode.valueOf(failure.getErrorCode()),
         "INVALID_REQUEST",
         "The request parameters are not valid");
+  }
+
+  /** A parameter whose name has control characters, which Spring Security does not let through. */
+  @ExceptionHandler(RequestRejectedException.class)
+  ProblemDetail rejected(RequestRejectedException failure) {
+    return Problems.of(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "The request is not valid");
   }
 
   /**

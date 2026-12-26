@@ -28,7 +28,9 @@ contract,
 2. **openapi-diff 2.1.7** compares each OpenAPI document with its base version and
    writes a Markdown change log to `build/reports/api/`. **@asyncapi/diff 0.6.1**
    ([tools/asyncapi-diff](../../tools/asyncapi-diff/diff.cjs)) does the same for
-   AsyncAPI documents. It writes the classified changes as JSON, after resolving local
+   AsyncAPI documents, and **graphql 17.1.0**
+   ([tools/graphql-diff](../../tools/graphql-diff/diff.cjs)) for GraphQL schemas, the files
+   `services/<name>/api/*.graphqls`. It writes the classified changes as JSON, after resolving local
    `$ref`s, and rejects external ones. Base versions come from:
    - the Git ref in `API_BASE_REF` (default `origin/main`; CI uses the pull
      request's base branch); or
@@ -48,7 +50,9 @@ contract,
    - AsyncAPI changes that @asyncapi/diff classifies as breaking fail. Examples are
      channel addresses, removed channels, operations or messages, operation actions,
      and content types.
-   - Changes it leaves unclassified are listed as `UNCLASSIFIED` and do not fail. These
+   - GraphQL changes that graphql-js classifies as breaking fail, such as a removed field, type
+     or argument. Its "dangerous" changes are listed and do not fail.
+   - Changes that @asyncapi/diff leaves unclassified are listed as `UNCLASSIFIED` and do not fail. These
      include every payload schema change: a removed property, a changed type, a new
      required field. Review them for consumers. Tested with @asyncapi/diff 0.6.1 on
      2026-12-02; see DEC-003.

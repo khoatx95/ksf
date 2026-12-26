@@ -12,8 +12,9 @@ For the local deployment on Docker Compose ([deploy/local](../../deploy/local/RE
 | `etl-stream` | `http://127.0.0.1:18122`, only `/v1/dead-letters/…` | volume `kbi-local_etl-stream-data`: the IDs of 24 hours, with a copy in Kafka |
 | `etl-connect` (Kafka Connect) | only `etl-ingest` reaches its API | none of its own: settings and positions are in Kafka, topics `etl-connect-…` |
 | `etl-transform` | `http://127.0.0.1:18123`, only `/v1/tables/…`, `/v1/quality-results` and `/v1/erasures` | volume `kbi-local_etl-transform-data`: files during a run; the same image as `etl` |
+| `etl-data-api` | `http://127.0.0.1:18124`, only `/v1/datasets/…` and `/v1/graphql` | none of its own; the same image as `etl` |
 | `etl-spark` | only `etl-transform` reaches it, with a password | volume `kbi-local_etl-spark-data`: files during a job |
-| `etl-warehouse` (PostgreSQL) | only `etl-transform` and `etl-dbt` reach it | volume `kbi-local_etl-warehouse-data`: the marts and what they are made of |
+| `etl-warehouse` (PostgreSQL) | only `etl-transform`, `etl-dbt` and `etl-data-api` reach it | volume `kbi-local_etl-warehouse-data`: the marts and what they are made of |
 | `etl-dbt` | only `etl-transform` reaches it, with a password | none |
 | `kafka` | `127.0.0.1:19094` | volume `kbi-local_kafka-data`: the events of the last 3 days, and dead letters of 7 |
 | `apicurio` (Apicurio Registry) | only containers on the network `events` reach it | in Kafka, topic `kafkasql-journal` |
@@ -28,14 +29,14 @@ For the local deployment on Docker Compose ([deploy/local](../../deploy/local/RE
 ```sh
 python3 scripts/deliver-local.py etl                                 # deploy the committed version
 docker compose -f deploy/local/compose.yaml stop etl-ingest etl-connect etl-stream etl-extractor \
-  etl-transform etl-spark etl-dbt etl-warehouse etl \
+  etl-data-api etl-transform etl-spark etl-dbt etl-warehouse etl \
   apicurio kafka etl-lake vault                               # stop, keeping the data
 docker start kbi-local-etl-db-1 kbi-local-vault-1 kbi-local-keycloak-1 \
   kbi-local-etl-lake-1 kbi-local-kafka-1 kbi-local-apicurio-1 \
   kbi-local-etl-1 kbi-local-etl-extractor-1 kbi-local-etl-ingest-1 \
   kbi-local-etl-stream-1 kbi-local-etl-connect-1 \
   kbi-local-etl-warehouse-1 kbi-local-etl-dbt-1 \
-  kbi-local-etl-spark-1 kbi-local-etl-transform-1                    # start again
+  kbi-local-etl-spark-1 kbi-local-etl-transform-1 kbi-local-etl-data-api-1   # start again
 ```
 
 To change a setting of the deployed version, follow
@@ -56,6 +57,21 @@ Keycloak imports the realm only when it does not exist. For an existing one, add
 1. The client `etl-api`, with the client roles `reader`, `operator` and `administrator`.
 2. The public client `etl-cli` with only the device authorization grant, and in its dedicated scope an
    **Audience** mapper with the custom audience `etl-api`, in the access token.
+
+### Add a client of the data API
+
+In the Keycloak console, realm `factory`:
+
+1. Under **Client scopes**, create `dataset:<name>` for each dataset the client may read, if it is not there yet, with
+   **Include in token scope** on. `dataset:<name>:restricted` adds the restricted columns: give it only to clients that
+   need them. The names are in [datasets.yaml](src/main/resources/datasets.yaml).
+2. Create a client with **Client authentication** and **Service accounts roles** on, and every other flow off.
+3. In its dedicated scope, add an **Audience** mapper with the custom audience `etl-api`, in the access token.
+4. Under its **Client scopes**, add those of step 1 as **Default**. Give it no role of `etl-api`: the scopes are enough,
+   and a role would let it read the registry of sources too.
+
+`GET /v1/datasets` with a token of the client shows what it can read. To take a right away, remove the scope; tokens
+that it already has work until they expire.
 
 ### Add or rotate a source's credential
 
@@ -296,6 +312,13 @@ data. Look at the job of its source, or at `kbi_etl_events_received_total`. If t
 
 A consumer that is only slow catches up by itself: compare the number of the alert after some minutes.
 
+### The data API fails or is slow
+
+`EtlDataApiAvailability` or `EtlDataApiLatency`. HTTP 503 means that the warehouse did not answer, or not within 2 seconds:
+look at `docker logs kbi-local-etl-warehouse-1`, and whether a build of the marts or a long query keeps it busy. If one
+filter is slow, its columns need an index in `dbt/models/marts/marts.yml`. `kbi_etl_data_api_requests_total` shows
+requests by client, and `kbi_etl_data_api_rejected_total` those that were refused.
+
 ### A manifest is missing
 
 `EtlManifestMissing`: the last run of a source is complete, but its `_manifest.json` is not in the lake, so its
@@ -530,7 +553,7 @@ The readiness of `etl-stream` is `UP` only while events are processed.
 After a crash the counters of the stream can hold events of a transaction that was not kept.
 
 Security events are log lines with `security.event`: `authentication_failed`, `authorization_denied`,
-`endpoint_refused`, `sender_refused`, `rate_limited`. The alerts `EtlAvailability` and `EtlLatency` come from [slo.yaml](slo.yaml),
+`endpoint_refused`, `sender_refused`, `rate_limited`. The alerts `EtlAvailability`, `EtlLatency`, `EtlDataApiAvailability` and `EtlDataApiLatency` come from [slo.yaml](slo.yaml),
 all others from [alert-rules.yaml](alert-rules.yaml), whose annotation `runbook` names the section here.
 Alertmanager mails an alert to the label `owner` and mails again when it is over, or after 12 hours. Silence one at
 `http://127.0.0.1:19093`. In the local deployment Mailpit holds all mails; `@name` becomes `name@owners.kbi.example`.
@@ -557,6 +580,8 @@ Alertmanager mails an alert to the label `owner` and mails again when it is over
 | `EVENTS_NOT_STORED` | The log says what is away: Kafka (`docker logs kbi-local-kafka-1`) or Vault. Senders repeat; nothing that was answered 202 is lost. After failures the service waits 4 seconds before it asks Kafka again. |
 | `The topics cannot be prepared` | The schema registry or Kafka is away. It is tried again every 30 seconds; existing topics keep working. |
 | `a broker cannot be reached` or `a source cannot be subscribed to` | The MQTT broker refuses the credential, its certificate is not trusted, or its host is not allowed. It is tried again every 5 seconds; the broker keeps up to 3 days of messages if it is set up to. |
+| A client of the data API gets 404 | Its token lacks the scope of the dataset, or the mart was never built. The answer does not tell which. |
+| A GraphQL tool cannot load the schema | Its query has more than 8 levels: give it [api/schema.graphqls](api/schema.graphqls). |
 | Many dead letters `SCHEMA_VIOLATED` | A sender changed its events. The message names the rule and the place. |
 | Dead letters `PROCESSING_FAILED` | An error of the service: the log has the stack trace. Replay them after the fix. |
 | `etl-stream` is unhealthy | It waits for the topics (`The topics cannot be prepared`), or Kafka is away. After an error that it cannot handle it is started anew within 5 seconds; the log says why. |
@@ -603,7 +628,8 @@ senders get 401 or 404 and nothing is stored; events in Kafka stay until their r
 the connectors stop, but **the replication slots stay and make the databases keep their log**:
 [remove them](#stop-a-capture) unless the capture goes on soon. With `ETL_FEATURES_WAREHOUSE=false` the marts keep
 their last version, and clean events wait up to 3 days. With `ETL_FEATURES_DATA_QUALITY=false` the rules only report,
-nothing is deleted, and requests to erase a person stay open.
+nothing is deleted, and requests to erase a person stay open. With `ETL_FEATURES_DATA_API=false` applications get 401 or
+404 from the data API; dashboards and jobs go on.
 
 ## Secrets and keys
 
@@ -615,5 +641,6 @@ nothing is deleted, and requests to erase a person stay open.
 | `ETL_CONNECT_VAULT_SECRET_ID` | `etl-connect`, to read `secret/etl/captures/…` | as above, with the role `etl-connect` |
 | `ETL_WAREHOUSE_PASSWORD` | `etl-transform`, as the owner `etl_warehouse` | change the role's password in `etl-warehouse`, update the item, deliver again |
 | `ETL_WAREHOUSE_SINK_PASSWORD`, `ETL_WAREHOUSE_DBT_PASSWORD`, `ETL_WAREHOUSE_READER_PASSWORD` | the roles `etl_sink`, `etl_dbt` and `etl_reader` | update the item and deliver: `etl-transform` sets the passwords when it starts |
+| `ETL_WAREHOUSE_API_PASSWORD` | `etl-data-api`, as `etl_api` | as above |
 | `ETL_DBT_PASSWORD` | `etl-transform`, to ask `etl-dbt` for a build | update the item and deliver |
 | `ETL_LAKE_ACCESS_KEY`, `ETL_LAKE_SECRET_KEY` | `etl-extractor` and `etl-lake` | update the items and deliver: both containers get them |

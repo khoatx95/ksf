@@ -152,16 +152,22 @@ def identity_clients(sh, env, project, identity):
                                input=input, project=project)
 
     kcadm("config credentials --server http://127.0.0.1:8080 --realm master --user admin")
+    # Realms do not have these scopes from the start; owners add them for their clients (RUNBOOK of etl).
+    scopes = {scope: kcadm(f"create client-scopes -r {identity['realm']} -i -f -", input=json.dumps({
+        "name": scope, "protocol": "openid-connect", "attributes": {"include.in.token.scope": "true"}})).stdout.strip()
+        for scope in sorted({scope for names in identity.get("scopes", {}).values() for scope in names})}
     created = {}
     for name, roles in identity["clients"].items():
         created[name] = secrets.token_urlsafe(32)
         audience = {"name": "audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
                     "config": {"included.custom.audience": identity["audience"], "access.token.claim": "true"}}
-        kcadm(f"create clients -r {identity['realm']} -f -", input=json.dumps({
+        client_id = kcadm(f"create clients -r {identity['realm']} -i -f -", input=json.dumps({
             "clientId": name, "secret": created[name], "enabled": True, "publicClient": False,
             "serviceAccountsEnabled": True, "standardFlowEnabled": False, "directAccessGrantsEnabled": False,
             # Longer than the suites take.
-            "attributes": {"access.token.lifespan": "3600"}, "protocolMappers": [audience]}))
+            "attributes": {"access.token.lifespan": "3600"}, "protocolMappers": [audience]})).stdout.strip()
+        for scope in identity.get("scopes", {}).get(name, []):
+            kcadm(f"update clients/{client_id}/default-client-scopes/{scopes[scope]} -r {identity['realm']}")
         for role in roles:
             # "<client>:<role>" is a role of a client; without a client it is one of the realm.
             client, _, role_name = role.rpartition(":")

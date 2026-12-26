@@ -14,7 +14,8 @@ Events and batches meet in the tables of the lakehouse
 ([PRD-021](../../docs/prd/PRD-021-etl-lakehouse.md)), and builds tested marts from them in a warehouse
 ([PRD-022](../../docs/prd/PRD-022-etl-warehouse-and-marts.md)). Rules check the data, alerts go to its owners, and what
 has expired or belongs to an erased person is deleted everywhere
-([PRD-023](../../docs/prd/PRD-023-etl-data-quality-and-retention.md)). Later milestones add modules.
+([PRD-023](../../docs/prd/PRD-023-etl-data-quality-and-retention.md)).
+Applications and partners read the published data through an API ([PRD-024](../../docs/prd/PRD-024-etl-data-api.md)). Later milestones add modules.
 
 The service is one build and one image; each container turns its own modules on with feature flags
 ([DEC-032](../../knowledge/decisions/DEC-032-etl-platform.md) Q1). The choices that the PRDs leave
@@ -33,6 +34,7 @@ open are in [DEC-033](../../knowledge/decisions/DEC-033-etl-implementation-choic
 | `lakehouse` | Keeps every raw event in the lake and turns events and batches into typed tables; its jobs need `orchestrator`. On in the container `etl-transform`, with Spark in `etl-spark` | [021](../../docs/prd/PRD-021-etl-lakehouse.md) |
 | `warehouse` | Loads clean events and gold tables into the warehouse and has the marts built there; needs `lakehouse`, and its job `orchestrator`. On in the container `etl-transform`, with dbt in `etl-dbt` | [022](../../docs/prd/PRD-022-etl-warehouse-and-marts.md) |
 | `data-quality` | Lets blocking rules hold data back and deletes expired and erased data in every store; needs `lakehouse` and `orchestrator`. On in the container `etl-transform` | [023](../../docs/prd/PRD-023-etl-data-quality-and-retention.md) |
+| `data-api` | Answers applications that read marts and gold tables, with REST and GraphQL. On in the container `etl-data-api` | [024](../../docs/prd/PRD-024-etl-data-api.md) |
 
 ## Layout
 
@@ -270,12 +272,39 @@ name**, or the service does not start and `DataStoresTest` fails.
 
 Each version of a table names what it was built from: `GET /v1/tables/{layer}/{name}/versions/{version}/inputs`.
 
+## Data API
+
+`src/main/resources/datasets.yaml` says which marts and gold tables applications can read, what each column means, and
+which are restricted. The container `etl-data-api` reads them from the warehouse as the role `etl_api`, which sees
+nothing else.
+
+```sh
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18124/v1/datasets                # what this client may read
+curl -H "Authorization: Bearer $TOKEN" \
+  "http://127.0.0.1:18124/v1/datasets/orders-by-day/records?currencyCode=EUR&limit=50"
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"query":"{ordersByDay(limit:50){refreshedAt nextCursor items{changedOn amountCents}}}"}' \
+  http://127.0.0.1:18124/v1/graphql
+```
+
+- A client needs the scope `dataset:<name>` for a dataset, and `dataset:<name>:restricted` for its restricted
+  columns. What it may not read looks as if it did not exist. [Add a client](RUNBOOK.md#add-a-client-of-the-data-api).
+- Every page has `refreshedAt`, and `nextCursor` unless it is the last. A page has at most 100 records.
+- [api/schema.graphqls](api/schema.graphqls) is the GraphQL schema. The service refuses the usual introspection query
+  of tools, because it has more than 8 levels: give them the file.
+- A GraphQL query that is refused gets HTTP 200 with `errors`, whose `extensions.code` says why.
+- A client may send 600 requests in a minute, and then gets HTTP 429 with `Retry-After`.
+
+**A new dataset or column** needs its place in `datasets.yaml`, in `dbt/models/marts/marts.yml` with an index on the key,
+in `api/openapi.yaml` and in `api/schema.graphqls`. `PublishedDatasetsTest` compares them, and writes the schema it
+expects to `target/schema.graphqls`. A removed field fails `scripts/check-api.sh`.
+
 ## API
 
 Contract: [api/openapi.yaml](api/openapi.yaml). In the local deployment `etl-ingest` answers `/v1/events/…`
 at `http://127.0.0.1:18121`, `etl-stream` answers `/v1/dead-letters/…` at `http://127.0.0.1:18122`, `etl-transform` answers
-`/v1/tables/…`, `/v1/quality-results` and `/v1/erasures` at `http://127.0.0.1:18123`, and `etl`
-answers the rest.
+`/v1/tables/…`, `/v1/quality-results` and `/v1/erasures` at `http://127.0.0.1:18123`, `etl-data-api` answers
+`/v1/datasets/…` and `/v1/graphql` at `http://127.0.0.1:18124`, and `etl` answers the rest.
 
 | Operation | Role |
 |---|---|
@@ -292,6 +321,7 @@ answers the rest.
 | `POST /v1/tables/{layer}/{name}/restores` | operator |
 | `GET /v1/erasures`, `GET /v1/erasures/{id}` | operator |
 | `POST /v1/erasures` | administrator |
+| `GET /v1/datasets/…`, `POST /v1/graphql` | none: the scopes of the client |
 
 - Callers present an access token of Keycloak for the audience `etl-api`. Its roles are those of the
   client `etl-api`; an administrator may do what an operator may, and an operator what a reader may.
@@ -334,6 +364,10 @@ Each setting is an environment variable too: `etl.vault.url` is `ETL_VAULT_URL`.
 | `data-quality.delete` | `false` | whether expired and erased data is deleted, and not only reported |
 | `data-quality.retention` | `30d` | how long received records are kept in files, tables and the warehouse |
 | `data-quality.check-interval` | `30s` | how often the state of the data is looked at for the alerts |
+| `data-api.url`, `.password` | required with `data-api` | the warehouse, and the password of the role `etl_api` |
+| `data-api.query-limit` | `2s` | how long a query may take there before the client gets HTTP 503 |
+| `data-api.requests-per-minute` | `600` | how many requests a client may send |
+| `data-api.max-depth`, `.max-cost` | `8`, `2000` | the levels of a GraphQL query, and how many values it may ask for: records of a page times fields |
 | `data-quality.expire-interval`, `.erase-interval`, `.search-interval` | `1h`, `1m`, `1d` | how often expired data and new requests are looked for, and when a person is searched for again |
 
 ## Build and test

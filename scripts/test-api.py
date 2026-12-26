@@ -95,6 +95,9 @@ components:
         orderId: {type: string}
         total: {type: number}
 """
+GRAPH = """type Query { orders(limit: Int = 20): [Order!]! }
+type Order { id: ID! total: Int city: String }
+"""
 RECEIVED = EVENTS.replace("action: send", "action: receive").replace("Publishes placed", "Receives placed")
 
 
@@ -251,6 +254,27 @@ with tempfile.TemporaryDirectory(prefix="kbi api ") as temporary:
     write(renamed, "base/" + DOCUMENT, VALID)
     write(renamed, "services/orders/api/openapi-v2.yaml", BREAKING)
     check(renamed, 1, ("api/openapi.yaml: BREAKING contract removed",), base="base")
+
+    # A client that reads the field would miss it (PRD-024 AC-005).
+    fields = base / "fields"
+    with_fields = VALID.replace("content: {application/json: {schema: {type: object}}}",
+                                "content: {application/json: {schema: {type: object, required: [id, city], "
+                                "properties: {id: {type: string}, city: {type: string}}}}}")
+    write(fields, "base/" + DOCUMENT, with_fields)
+    write(fields, "services/" + DOCUMENT, with_fields.replace("[id, city]", "[id]").replace(", city: {type: string}", ""))
+    check(fields, 1, ("api/openapi.yaml: BREAKING incompatible change",), base="base")
+
+    graph = base / "graph"
+    for service in ("orders", "billing", "shipping", "audit"):
+        write(graph, f"base/{service}/api/schema.graphqls", GRAPH)
+    write(graph, "services/orders/api/schema.graphqls", GRAPH.replace(" city: String", ""))
+    write(graph, "services/billing/api/schema.graphqls", "# The same.\n" + GRAPH)
+    write(graph, "services/shipping/api/schema.graphqls", GRAPH.replace("city: String", "city: String zip: String"))
+    write(graph, "services/intake/api/schema.graphqls", GRAPH)
+    check(graph, 1, ("orders/api/schema.graphqls: BREAKING incompatible change",
+                     "billing/api/schema.graphqls: no changes", "shipping/api/schema.graphqls: compatible changes",
+                     "intake/api/schema.graphqls: new", "audit/api/schema.graphqls: BREAKING contract removed"),
+          base="base")
 
     removed = base / "removed"
     write(removed, "base/" + DOCUMENT, VALID)

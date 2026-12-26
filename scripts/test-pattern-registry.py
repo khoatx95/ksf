@@ -11,7 +11,7 @@ import tempfile
 REPO = Path(__file__).resolve().parents[1]
 # Only what the validator reads; never the root application sources or build output.
 INPUTS = ("knowledge", "config", "scripts", ".github", "services", "tools/archunit/src",
-          "tools/asyncapi-diff/package.json")
+          "tools/asyncapi-diff/package.json", "tools/graphql-diff/package.json")
 IGNORE = shutil.ignore_patterns("__pycache__", "node_modules", "target", "build", ".mvn")
 
 

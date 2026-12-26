@@ -1,0 +1,8 @@
+{
+  "name": "kbi-graphql-diff",
+  "private": true,
+  "description": "Pinned graphql for the compatibility of GraphQL schemas (PRD-024 FR-008); install with `npm ci` (see config/spectral/README.md).",
+  "dependencies": {
+    "graphql": "17.1.0"
+  }
+}

@@ -53,6 +53,8 @@ allowed_groups := {
 	"io.delta",
 	"org.junit.jupiter",
 	"org.assertj",
+	# GraphQL Java, for the GraphQL half of the data API of etl (PRD-024, DEC-033).
+	"com.graphql-java",
 	# Eclipse Paho, the MQTT 5 client of etl's event ingestion (PRD-018, DEC-033).
 	"org.eclipse.paho",
 	# The AWS SDK's S3 client, for object storage through the S3 API (DEC-017).

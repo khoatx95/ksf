@@ -392,3 +392,391 @@ groups:
       summary: etl answers too many requests slower than 500 ms
       title: (ticket) {{$labels.sloth_service}} {{$labels.sloth_slo}} SLO error budget
         burn rate is too fast.
+- name: sloth-slo-sli-recordings-etl-data-api-availability
+  rules:
+  - record: slo:sli_error:ratio_rate5m
+    expr: |
+      (sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*",status=~"5.."}[5m])) or vector(0))
+      /
+      (sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*"}[5m])))
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-availability
+      sloth_service: etl
+      sloth_slo: data-api-availability
+      sloth_window: 5m
+  - record: slo:sli_error:ratio_rate30m
+    expr: |
+      (sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*",status=~"5.."}[30m])) or vector(0))
+      /
+      (sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*"}[30m])))
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-availability
+      sloth_service: etl
+      sloth_slo: data-api-availability
+      sloth_window: 30m
+  - record: slo:sli_error:ratio_rate1h
+    expr: |
+      (sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*",status=~"5.."}[1h])) or vector(0))
+      /
+      (sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*"}[1h])))
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-availability
+      sloth_service: etl
+      sloth_slo: data-api-availability
+      sloth_window: 1h
+  - record: slo:sli_error:ratio_rate2h
+    expr: |
+      (sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*",status=~"5.."}[2h])) or vector(0))
+      /
+      (sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*"}[2h])))
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-availability
+      sloth_service: etl
+      sloth_slo: data-api-availability
+      sloth_window: 2h
+  - record: slo:sli_error:ratio_rate6h
+    expr: |
+      (sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*",status=~"5.."}[6h])) or vector(0))
+      /
+      (sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*"}[6h])))
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-availability
+      sloth_service: etl
+      sloth_slo: data-api-availability
+      sloth_window: 6h
+  - record: slo:sli_error:ratio_rate1d
+    expr: |
+      (sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*",status=~"5.."}[1d])) or vector(0))
+      /
+      (sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*"}[1d])))
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-availability
+      sloth_service: etl
+      sloth_slo: data-api-availability
+      sloth_window: 1d
+  - record: slo:sli_error:ratio_rate3d
+    expr: |
+      (sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*",status=~"5.."}[3d])) or vector(0))
+      /
+      (sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*"}[3d])))
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-availability
+      sloth_service: etl
+      sloth_slo: data-api-availability
+      sloth_window: 3d
+  - record: slo:sli_error:ratio_rate30d
+    expr: |
+      sum_over_time(slo:sli_error:ratio_rate5m{sloth_id="etl-data-api-availability", sloth_service="etl", sloth_slo="data-api-availability"}[30d])
+      / ignoring (sloth_window)
+      count_over_time(slo:sli_error:ratio_rate5m{sloth_id="etl-data-api-availability", sloth_service="etl", sloth_slo="data-api-availability"}[30d])
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-availability
+      sloth_service: etl
+      sloth_slo: data-api-availability
+      sloth_window: 30d
+- name: sloth-slo-meta-recordings-etl-data-api-availability
+  rules:
+  - record: slo:objective:ratio
+    expr: vector(0.995)
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-availability
+      sloth_service: etl
+      sloth_slo: data-api-availability
+  - record: slo:error_budget:ratio
+    expr: vector(1-0.995)
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-availability
+      sloth_service: etl
+      sloth_slo: data-api-availability
+  - record: slo:time_period:days
+    expr: vector(30)
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-availability
+      sloth_service: etl
+      sloth_slo: data-api-availability
+  - record: slo:current_burn_rate:ratio
+    expr: |
+      slo:sli_error:ratio_rate5m{sloth_id="etl-data-api-availability", sloth_service="etl", sloth_slo="data-api-availability"}
+      / on(sloth_id, sloth_slo, sloth_service) group_left
+      slo:error_budget:ratio{sloth_id="etl-data-api-availability", sloth_service="etl", sloth_slo="data-api-availability"}
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-availability
+      sloth_service: etl
+      sloth_slo: data-api-availability
+  - record: slo:period_burn_rate:ratio
+    expr: |
+      slo:sli_error:ratio_rate30d{sloth_id="etl-data-api-availability", sloth_service="etl", sloth_slo="data-api-availability"}
+      / on(sloth_id, sloth_slo, sloth_service) group_left
+      slo:error_budget:ratio{sloth_id="etl-data-api-availability", sloth_service="etl", sloth_slo="data-api-availability"}
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-availability
+      sloth_service: etl
+      sloth_slo: data-api-availability
+  - record: slo:period_error_budget_remaining:ratio
+    expr: 1 - slo:period_burn_rate:ratio{sloth_id="etl-data-api-availability", sloth_service="etl",
+      sloth_slo="data-api-availability"}
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-availability
+      sloth_service: etl
+      sloth_slo: data-api-availability
+  - record: sloth_slo_info
+    expr: vector(1)
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-availability
+      sloth_mode: cli-gen-prom
+      sloth_objective: "99.5"
+      sloth_service: etl
+      sloth_slo: data-api-availability
+      sloth_spec: prometheus/v1
+      sloth_version: v0.16.0
+- name: sloth-slo-alerts-etl-data-api-availability
+  rules:
+  - alert: EtlDataApiAvailability
+    expr: |
+      (
+          max(slo:sli_error:ratio_rate5m{sloth_id="etl-data-api-availability", sloth_service="etl", sloth_slo="data-api-availability"} > (14.4 * 0.005)) without (sloth_window)
+          and
+          max(slo:sli_error:ratio_rate1h{sloth_id="etl-data-api-availability", sloth_service="etl", sloth_slo="data-api-availability"} > (14.4 * 0.005)) without (sloth_window)
+      )
+      or
+      (
+          max(slo:sli_error:ratio_rate30m{sloth_id="etl-data-api-availability", sloth_service="etl", sloth_slo="data-api-availability"} > (6 * 0.005)) without (sloth_window)
+          and
+          max(slo:sli_error:ratio_rate6h{sloth_id="etl-data-api-availability", sloth_service="etl", sloth_slo="data-api-availability"} > (6 * 0.005)) without (sloth_window)
+      )
+    labels:
+      severity: page
+      sloth_severity: page
+    annotations:
+      summary: the data API of etl answers too many requests with a server error
+      title: (page) {{$labels.sloth_service}} {{$labels.sloth_slo}} SLO error budget
+        burn rate is too fast.
+  - alert: EtlDataApiAvailability
+    expr: |
+      (
+          max(slo:sli_error:ratio_rate2h{sloth_id="etl-data-api-availability", sloth_service="etl", sloth_slo="data-api-availability"} > (3 * 0.005)) without (sloth_window)
+          and
+          max(slo:sli_error:ratio_rate1d{sloth_id="etl-data-api-availability", sloth_service="etl", sloth_slo="data-api-availability"} > (3 * 0.005)) without (sloth_window)
+      )
+      or
+      (
+          max(slo:sli_error:ratio_rate6h{sloth_id="etl-data-api-availability", sloth_service="etl", sloth_slo="data-api-availability"} > (1 * 0.005)) without (sloth_window)
+          and
+          max(slo:sli_error:ratio_rate3d{sloth_id="etl-data-api-availability", sloth_service="etl", sloth_slo="data-api-availability"} > (1 * 0.005)) without (sloth_window)
+      )
+    labels:
+      severity: ticket
+      sloth_severity: ticket
+    annotations:
+      summary: the data API of etl answers too many requests with a server error
+      title: (ticket) {{$labels.sloth_service}} {{$labels.sloth_slo}} SLO error budget
+        burn rate is too fast.
+- name: sloth-slo-sli-recordings-etl-data-api-latency
+  rules:
+  - record: slo:sli_error:ratio_rate5m
+    expr: |
+      (sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*"}[5m])) - sum(rate(http_server_requests_milliseconds_bucket{job="kbi/etl",uri=~"/v1/(datasets|graphql).*",le=~"500|500[.]0"}[5m])))
+      /
+      (sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*"}[5m])))
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-latency
+      sloth_service: etl
+      sloth_slo: data-api-latency
+      sloth_window: 5m
+  - record: slo:sli_error:ratio_rate30m
+    expr: |
+      (sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*"}[30m])) - sum(rate(http_server_requests_milliseconds_bucket{job="kbi/etl",uri=~"/v1/(datasets|graphql).*",le=~"500|500[.]0"}[30m])))
+      /
+      (sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*"}[30m])))
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-latency
+      sloth_service: etl
+      sloth_slo: data-api-latency
+      sloth_window: 30m
+  - record: slo:sli_error:ratio_rate1h
+    expr: |
+      (sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*"}[1h])) - sum(rate(http_server_requests_milliseconds_bucket{job="kbi/etl",uri=~"/v1/(datasets|graphql).*",le=~"500|500[.]0"}[1h])))
+      /
+      (sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*"}[1h])))
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-latency
+      sloth_service: etl
+      sloth_slo: data-api-latency
+      sloth_window: 1h
+  - record: slo:sli_error:ratio_rate2h
+    expr: |
+      (sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*"}[2h])) - sum(rate(http_server_requests_milliseconds_bucket{job="kbi/etl",uri=~"/v1/(datasets|graphql).*",le=~"500|500[.]0"}[2h])))
+      /
+      (sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*"}[2h])))
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-latency
+      sloth_service: etl
+      sloth_slo: data-api-latency
+      sloth_window: 2h
+  - record: slo:sli_error:ratio_rate6h
+    expr: |
+      (sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*"}[6h])) - sum(rate(http_server_requests_milliseconds_bucket{job="kbi/etl",uri=~"/v1/(datasets|graphql).*",le=~"500|500[.]0"}[6h])))
+      /
+      (sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*"}[6h])))
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-latency
+      sloth_service: etl
+      sloth_slo: data-api-latency
+      sloth_window: 6h
+  - record: slo:sli_error:ratio_rate1d
+    expr: |
+      (sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*"}[1d])) - sum(rate(http_server_requests_milliseconds_bucket{job="kbi/etl",uri=~"/v1/(datasets|graphql).*",le=~"500|500[.]0"}[1d])))
+      /
+      (sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*"}[1d])))
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-latency
+      sloth_service: etl
+      sloth_slo: data-api-latency
+      sloth_window: 1d
+  - record: slo:sli_error:ratio_rate3d
+    expr: |
+      (sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*"}[3d])) - sum(rate(http_server_requests_milliseconds_bucket{job="kbi/etl",uri=~"/v1/(datasets|graphql).*",le=~"500|500[.]0"}[3d])))
+      /
+      (sum(rate(http_server_requests_milliseconds_count{job="kbi/etl",uri=~"/v1/(datasets|graphql).*"}[3d])))
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-latency
+      sloth_service: etl
+      sloth_slo: data-api-latency
+      sloth_window: 3d
+  - record: slo:sli_error:ratio_rate30d
+    expr: |
+      sum_over_time(slo:sli_error:ratio_rate5m{sloth_id="etl-data-api-latency", sloth_service="etl", sloth_slo="data-api-latency"}[30d])
+      / ignoring (sloth_window)
+      count_over_time(slo:sli_error:ratio_rate5m{sloth_id="etl-data-api-latency", sloth_service="etl", sloth_slo="data-api-latency"}[30d])
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-latency
+      sloth_service: etl
+      sloth_slo: data-api-latency
+      sloth_window: 30d
+- name: sloth-slo-meta-recordings-etl-data-api-latency
+  rules:
+  - record: slo:objective:ratio
+    expr: vector(0.95)
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-latency
+      sloth_service: etl
+      sloth_slo: data-api-latency
+  - record: slo:error_budget:ratio
+    expr: vector(1-0.95)
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-latency
+      sloth_service: etl
+      sloth_slo: data-api-latency
+  - record: slo:time_period:days
+    expr: vector(30)
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-latency
+      sloth_service: etl
+      sloth_slo: data-api-latency
+  - record: slo:current_burn_rate:ratio
+    expr: |
+      slo:sli_error:ratio_rate5m{sloth_id="etl-data-api-latency", sloth_service="etl", sloth_slo="data-api-latency"}
+      / on(sloth_id, sloth_slo, sloth_service) group_left
+      slo:error_budget:ratio{sloth_id="etl-data-api-latency", sloth_service="etl", sloth_slo="data-api-latency"}
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-latency
+      sloth_service: etl
+      sloth_slo: data-api-latency
+  - record: slo:period_burn_rate:ratio
+    expr: |
+      slo:sli_error:ratio_rate30d{sloth_id="etl-data-api-latency", sloth_service="etl", sloth_slo="data-api-latency"}
+      / on(sloth_id, sloth_slo, sloth_service) group_left
+      slo:error_budget:ratio{sloth_id="etl-data-api-latency", sloth_service="etl", sloth_slo="data-api-latency"}
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-latency
+      sloth_service: etl
+      sloth_slo: data-api-latency
+  - record: slo:period_error_budget_remaining:ratio
+    expr: 1 - slo:period_burn_rate:ratio{sloth_id="etl-data-api-latency", sloth_service="etl",
+      sloth_slo="data-api-latency"}
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-latency
+      sloth_service: etl
+      sloth_slo: data-api-latency
+  - record: sloth_slo_info
+    expr: vector(1)
+    labels:
+      owner: etl
+      sloth_id: etl-data-api-latency
+      sloth_mode: cli-gen-prom
+      sloth_objective: "95"
+      sloth_service: etl
+      sloth_slo: data-api-latency
+      sloth_spec: prometheus/v1
+      sloth_version: v0.16.0
+- name: sloth-slo-alerts-etl-data-api-latency
+  rules:
+  - alert: EtlDataApiLatency
+    expr: |
+      (
+          max(slo:sli_error:ratio_rate5m{sloth_id="etl-data-api-latency", sloth_service="etl", sloth_slo="data-api-latency"} > (14.4 * 0.05)) without (sloth_window)
+          and
+          max(slo:sli_error:ratio_rate1h{sloth_id="etl-data-api-latency", sloth_service="etl", sloth_slo="data-api-latency"} > (14.4 * 0.05)) without (sloth_window)
+      )
+      or
+      (
+          max(slo:sli_error:ratio_rate30m{sloth_id="etl-data-api-latency", sloth_service="etl", sloth_slo="data-api-latency"} > (6 * 0.05)) without (sloth_window)
+          and
+          max(slo:sli_error:ratio_rate6h{sloth_id="etl-data-api-latency", sloth_service="etl", sloth_slo="data-api-latency"} > (6 * 0.05)) without (sloth_window)
+      )
+    labels:
+      severity: page
+      sloth_severity: page
+    annotations:
+      summary: the data API of etl answers too many requests slower than 500 ms
+      title: (page) {{$labels.sloth_service}} {{$labels.sloth_slo}} SLO error budget
+        burn rate is too fast.
+  - alert: EtlDataApiLatency
+    expr: |
+      (
+          max(slo:sli_error:ratio_rate2h{sloth_id="etl-data-api-latency", sloth_service="etl", sloth_slo="data-api-latency"} > (3 * 0.05)) without (sloth_window)
+          and
+          max(slo:sli_error:ratio_rate1d{sloth_id="etl-data-api-latency", sloth_service="etl", sloth_slo="data-api-latency"} > (3 * 0.05)) without (sloth_window)
+      )
+      or
+      (
+          max(slo:sli_error:ratio_rate6h{sloth_id="etl-data-api-latency", sloth_service="etl", sloth_slo="data-api-latency"} > (1 * 0.05)) without (sloth_window)
+          and
+          max(slo:sli_error:ratio_rate3d{sloth_id="etl-data-api-latency", sloth_service="etl", sloth_slo="data-api-latency"} > (1 * 0.05)) without (sloth_window)
+      )
+    labels:
+      severity: ticket
+      sloth_severity: ticket
+    annotations:
+      summary: the data API of etl answers too many requests slower than 500 ms
+      title: (ticket) {{$labels.sloth_service}} {{$labels.sloth_slo}} SLO error budget
+        burn rate is too fast.

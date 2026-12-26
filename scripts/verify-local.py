@@ -102,7 +102,7 @@ FAST = (
           ("services/*.sql", "config/sql/*", "tools/python/*", "scripts/check-sql.sh", "scripts/sql-conventions.py")),
     Check("api", ("scripts/check-api.sh",),
           ("services/*.yaml", "services/*.yml", "services/*.json", "config/spectral/*", "tools/spectral/*",
-           "tools/asyncapi-diff/*", "scripts/check-api.sh", "scripts/api-compatibility.py")),
+           "tools/asyncapi-diff/*", "tools/graphql-diff/*", "scripts/check-api.sh", "scripts/api-compatibility.py")),
     self_test("test-docs.py", "scripts/check-docs.py", "scripts/decision_records.py"),
     self_test("test-prd.py", "scripts/check-prd.py", "config/prd/*", "config/schemas/prd.schema.json",
               "config/conftest/policy/prd.rego", "config/conftest/policy/prd_test.rego", "tools/prd/*"),

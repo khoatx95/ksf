@@ -2,7 +2,7 @@
 # Verify API and event contracts of services: documents under services/<name>/api/ whose top level
 # declares `openapi:` (OpenAPI) or `asyncapi:` (AsyncAPI, DEC-003).
 #   1. Spectral lint (config/spectral/ruleset.yaml): errors fail.
-#   2. Compatibility gate (knowledge/decisions/DEC-002 and DEC-003, scripts/api-compatibility.py):
+#   2. Compatibility gate, also for GraphQL schemas, services/<name>/api/*.graphqls (PRD-024 FR-008) (knowledge/decisions/DEC-002 and DEC-003, scripts/api-compatibility.py):
 #      openapi-diff or @asyncapi/diff against the base version. Incompatible changes and removed
 #      contracts fail unless a decided record approves that exact change
 #      (config/spectral/breaking-changes.json). New documents, such as a new major version
@@ -31,6 +31,9 @@ while IFS= read -r file; do
     if grep -qE '^((openapi|asyncapi):|[[:space:]]*"(openapi|asyncapi)"[[:space:]]*:)' "$file"; then specs+=("$file"); fi
 done < <(find "$source_root" -path '*/api/*' -type f \( -name '*.yaml' -o -name '*.yml' -o -name '*.json' \) \
     -not -path '*/target/*' -not -path '*/build/*' | LC_ALL=C sort)
+graphs=()
+while IFS= read -r file; do graphs+=("$file"); done < <(find "$source_root" -path '*/api/*' -type f \
+    -name '*.graphqls' -not -path '*/target/*' -not -path '*/build/*' | LC_ALL=C sort)
 status=0
 if [[ ${#specs[@]} -gt 0 ]]; then
     spectral="$(python3 "$repo_root/scripts/tools.py" path spectral)"
@@ -39,7 +42,8 @@ if [[ ${#specs[@]} -gt 0 ]]; then
 fi
 
 # Runs without current documents too: removing every contract is a breaking change.
-python3 "$repo_root/scripts/api-compatibility.py" "$source_root" "$report_dir" ${specs[@]+"${specs[@]}"} || {
+python3 "$repo_root/scripts/api-compatibility.py" "$source_root" "$report_dir" ${specs[@]+"${specs[@]}"} \
+    ${graphs[@]+"${graphs[@]}"} || {
     gate=$?
     if [[ $gate -gt $status ]]; then status=$gate; fi
 }

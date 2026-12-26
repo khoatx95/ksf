@@ -32,6 +32,8 @@ tags:
     description: How the datasets do by their rules.
   - name: erasures
     description: Requests to erase a person.
+  - name: datasets
+    description: Published data for other applications.
   - name: audit
     description: The audit trail.
 paths:
@@ -1492,6 +1494,341 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/datasets:
+    get:
+      tags:
+        - datasets
+      operationId: listDatasets
+      summary: List the datasets that the client may read
+      description: By name. A client reads a dataset with the scope "dataset:<name>" in its token, and its restricted fields with "dataset:<name>:restricted" as well.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Page size.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 600
+            pattern: ^[A-Za-z0-9_-]+$
+          description: The nextCursor of the previous page.
+      responses:
+        '200':
+          description: One page of datasets.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DatasetPage'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/datasets/orders-by-day/records:
+    get:
+      tags:
+        - datasets
+      operationId: listOrdersByDay
+      summary: Read the records of orders-by-day
+      description: How many orders were changed last on a day (UTC), and their total, by status and currency. In the order of changedOn, orderStatus, currencyCode. HTTP 404 without the scope of the dataset.
+      parameters:
+        - name: changedOn
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          description: Only records with this value. Day of the latest change of the orders.
+        - name: orderStatus
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 256
+          description: Only records with this value. State of the orders, such as PAID.
+        - name: currencyCode
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 256
+          description: Only records with this value. Currency of the total as ISO 4217.
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Page size.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 4000
+            pattern: ^[A-Za-z0-9_-]+$
+          description: The nextCursor of the previous page.
+      responses:
+        '200':
+          description: One page of records.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrdersByDayPage'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/datasets/order-deliveries/records:
+    get:
+      tags:
+        - datasets
+      operationId: listOrderDeliveries
+      summary: Read the records of order-deliveries
+      description: Each order that changed in the last 30 days, with how much of it was delivered. In the order of orderId. HTTP 404 without the scope of the dataset.
+      parameters:
+        - name: orderId
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 256
+          description: Only records with this value. Number of the order in the shop.
+        - name: orderStatus
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 256
+          description: Only records with this value. State of the order, such as PAID.
+        - name: currencyCode
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 256
+          description: Only records with this value. Currency of the total as ISO 4217.
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Page size.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 4000
+            pattern: ^[A-Za-z0-9_-]+$
+          description: The nextCursor of the previous page.
+      responses:
+        '200':
+          description: One page of records.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderDeliveriesPage'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/datasets/customer-changes/records:
+    get:
+      tags:
+        - datasets
+      operationId: listCustomerChanges
+      summary: Read the records of customer-changes
+      description: The changes of customers in the last 30 days. In the order of customerId, changeId. HTTP 404 without the scope of the dataset.
+      parameters:
+        - name: customerId
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+          description: Only records with this value. Key of the customer in the shop.
+        - name: isDeleted
+          in: query
+          required: false
+          schema:
+            type: boolean
+          description: Only records with this value. Whether the row was deleted; the other columns are empty then.
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Page size.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 4000
+            pattern: ^[A-Za-z0-9_-]+$
+          description: The nextCursor of the previous page.
+      responses:
+        '200':
+          description: One page of records.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerChangesPage'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/datasets/order-totals/records:
+    get:
+      tags:
+        - datasets
+      operationId: listOrderTotals
+      summary: Read the records of order-totals
+      description: The gold table behind orders-by-day, as soon as the lake has it. In the order of changedOn, status, currency. HTTP 404 without the scope of the dataset.
+      parameters:
+        - name: changedOn
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          description: Only records with this value. Day of the latest change of the orders.
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 256
+          description: Only records with this value. State of the orders, such as PAID.
+        - name: currency
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 256
+          description: Only records with this value. Currency of the total as ISO 4217.
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Page size.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 4000
+            pattern: ^[A-Za-z0-9_-]+$
+          description: The nextCursor of the previous page.
+      responses:
+        '200':
+          description: One page of records.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderTotalsPage'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/graphql:
+    post:
+      tags:
+        - datasets
+      operationId: queryDatasets
+      summary: Read datasets with a GraphQL query
+      description: The schema is api/schema.graphqls. A dataset or field that the scopes of the token do not include is unknown, as one that never was. A query has at most 8 levels and asks for at most 2,000 values. A query that is refused gets HTTP 200 with errors, as GraphQL has it.
+      x-idempotency: repeatable
+      x-idempotency-reason: Queries only read.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GraphQlRequest'
+      responses:
+        '200':
+          description: What the query found, or what is wrong with it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GraphQlResponse'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
 components:
   securitySchemes:
     singleSignOn:
@@ -2529,6 +2866,344 @@ components:
           maxItems: 100
           items:
             $ref: '#/components/schemas/ReplayOutcome'
+    Dataset:
+      type: object
+      description: A published dataset as the client may see it.
+      required:
+        - name
+        - description
+        - fields
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        refreshedAt:
+          type: string
+          format: date-time
+          description: When its data was last refreshed; absent before the first time.
+        fields:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/DatasetField'
+    DatasetField:
+      type: object
+      description: A field of the records of a dataset.
+      required:
+        - name
+        - type
+        - description
+        - isFilter
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+          description: Such as STRING or BIGINT.
+        description:
+          type: string
+        isFilter:
+          type: boolean
+          description: Whether records can be filtered by it.
+    DatasetPage:
+      type: object
+      description: One page.
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Dataset'
+        nextCursor:
+          type: string
+          description: Cursor of the next page; absent on the last.
+    OrdersByDay:
+      type: object
+      description: How many orders were changed last on a day (UTC), and their total, by status and currency.
+      required:
+        - changedOn
+        - orderStatus
+        - currencyCode
+        - orderCount
+        - amountCents
+      properties:
+        changedOn:
+          type: string
+          format: date
+          description: Day of the latest change of the orders.
+        orderStatus:
+          type: string
+          description: State of the orders, such as PAID.
+        currencyCode:
+          type: string
+          description: Currency of the total as ISO 4217.
+        orderCount:
+          type: integer
+          format: int64
+          nullable: true
+          description: Number of orders.
+        amountCents:
+          type: integer
+          format: int64
+          nullable: true
+          description: Total of the orders in hundredths of the currency.
+    OrdersByDayPage:
+      type: object
+      description: One page.
+      required:
+        - refreshedAt
+        - items
+      properties:
+        refreshedAt:
+          type: string
+          format: date-time
+          description: When the data was last refreshed.
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/OrdersByDay'
+        nextCursor:
+          type: string
+          description: Cursor of the next page; absent on the last.
+    OrderDeliveries:
+      type: object
+      description: Each order that changed in the last 30 days, with how much of it was delivered.
+      required:
+        - orderId
+        - orderStatus
+        - amountCents
+        - currencyCode
+        - orderChangedAt
+        - shipmentCount
+        - deliveredCount
+        - shipmentChangedAt
+      properties:
+        orderId:
+          type: string
+          description: Number of the order in the shop.
+        orderStatus:
+          type: string
+          nullable: true
+          description: State of the order, such as PAID.
+        amountCents:
+          type: integer
+          format: int64
+          nullable: true
+          description: Total of the order in hundredths of the currency.
+        currencyCode:
+          type: string
+          nullable: true
+          description: Currency of the total as ISO 4217.
+        orderChangedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the order changed last.
+        shipmentCount:
+          type: integer
+          format: int64
+          nullable: true
+          description: Number of its shipments.
+        deliveredCount:
+          type: integer
+          format: int64
+          nullable: true
+          description: Number of its shipments that were delivered.
+        shipmentChangedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When a shipment of it changed last; empty without one.
+    OrderDeliveriesPage:
+      type: object
+      description: One page.
+      required:
+        - refreshedAt
+        - items
+      properties:
+        refreshedAt:
+          type: string
+          format: date-time
+          description: When the data was last refreshed.
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/OrderDeliveries'
+        nextCursor:
+          type: string
+          description: Cursor of the next page; absent on the last.
+    CustomerChanges:
+      type: object
+      description: The changes of customers in the last 30 days.
+      required:
+        - customerId
+        - changedAt
+        - changeId
+        - isDeleted
+        - cityName
+      properties:
+        customerId:
+          type: integer
+          format: int64
+          description: Key of the customer in the shop.
+        changedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the shop changed the row.
+        changeId:
+          type: string
+          description: Tells apart changes at the same time.
+        isDeleted:
+          type: boolean
+          nullable: true
+          description: Whether the row was deleted; the other columns are empty then.
+        customerName:
+          type: string
+          nullable: true
+          description: Name of the customer. Absent without the scope "dataset:customer-changes:restricted".
+        cityName:
+          type: string
+          nullable: true
+          description: City where the customer lives.
+    CustomerChangesPage:
+      type: object
+      description: One page.
+      required:
+        - refreshedAt
+        - items
+      properties:
+        refreshedAt:
+          type: string
+          format: date-time
+          description: When the data was last refreshed.
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/CustomerChanges'
+        nextCursor:
+          type: string
+          description: Cursor of the next page; absent on the last.
+    OrderTotals:
+      type: object
+      description: The gold table behind orders-by-day, as soon as the lake has it.
+      required:
+        - changedOn
+        - status
+        - currency
+        - orders
+        - amountCents
+      properties:
+        changedOn:
+          type: string
+          format: date
+          description: Day of the latest change of the orders.
+        status:
+          type: string
+          description: State of the orders, such as PAID.
+        currency:
+          type: string
+          description: Currency of the total as ISO 4217.
+        orders:
+          type: integer
+          format: int64
+          nullable: true
+          description: Number of orders.
+        amountCents:
+          type: integer
+          format: int64
+          nullable: true
+          description: Total of the orders in hundredths of the currency.
+    OrderTotalsPage:
+      type: object
+      description: One page.
+      required:
+        - refreshedAt
+        - items
+      properties:
+        refreshedAt:
+          type: string
+          format: date-time
+          description: When the data was last refreshed.
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/OrderTotals'
+        nextCursor:
+          type: string
+          description: Cursor of the next page; absent on the last.
+    GraphQlRequest:
+      type: object
+      description: A GraphQL query.
+      required:
+        - query
+      additionalProperties: false
+      properties:
+        query:
+          type: string
+          minLength: 1
+          maxLength: 20000
+          pattern: \S
+        operationName:
+          type: string
+          maxLength: 200
+          nullable: true
+        variables:
+          type: object
+          nullable: true
+          additionalProperties: true
+        extensions:
+          type: object
+          nullable: true
+          additionalProperties: true
+          description: Not used.
+    GraphQlResponse:
+      type: object
+      description: The data by field, and the errors; extensions.code of an error is stable.
+      properties:
+        data:
+          type: object
+          nullable: true
+          additionalProperties: true
+        errors:
+          type: array
+          maxItems: 1000
+          items:
+            type: object
+            required:
+              - message
+            properties:
+              message:
+                type: string
+              locations:
+                type: array
+                maxItems: 1000
+                description: Where in the query.
+                items:
+                  type: object
+                  properties:
+                    line:
+                      type: integer
+                    column:
+                      type: integer
+              path:
+                type: array
+                maxItems: 100
+                description: The field that the error belongs to.
+                items: {}
+              extensions:
+                type: object
+                additionalProperties: true
+        extensions:
+          type: object
+          additionalProperties: true
     Problem:
       type: object
       description: RFC 9457 problem details.

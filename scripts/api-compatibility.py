@@ -2,8 +2,9 @@
 """Apply the API compatibility gate (DEC-002, DEC-003) to contracts under <services>/*/api/.
 
 OpenAPI documents are compared with their base version by openapi-diff, AsyncAPI documents by
-@asyncapi/diff and the payload rules of tools/asyncapi-diff/payload.cjs:
-- an incompatible change fails (openapi-diff "incompatible"; @asyncapi/diff "breaking");
+@asyncapi/diff and the payload rules of tools/asyncapi-diff/payload.cjs, and GraphQL schemas
+(*.graphqls) by graphql-js (tools/graphql-diff/diff.cjs):
+- an incompatible change fails (openapi-diff "incompatible"; @asyncapi/diff and graphql-js "breaking");
 - a payload schema change that breaks the other side of a channel fails: one that accepts less
   on a channel the service receives from, or produces more on one it sends to (DEC-011 Q2);
 - other AsyncAPI changes that @asyncapi/diff leaves unclassified are reported but do not fail
@@ -35,6 +36,7 @@ import decision_records
 
 REPO = Path(__file__).resolve().parents[1]
 FIELDS = {"document", "baseSha256", "sha256", "decision"}
+GRAPHQL = ".graphqls"
 KINDS = {kind: re.compile(rb'^(' + kind + rb':|\s*"' + kind + rb'"\s*:)', re.M) for kind in (b"openapi", b"asyncapi")}
 SHA256 = re.compile(r"[0-9a-f]{64}")
 
@@ -45,7 +47,7 @@ class GateError(Exception):
 
 def is_candidate(relative):
     parts = Path(relative).parts
-    return (Path(relative).suffix in (".yaml", ".yml", ".json") and "api" in parts[:-1]
+    return (Path(relative).suffix in (".yaml", ".yml", ".json", GRAPHQL) and "api" in parts[:-1]
             and not {"target", "build"} & set(parts[:-1]))
 
 
@@ -72,11 +74,13 @@ def base_documents(source_root, base_dir, base_ref):
                 if shown.returncode != 0:
                     raise GateError(f"Cannot read {relative} at {base_ref}")
                 contents[relative] = shown.stdout
-    return {k: v for k, v in contents.items() if is_candidate(k) and kind(v)}
+    return {k: v for k, v in contents.items() if is_candidate(k) and kind(k, v)}
 
 
-def kind(content):
-    """'openapi' or 'asyncapi' for a contract document, else None."""
+def kind(path, content):
+    """'openapi', 'asyncapi' or 'graphql' for a contract document, else None."""
+    if Path(path).suffix == GRAPHQL:
+        return "graphql"
     return next((name.decode() for name, pattern in KINDS.items() if pattern.search(content)), None)
 
 
@@ -115,8 +119,8 @@ def openapi_state(jar, base_file, path, changelog):
     return (lines[-1] if result.returncode == 0 and lines else None), result.stderr.strip()
 
 
-def asyncapi_changes(script, base_file, path, changelog):
-    """@asyncapi/diff classification, or None after a failure."""
+def classified_changes(script, base_file, path, changelog):
+    """What tools/asyncapi-diff or tools/graphql-diff makes of the change, or None after a failure."""
     result = subprocess.run(["node", script, base_file, str(path)], capture_output=True, text=True)
     if result.returncode != 0:
         return None, result.stderr.strip()
@@ -157,7 +161,7 @@ def compare(source_root, report_dir, documents, base, approved, tool=tool_path):
             continue
         content = path.read_bytes()
         new_sha = hashlib.sha256(content).hexdigest()
-        document_kind, base_kind = kind(content), kind(base[relative])
+        document_kind, base_kind = kind(relative, content), kind(relative, base[relative])
         if document_kind != base_kind:
             breaking(relative, base[relative], new_sha, f"contract kind changed from {base_kind} to {document_kind}")
             continue
@@ -167,9 +171,14 @@ def compare(source_root, report_dir, documents, base, approved, tool=tool_path):
             if document_kind == "openapi":
                 changelog = report_dir / (relative.replace("/", "_") + ".diff.md")
                 state, error = openapi_state(resolved("openapi-diff"), handle.name, path, changelog)
+            elif document_kind == "graphql":
+                changelog = report_dir / (relative.replace("/", "_") + ".diff.json")
+                changes, error = classified_changes(resolved("graphql-diff"), handle.name, path, changelog)
+                state = None if changes is None else (
+                    "incompatible" if changes["breaking"] else "compatible" if changes["compatible"] else "no_changes")
             else:
                 changelog = report_dir / (relative.replace("/", "_") + ".diff.json")
-                changes, error = asyncapi_changes(resolved("asyncapi-diff"), handle.name, path, changelog)
+                changes, error = classified_changes(resolved("asyncapi-diff"), handle.name, path, changelog)
                 payload = changes["payload"] if changes else {"breaking": [], "compatible": []}
                 state = None if changes is None else (
                     "incompatible" if changes["breaking"] or payload["breaking"]
@@ -216,7 +225,7 @@ def main(argv):
         print(f"API compatibility gate failed: {error}")
         return 2
     if not argv[3:] and not base:
-        status, lines = 0, [f"SKIP: No OpenAPI or AsyncAPI contracts under {source_root}/*/api/, and none in the base."]
+        status, lines = 0, [f"SKIP: No OpenAPI, AsyncAPI or GraphQL contracts under {source_root}/*/api/, and none in the base."]
     else:
         status, lines = compare(source_root, report_dir, argv[3:], base, approved)
     (report_dir / "api.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")

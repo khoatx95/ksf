@@ -88,6 +88,7 @@ SAFE = re.compile(r"^[A-Za-z0-9+/=_.-]+$")
 #               "listing" (SQL giving "<key> <SHA-256>" of every object that must be restorable);
 #   "test":     settings of its throwaway test stack (scripts/test-deployed.py).
 # A service without a database has no "database" entry: nothing is backed up or drilled for it.
+DATASETS = ["dataset:orders-by-day", "dataset:order-deliveries", "dataset:customer-changes", "dataset:order-totals"]
 SERVICES = {
     "factory": {
         "image": "FACTORY_IMAGE",
@@ -159,15 +160,16 @@ SERVICES = {
                     # The roles of the warehouse, and what the service shows to dbt (PRD-022).
                     "ETL_WAREHOUSE_PASSWORD": "password", "ETL_WAREHOUSE_SINK_PASSWORD": "password",
                     "ETL_WAREHOUSE_DBT_PASSWORD": "password", "ETL_WAREHOUSE_READER_PASSWORD": "password",
+                    "ETL_WAREHOUSE_API_PASSWORD": "password",
                     "ETL_DBT_PASSWORD": "password"},
         "settings": {"ETL_FEATURES_SOURCE_REGISTRY": "true", "ETL_FEATURES_ORCHESTRATOR": "true",
                      "ETL_FEATURES_BATCH_EXTRACTION": "true", "ETL_FEATURES_EVENT_INGESTION": "true",
                      "ETL_FEATURES_STREAM_PROCESSING": "true", "ETL_FEATURES_CHANGE_CAPTURE": "true",
                      "ETL_FEATURES_LAKEHOUSE": "true", "ETL_FEATURES_WAREHOUSE": "true",
-                     "ETL_FEATURES_DATA_QUALITY": "true"},
+                     "ETL_FEATURES_DATA_QUALITY": "true", "ETL_FEATURES_DATA_API": "true"},
         # More containers of the same image, each with its own modules on (DEC-032 Q1).
         "containers": ["etl-extractor", "etl-ingest", "etl-stream", "etl-connect", "etl-transform",
-                       "etl-spark", "etl-warehouse", "etl-dbt"],
+                       "etl-spark", "etl-warehouse", "etl-dbt", "etl-data-api"],
         # Images of its own beside the service's, released with it: Kafka Connect with the reviewed
         # connectors (PRD-020), Spark (PRD-021) and dbt (PRD-022).
         "companions": {"etl-connect": {"image": "ETL_CONNECT_IMAGE",
@@ -193,11 +195,17 @@ SERVICES = {
             "identity": {"container": "keycloak", "realm": "factory", "audience": "etl-api",
                          # "<client>:<role>" is a role of a client, here of the service itself.
                          "clients": {"e2e-admin": ["etl-api:administrator"],
-                                     "e2e-operator": ["etl-api:operator"], "e2e-user": ["etl-api:reader"]}},
+                                     "e2e-operator": ["etl-api:operator"], "e2e-user": ["etl-api:reader"],
+                                     "e2e-application": [], "e2e-partner": []},
+                         # What each may read through the data API (PRD-024); the first caller, whom the
+                         # fuzzer uses, everything.
+                         "scopes": {"e2e-admin": DATASETS + ["dataset:customer-changes:restricted"],
+                                    "e2e-application": DATASETS, "e2e-partner": ["dataset:orders-by-day"]}},
             # Containers that answer some paths of the API, on ports of their own.
             "modules": [{"container": "etl-ingest", "port": "28121", "paths": "^/v1/events/"},
                         {"container": "etl-stream", "port": "28122", "paths": "^/v1/dead-letters/"},
-                        {"container": "etl-transform", "port": "28123", "paths": "^/v1/(tables/|quality-results|erasures)"}],
+                        {"container": "etl-transform", "port": "28123", "paths": "^/v1/(tables/|quality-results|erasures)"},
+                        {"container": "etl-data-api", "port": "28124", "paths": "^/v1/(datasets|graphql)"}],
             # Credentials that the end-to-end tests need in the throwaway stack's Vault.
             "vault": {"container": "vault", "path": "etl/e2e/sender", "fields": ["signing_key", "key"]},
         },
