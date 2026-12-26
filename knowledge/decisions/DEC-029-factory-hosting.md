@@ -4,14 +4,14 @@
 
 Decide how and where the factory runs as a hosted environment.
 
-- Status: pending
+- Status: decided
 - Conflict / relationship IDs: none (infrastructure and product choices)
 - Opened: 2026-12-26
-- Decided: pending
-- Decision maker: pending
-- Supersedes / superseded by: none. A decided answer changes
+- Decided: 2026-12-26
+- Decision maker: repository owner (user)
+- Supersedes / superseded by: none.
   [DEC-013](DEC-013-kept-factory-rules.md#rules-kept-from-deleted-records) K24, which keeps delivery
-  on the developer's machine.
+  on the developer's machine, stays in force.
 
 ## Why
 
@@ -41,9 +41,10 @@ deployment stays as it is.
 
 ## When
 
-Before anything is provisioned or built for a hosted environment. When decided, also revisit the
-records that wait for one: DEC-010 Q5 (broker authentication), DEC-016 (identity provider), DEC-017
-(object storage vendor), DEC-020 (request limit), DEC-023 (build isolation), and the
+Before anything is provisioned or built for a hosted environment. When hosting is taken up again,
+answer Q1 to Q3 and also revisit the records that wait for one: DEC-010 Q5 (broker
+authentication), DEC-016 (identity provider), DEC-017 (object storage vendor), DEC-020 (request
+limit), DEC-023 (build isolation), and the
 [hosted environment follow-ups](../follow-ups/01-verification-follow-ups.md#hosted-environment).
 
 ## How
@@ -69,11 +70,13 @@ Also needed from the owner, whatever the options: the provider and region for th
 object storage, a monthly budget, the host name (before anyone registers a passkey) and an SMTP
 server. Keycloak stays the identity provider unless the owner asks otherwise.
 
-Nothing that depends on these answers is implemented while this record is pending.
+Nothing that depends on these answers is implemented while hosting is deferred.
 
 ### User decision
 
-Pending.
+On 2026-12-26 the owner **deferred** hosting ("Defer server hosting") and gave no reason. The factory
+keeps running on the developer's machine only. Q1 to Q3 are not answered: the options and
+recommendations above are kept for when the owner takes hosting up again, and none of them is chosen.
 
 ## Trade-offs
 
@@ -96,6 +99,6 @@ Pending.
 
 ## Verification
 
-None yet. A decided record lists the checks of the chosen shape: the end-to-end tests against the
+While deferred, nothing changes. When hosting is taken up again, this record lists the checks of the chosen shape: the end-to-end tests against the
 hosted digest, a restore drill from off-host backups, that a build reaches only its database and the
 mirror, and that the rate limit separates clients.

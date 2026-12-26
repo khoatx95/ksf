@@ -97,6 +97,7 @@ of the service that will bring those tests back.
 | Dependency governance beyond banned libraries | [DEC-006](../decisions/DEC-006-architecture-tests.md), [DEC-013](../decisions/DEC-013-kept-factory-rules.md#rules-kept-from-deleted-records) K23 | Decided (DEC-013 K23 Q2): direct dependencies must belong to an approved group (`dependencies.rego`, ARCH-DEP-001); the approved BOM is decided (DEC-013 K11 Q4) | None; adding a group changes the list |
 | Transaction propagation policy | [DEC-006](../decisions/DEC-006-architecture-tests.md), [DEC-013](../decisions/DEC-013-kept-factory-rules.md#rules-kept-from-deleted-records) K11 | Decided (Q5): only the default `REQUIRED` in production code, checked by `ARCH-TRANSACTIONS` | None; another propagation needs a decision |
 | Base-image updates | [DEC-015](../decisions/DEC-015-base-image-updates.md) | Deferred: digest-pinned base images are updated by hand; the image gate (DEC-008) signals a needed update | Choose a tool (Dependabot recommended) before a service is deployed beyond the local machine |
+| Hosting the factory | [DEC-029](../decisions/DEC-029-factory-hosting.md) | Deferred: the factory runs on the developer's machine only | Answer DEC-029 Q1 to Q3 before anything is provisioned |
 | Tools not adopted for unselected architecture styles | [DEC-003](../decisions/DEC-003-architecture-fitness-functions.md) | Not adopted: jMolecules, Spring Modulith, SOA, reactive and batch tools | Revisit only if a service adopts one of those styles |
 
 ### Waiting for a trigger
