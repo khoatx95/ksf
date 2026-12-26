@@ -149,7 +149,7 @@ Prerequisites: the existing PMD/ArchUnit prerequisites (JDK 21, Maven 3.9+, Pyth
 3.9+, Bash) and application build tools. The runner downloads the pinned
 **SonarScanner CLI 8.0.1.6346** jar through `scripts/tools.py` and checks its SHA-256
 ([config/tools](../tools/README.md)). The GitHub workflow pins the same CLI and scan action
-v7.0.0 by commit SHA.
+v9.0.0 by commit SHA.
 
 Set `SONAR_HOST_URL` and inject `SONAR_TOKEN` through your secret environment.
 `SONAR_PROJECT_KEY` is optional and defaults to `kbi-software-factory`. SonarQube Cloud also

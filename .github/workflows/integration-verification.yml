@@ -22,8 +22,8 @@ jobs:
   evidence:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
@@ -38,14 +38,14 @@ jobs:
         run: python3 scripts/verification_mode.py run --name "Verify every service's SBOM lists its runtime dependencies" -- python3 scripts/check-sbom.py
       - name: Upload SBOMs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sbom
           path: services/*/target/classes/META-INF/sbom/application.cdx.json
           if-no-files-found: ignore
       - name: Upload Failsafe reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: failsafe-reports
           path: services/*/target/failsafe-reports/

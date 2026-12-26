@@ -20,7 +20,7 @@ jobs:
   registry:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Verify the pattern registry validator
         run: python3 scripts/verification_mode.py run --name "Verify the pattern registry validator" -- python3 scripts/test-pattern-registry.py
       - name: Validate pattern registry coverage, relationships, references and CI wiring

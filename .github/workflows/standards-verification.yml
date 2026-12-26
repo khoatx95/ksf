@@ -20,7 +20,7 @@ jobs:
   registry:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Verify the standards registry validator
         run: python3 scripts/verification_mode.py run --name "Verify the standards registry validator" -- python3 scripts/test-standards-registry.py
       - name: Validate standards registry coverage, references and CI wiring
@@ -29,10 +29,10 @@ jobs:
   sql:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0  # released migrations are compared with the release tags
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .cache/tools
           key: tools-sql-${{ runner.os }}-${{ hashFiles('tools/python/sqlfluff.txt') }}
@@ -44,13 +44,13 @@ jobs:
   docs:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .cache/tools
           key: tools-docs-${{ runner.os }}-${{ hashFiles('config/tools/tools.json', 'tools/python/check-jsonschema.txt') }}
@@ -87,7 +87,7 @@ jobs:
   commits:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Verify the commit message check
@@ -115,8 +115,8 @@ jobs:
   null-safety:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'

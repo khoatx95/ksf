@@ -20,8 +20,8 @@ jobs:
   archunit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
@@ -33,7 +33,7 @@ jobs:
         run: python3 scripts/verification_mode.py run --name "Verify application architecture and shared rules" -- ./scripts/check-architecture.sh
       - name: Upload architecture test reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: archunit-reports
           path: tools/archunit/target/surefire-reports/
@@ -42,7 +42,7 @@ jobs:
   registry:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Verify the architecture registry validator
         run: python3 scripts/verification_mode.py run --name "Verify the architecture registry validator" -- python3 scripts/test-architecture-registry.py
       - name: Validate architecture registry coverage, references and CI wiring
@@ -51,8 +51,8 @@ jobs:
   maven-enforcer:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
