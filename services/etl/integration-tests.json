@@ -1,0 +1,59 @@
+{
+  "buildCommand": [
+    "./mvnw",
+    "--batch-mode",
+    "--no-transfer-progress",
+    "verify"
+  ],
+  "failsafeReports": [
+    "target/failsafe-reports"
+  ],
+  "capabilities": [
+    "api-contract",
+    "configuration-properties",
+    "connection-pool",
+    "external-http-client",
+    "jwt-authentication",
+    "observability",
+    "rbac",
+    "relational-database",
+    "rest-api",
+    "security"
+  ],
+  "notApplicable": {
+    "ABUSE-02": "No concurrency limit is specified",
+    "ABUSE-06": "No request duration limit is specified; the database pool bounds waiting",
+    "API-009": "No endpoint filters or sorts by request; the list is always in name order",
+    "API-010": "No request header besides Authorization and Content-Type is required",
+    "AUDIT-03": "Roles are changed in Keycloak, not in this service",
+    "AUTHN-007": "The service issues and refreshes no token; clients refresh at Keycloak",
+    "AUTHN-008": "Token revocation is not required: access tokens are short-lived and the identity provider ends sessions",
+    "AUTHN-08": "Token revocation is not required: access tokens are short-lived and the identity provider ends sessions",
+    "AUTHN-11": "The service rotates no refresh token",
+    "AUTHZ-003": "No method-level annotations; the use cases check the role, tested through every endpoint",
+    "AUTHZ-004": "Sources belong to the organization, not to a person; the role alone decides",
+    "AUTHZ-03": "Sources belong to the organization, not to a person; the role alone decides",
+    "AUTHZ-05": "No method-level annotations; the use cases check the role, tested through every endpoint",
+    "CFG-005": "No profile-specific beans (DEC-013 K11 Q13c)",
+    "CON-005": "No pessimistic lock; a change is a compare-and-set on the version",
+    "CON-008": "No explicit lock whose contention could time out",
+    "DB-004": "Nothing is deleted: a source is disabled in a new version",
+    "DB-008": "Rows are mapped without JPA relationships",
+    "INPUT-07": "The service runs no operating system command",
+    "INPUT-08": "The service evaluates no expression from input",
+    "INPUT-09": "The service reads no file named by input",
+    "INPUT-10": "Only Jackson records without polymorphic types are deserialized",
+    "MIG-007": "No release of the service exists yet",
+    "RES-001": "A call to another service is not retried automatically: it answers 503 and the person repeats it",
+    "RES-002": "A call to another service is not retried automatically",
+    "RES-003": "A call to another service is not retried automatically",
+    "RES-004": "A call to another service is not retried automatically",
+    "RES-007": "No bulkhead: the only call to another service reads a cached credential",
+    "RES-009": "No fallback is configured",
+    "RESOURCE-004": "No worker pool whose capacity bounds work",
+    "TX-004": "Only the default REQUIRED propagation (DEC-013 K11 Q5) and no nested transaction",
+    "TX-005": "The default READ COMMITTED isolation; no operation specifies another",
+    "TX-007": "No transaction timeout is configured"
+  },
+  "waivers": []
+}

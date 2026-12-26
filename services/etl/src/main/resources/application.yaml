@@ -1,0 +1,77 @@
+# Settings shared by every environment and every container of the service; containers differ only
+# through environment variables (SPRING_*, ETL_*), which also turn their modules on (DEC-032 Q1,
+# DEC-013 K11 Q13c).
+spring:
+  application:
+    name: etl
+  web:
+    resources:
+      add-mappings: false
+  datasource:
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 5000
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+  mvc:
+    problemdetails:
+      enabled: true
+  servlet:
+    multipart:
+      enabled: false
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+server:
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+  metrics:
+    distribution:
+      slo:
+        # The latency objective of slo.yaml needs this bucket (DEC-013 K38 Q1).
+        http.server.requests: 500ms
+  opentelemetry:
+    resource-attributes:
+      # With the application name, the "job" label of the metrics: kbi/etl (slo.yaml).
+      "[service.namespace]": kbi
+  tracing:
+    sampling:
+      probability: 1.0
+  otlp:
+    metrics:
+      export:
+        # On where a collector runs (the local deployment sets MANAGEMENT_OTLP_METRICS_EXPORT_*).
+        enabled: false
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+etl:
+  features:
+    source-registry: false
+  sources:
+    # The hosts that sources may use (PRD-015 FR-005): ETL_SOURCES_ALLOWED_HOSTS, a comma-separated
+    # list of names or *.example.com. An exact name may lead to a private address; a wildcard not.
+    allowed-hosts: []
+  vault:
+    # The address and the AppRole come from ETL_VAULT_URL, _ROLE_ID and _SECRET_ID.
+    mount: secret
+    # A credential rotated in Vault is in use within this time (PRD-015 NFR-003: 5 minutes).
+    refresh-after: 60s

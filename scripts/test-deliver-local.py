@@ -276,6 +276,8 @@ expect(any(c[-1] == "prometheus" and "--force-recreate" in c for c in sh.command
 for service, config in DEPLOYED.items():
     if "database" not in config:
         continue
+    expect(f"  {config['database']['container']}:\n    image: {deliver.database_image(config['database'])}\n" in compose_text,
+           f"{service}'s database is backed up and restored with its own image")
     expect(f"  {config['database']['network']}:\n    internal: true" in compose_text,
            f"{service}'s database network is declared internal in the Compose file")
 

@@ -34,7 +34,7 @@ Each service's "test" settings in SERVICES of scripts/deliver-local.py, all opti
 "checks" (SQL on the service's database that must give true once the stack runs),
 "dependencies" (services its stack also runs), "excluded" (Schemathesis options for operations the
 fuzzer must not call), "identity" (the Keycloak container, realm, audience and test callers with
-their realm roles; fuzzing and the scan sign in as the first caller) and "previousRelease" (a path the previous release must answer with 200 on
+their roles, of the realm or as "<client>:<role>"; fuzzing and the scan sign in as the first caller) and "previousRelease" (a path the previous release must answer with 200 on
 the new schema; the readiness probe by default).
 
 Reports go to build/reports/deployed/. Exit codes: 0 every suite passed, 1 a suite failed,
@@ -147,7 +147,10 @@ def identity_clients(sh, env, project, identity):
             # Longer than the suites take.
             "attributes": {"access.token.lifespan": "3600"}, "protocolMappers": [audience]}))
         for role in roles:
-            kcadm(f"add-roles -r {identity['realm']} --uusername service-account-{name} --rolename {role}")
+            # "<client>:<role>" is a role of a client; without a client it is one of the realm.
+            client, _, role_name = role.rpartition(":")
+            of = f"--cclientid {client} " if client else ""
+            kcadm(f"add-roles -r {identity['realm']} --uusername service-account-{name} {of}--rolename {role_name}")
     return created
 
 

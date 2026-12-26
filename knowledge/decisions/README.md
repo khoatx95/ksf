@@ -64,6 +64,7 @@ schemas, contracts, or profiles within the same service.
 | [DEC-030](DEC-030-etl-data-and-ai.md) Data serving, AI and retention choices of the ETL service | STC-019, PC-024, PAT-015, PC-035 | New `etl` service (PRD-021 to PRD-030): API store, vector store, embedding model, answers, model serving, retention and erasure, dashboards | decided |
 | [DEC-031](DEC-031-etl-approval-gaps.md) Gaps to close before the ETL PRDs are approved | STC-019, PC-024 | New `etl` service (PRD-015 to PRD-030): volume limits on one machine, first model, warehouse retention, document readers, repeatable training sets | decided |
 | [DEC-032](DEC-032-etl-platform.md) Platform choices of the ETL service | STC-008, PC-009, PC-014 | New `etl` service (PRD-015 to PRD-023): service shape, Java version, accounts, payload format, framework tables, alert notifications, first sources | decided |
+| [DEC-033](DEC-033-etl-implementation-choices.md) Choices made while implementing PRD-015 to PRD-030, for review | none | `etl`: what the PRDs leave open, decided by Claude under the owner's instruction | decided |
 
 Statuses: `pending` awaits a user decision; `decided` records an explicit answer;
 `superseded` links to a replacement; `withdrawn` explains why the choice is no

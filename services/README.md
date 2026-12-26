@@ -6,6 +6,7 @@ Each application, with its responsibility:
 |---|---|
 | [factory](factory/README.md) | The control plane of the AI Software Factory: projects, runs, agent access, approvals and publishing |
 | [sandbox-runner](sandbox-runner/README.md) | Builds, tests and scans the code that agents submit, in sandboxes; the only service that reaches the Docker socket |
+| [etl](etl/README.md) | The data platform: collects data from registered sources, cleans it and serves it |
 
 To take a first product from an input to a merged pull request, follow
 [First real run](factory/FIRST-RUN.md).

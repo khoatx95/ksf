@@ -1,0 +1,53 @@
+# Unit tests of the alerts in slo-rules.yaml (DEC-013 K38 Q3), run by scripts/check-slo.py:
+# 100 requests every 30 seconds for one hour.
+rule_files:
+  - slo-rules.yaml
+evaluation_interval: 30s
+tests:
+  # Every request succeeds quickly: nothing fires.
+  - interval: 30s
+    input_series:
+      - series: 'http_server_requests_milliseconds_count{job="kbi/etl",status="200"}'
+        values: '0+100x120'
+      - series: 'http_server_requests_milliseconds_count{job="kbi/etl",status="500"}'
+        values: '0+0x120'
+      - series: 'http_server_requests_milliseconds_bucket{job="kbi/etl",le="500"}'
+        values: '0+100x120'
+    promql_expr_test:
+      - expr: count by (alertname, severity) (ALERTS{alertstate="firing"})
+        eval_time: 1h
+        exp_samples: []
+  # Half of the requests fail with a server error.
+  - interval: 30s
+    input_series:
+      - series: 'http_server_requests_milliseconds_count{job="kbi/etl",status="200"}'
+        values: '0+50x120'
+      - series: 'http_server_requests_milliseconds_count{job="kbi/etl",status="500"}'
+        values: '0+50x120'
+      - series: 'http_server_requests_milliseconds_bucket{job="kbi/etl",le="500"}'
+        values: '0+100x120'
+    promql_expr_test:
+      - expr: count by (alertname, severity) (ALERTS{alertstate="firing"})
+        eval_time: 1h
+        exp_samples:
+          - labels: '{alertname="EtlAvailability", severity="page"}'
+            value: 1
+          - labels: '{alertname="EtlAvailability", severity="ticket"}'
+            value: 1
+  # Half of the requests take longer than 500 ms.
+  - interval: 30s
+    input_series:
+      - series: 'http_server_requests_milliseconds_count{job="kbi/etl",status="200"}'
+        values: '0+100x120'
+      - series: 'http_server_requests_milliseconds_count{job="kbi/etl",status="500"}'
+        values: '0+0x120'
+      - series: 'http_server_requests_milliseconds_bucket{job="kbi/etl",le="500"}'
+        values: '0+50x120'
+    promql_expr_test:
+      - expr: count by (alertname, severity) (ALERTS{alertstate="firing"})
+        eval_time: 1h
+        exp_samples:
+          - labels: '{alertname="EtlLatency", severity="page"}'
+            value: 1
+          - labels: '{alertname="EtlLatency", severity="ticket"}'
+            value: 1

@@ -80,7 +80,8 @@ SAFE = re.compile(r"^[A-Za-z0-9+/=_.-]+$")
 #   "database": "container", "name", "owner", "ownerSecret", "runtime", "runtimeSecret" (owner for
 #               Flyway, data-only runtime role for the service, DEC-013 K26 Q1), "backups" (the volume,
 #               DEC-013 K26 Q2) and "network" (the internal network that only the service and its
-#               database join, DEC-013 K9), all as declared in deploy/local/compose.yaml;
+#               database join, DEC-013 K9), all as declared in deploy/local/compose.yaml; "image" when it
+#               is not DATABASE_IMAGE;
 #   "objects":  optional object storage (DEC-017): "container" and "port" of the store, "bucket",
 #               "image" (the one Compose runs), "network" (only the service and its store join),
 #               "backups" (the volume), "accessKey" and "secretKey" (names of secrets), "table" and
@@ -143,6 +144,31 @@ SERVICES = {
         "health": "http://127.0.0.1:18110/actuator/health",
         "smoke": ["http://127.0.0.1:18110/actuator/health/readiness"],
         "test": {"port": "28110", "testedBy": "factory"},
+    },
+    # The data platform (PRD-015 and later): sources, pipelines and what they feed.
+    "etl": {
+        "image": "ETL_IMAGE",
+        "secrets": {"ETL_DB_PASSWORD": "password", "ETL_DB_RUNTIME_PASSWORD": "password",
+                    # How the service signs in to Vault, which holds the credentials of the sources.
+                    "ETL_VAULT_SECRET_ID": "password"},
+        "settings": {"ETL_FEATURES_SOURCE_REGISTRY": "true"},
+        "sbom": "/app/META-INF/sbom/application.cdx.json",
+        "health": "http://127.0.0.1:18120/actuator/health",
+        "smoke": ["http://127.0.0.1:18120/actuator/health/readiness"],
+        "database": {"container": "etl-db", "name": "etl", "owner": "etl",
+                     "ownerSecret": "ETL_DB_PASSWORD", "runtime": "etl_app",
+                     "runtimeSecret": "ETL_DB_RUNTIME_PASSWORD", "backups": "etl-db-backups",
+                     "network": "etl-data",
+                     # PostgreSQL 17 with pgvector, which later milestones need (DEC-033).
+                     "image": "pgvector/pgvector:pg17@sha256:"
+                              "5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061"},
+        "test": {
+            "port": "28120",
+            "identity": {"container": "keycloak", "realm": "factory", "audience": "etl-api",
+                         # "<client>:<role>" is a role of a client, here of the service itself.
+                         "clients": {"e2e-admin": ["etl-api:administrator"],
+                                     "e2e-operator": ["etl-api:operator"], "e2e-user": ["etl-api:reader"]}},
+        },
     },
 }
 PROJECT = "kbi-local"  # the Compose project name in deploy/local/compose.yaml
@@ -331,11 +357,16 @@ alter role {role} with login nosuperuser nocreatedb nocreaterole noinherit passw
 """)
 
 
+def database_image(database):
+    """The image that runs, backs up and restores a service's database."""
+    return database.get("image", DATABASE_IMAGE)
+
+
 def backup_command(database, sql_tool, arguments):
     """A one-off container on the database's network with the backups volume; PGPASSWORD comes from
     the environment of this process, never from a command line."""
     return ["docker", "run", "--rm", "--network", f"{PROJECT}_{database['network']}", "-e", "PGPASSWORD",
-            "-v", f"{PROJECT}_{database['backups']}:/backups", DATABASE_IMAGE, "sh", "-c",
+            "-v", f"{PROJECT}_{database['backups']}:/backups", database_image(database), "sh", "-c",
             f"{sql_tool} -h {database['container']} -U {database['owner']} -d {database['name']} {arguments}"]
 
 

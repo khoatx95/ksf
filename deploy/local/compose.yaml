@@ -439,6 +439,136 @@ services:
     networks:
       - factory-data
 
+  # The data platform (services/etl, PRD-015 and later). One image; each container turns its own
+  # modules on (DEC-032 Q1). Deployed by digest by scripts/deliver-local.py.
+  etl:
+    image: ${ETL_IMAGE}
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://etl-db:5432/etl
+      SPRING_DATASOURCE_USERNAME: etl_app
+      SPRING_DATASOURCE_PASSWORD: ${ETL_DB_RUNTIME_PASSWORD}
+      SPRING_FLYWAY_USER: etl
+      SPRING_FLYWAY_PASSWORD: ${ETL_DB_PASSWORD}
+      # The issuer as the tokens name it; the keys over the Compose network.
+      ETL_SECURITY_ISSUER: http://127.0.0.1:${KEYCLOAK_PORT:-18180}/realms/factory
+      ETL_SECURITY_JWK_SET_URI: http://keycloak:8080/realms/factory/protocol/openid-connect/certs
+      ETL_SECURITY_AUDIENCE: etl-api
+      ETL_FEATURES_SOURCE_REGISTRY: ${ETL_FEATURES_SOURCE_REGISTRY:-false}
+      # The hosts that sources may use (PRD-015 FR-005), separated by commas.
+      ETL_SOURCES_ALLOWED_HOSTS: ${ETL_SOURCES_ALLOWED_HOSTS:-api.github.com}
+      ETL_VAULT_URL: http://vault:8200
+      ETL_VAULT_ROLE_ID: etl
+      ETL_VAULT_SECRET_ID: ${ETL_VAULT_SECRET_ID}
+      MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT: http://jaeger:4318/v1/traces
+      MANAGEMENT_OTLP_METRICS_EXPORT_ENABLED: "true"
+      MANAGEMENT_OTLP_METRICS_EXPORT_URL: http://prometheus:9090/api/v1/otlp/v1/metrics
+      # Tells the metrics of the service's containers apart.
+      OTEL_RESOURCE_ATTRIBUTES: service.instance.id=etl
+    ports:
+      - "127.0.0.1:${ETL_PORT:-18120}:8080"
+    depends_on:
+      etl-db:
+        condition: service_healthy
+      vault:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+      jaeger:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "/opt/java/bin/java", "-XX:TieredStopAtLevel=1", "-cp", "/probe", "HealthProbe",
+             "http://127.0.0.1:8080/actuator/health/readiness"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "1"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - services
+      - etl-data
+      - etl-secrets
+
+  # PostgreSQL 17 with pgvector, which later milestones of etl need (DEC-033).
+  etl-db:
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    user: postgres
+    environment:
+      POSTGRES_DB: etl
+      POSTGRES_USER: etl
+      POSTGRES_PASSWORD: ${ETL_DB_PASSWORD}
+    volumes:
+      - etl-db-data:/var/lib/postgresql/data
+      - etl-db-backups:/backups
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "etl", "-d", "etl"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.5"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - etl-data
+
+  # The credentials of etl's sources (PRD-015 FR-004), on a network that only etl joins. A person
+  # writes them with "docker exec" (services/etl/RUNBOOK.md); the service may only read them.
+  vault:
+    image: ${VAULT_IMAGE:-kbi-local/vault:local}
+    build: ./vault
+    pull_policy: build
+    environment:
+      VAULT_ETL_SECRET_ID: ${ETL_VAULT_SECRET_ID}
+    volumes:
+      - vault-data:/vault/file
+    read_only: true
+    tmpfs:
+      - /tmp
+      # A volume of the base image that this deployment does not use.
+      - /vault/logs
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "sh", "-c", "test -f /tmp/ready && wget -q --spider http://127.0.0.1:8200/v1/sys/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.5"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - etl-secrets
+
   # Single sign-on (DEC-016). Administration at http://127.0.0.1:18180 as "admin"; the password is
   # the Keychain item kbi-local/KEYCLOAK_ADMIN_PASSWORD.
   keycloak:
@@ -523,7 +653,8 @@ services:
 # The broker is on "events", which the services that publish or consume events join (DEC-010). The
 # registry stays on the default network.
 #
-# A new service adds its container, its database (postgres:17-alpine, pinned by digest like the
+# A new service adds its container, its database (postgres:17-alpine or the "image" of its database in
+# scripts/deliver-local.py, pinned by digest like the
 # images above) on an internal "<name>-data" network, and the database's data and backups volumes,
 # and registers itself in SERVICES of scripts/deliver-local.py.
 networks:
@@ -537,6 +668,11 @@ networks:
     internal: true
   keycloak-data:
     internal: true
+  etl-data:
+    internal: true
+  # Vault and the service that reads credentials from it.
+  etl-secrets:
+    internal: true
 
 volumes:
   factory-db-data:
@@ -545,6 +681,10 @@ volumes:
   # A cache of the libraries that builds used.
   sandbox-mirror-data:
   keycloak-db-data:
+  etl-db-data:
+  etl-db-backups:
+  # Vault's storage with its unseal key (deploy/local/vault/start.sh).
+  vault-data:
   registry-data:
   # 30 days of metrics (DEC-013 K38 Q2).
   prometheus-data:

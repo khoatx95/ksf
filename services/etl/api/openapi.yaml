@@ -1,0 +1,577 @@
+openapi: 3.0.3
+info:
+  title: etl API
+  version: 0.1.0
+  description: 'The ETL service: which sources it reads (PRD-015). Every request needs an access token
+    from the single sign-on provider with a role of this service. Each group of endpoints exists only
+    while its feature flag is on.'
+  contact:
+    name: etl maintainers
+    url: https://github.com/khoatx95/ksf
+servers:
+  - url: http://127.0.0.1:18120
+    description: Local deployment
+security:
+  - singleSignOn: []
+tags:
+  - name: sources
+    description: The registry of sources.
+  - name: audit
+    description: The audit trail.
+paths:
+  /v1/sources:
+    post:
+      tags:
+        - sources
+      operationId: registerSource
+      summary: Register a source
+      description: Administrators only.
+      x-idempotency: natural-key
+      x-idempotency-reason: The name is unique, so a repeated request answers 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterSource'
+      responses:
+        '201':
+          description: Register a source.
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Path of the new source.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Source'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    get:
+      tags:
+        - sources
+      operationId: listSources
+      summary: List the sources
+      description: The current version of each, in name order.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Page size.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 600
+            pattern: '^[A-Za-z0-9_-]+$'
+          description: The nextCursor of the previous page.
+      responses:
+        '200':
+          description: List the sources.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourcePage'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/sources/{name}:
+    get:
+      tags:
+        - sources
+      operationId: getSource
+      summary: Read a source
+      description: Its current version.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 63
+            pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+          description: Name of the source.
+      responses:
+        '200':
+          description: Read a source.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Source'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      tags:
+        - sources
+      operationId: changeSource
+      summary: Change or disable a source
+      description: Administrators only. Each change makes a new version; the old ones stay readable.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 63
+            pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+          description: Name of the source.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangeSource'
+      responses:
+        '200':
+          description: Change or disable a source.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Source'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/sources/{name}/versions/{version}:
+    get:
+      tags:
+        - sources
+      operationId: getSourceVersion
+      summary: Read one version of a source
+      description: Every version stays readable.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 63
+            pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+          description: Name of the source.
+        - name: version
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+          description: Version of the source.
+      responses:
+        '200':
+          description: Read one version of a source.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Source'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/sources/{name}/credential:
+    get:
+      tags:
+        - sources
+      operationId: checkCredential
+      summary: Check the credential of a source
+      description: Operators only. Shows which version of the credential is in use, never the credential.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 63
+            pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+          description: Name of the source.
+      responses:
+        '200':
+          description: Check the credential of a source.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CredentialStatus'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/audit-events:
+    get:
+      tags:
+        - audit
+      operationId: listAuditEvents
+      summary: Read the audit trail
+      description: Administrators only; newest first.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Page size.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 600
+            pattern: '^[A-Za-z0-9_-]+$'
+          description: The nextCursor of the previous page.
+      responses:
+        '200':
+          description: Read the audit trail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditEventPage'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+components:
+  securitySchemes:
+    singleSignOn:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    InvalidRequest:
+      description: The request is not valid.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthenticated:
+      description: No valid access token.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: The caller's role or scopes do not allow the operation.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: No such resource, or none this caller may know of.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: The state of the resource does not allow the change; code says why.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    TooLarge:
+      description: The request body is above the limit.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    UnsupportedMediaType:
+      description: The body has another media type.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    InternalError:
+      description: The request could not be completed.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unavailable:
+      description: Something that the request needs does not answer; try again later.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+          description: Seconds to wait before the next request.
+  schemas:
+    SourceDefinition:
+      type: object
+      description: Everything that the owner of a source decides about it.
+      required:
+        - type
+        - dataset
+        - owner
+        - classification
+        - enabled
+      additionalProperties: false
+      properties:
+        type:
+          type: string
+          enum:
+            - REST_API
+            - GRAPHQL_API
+            - WEBHOOK
+            - CLICKSTREAM
+            - MQTT
+            - POSTGRESQL
+            - MYSQL
+            - PARTNER_KAFKA
+            - KINESIS
+        dataset:
+          type: string
+          minLength: 1
+          maxLength: 63
+          pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+          description: The dataset that the source feeds.
+        owner:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Who owns the source.
+        classification:
+          type: string
+          enum:
+            - PUBLIC
+            - INTERNAL
+            - CONFIDENTIAL
+            - RESTRICTED
+        enabled:
+          type: boolean
+          description: Whether the source is read.
+        endpoint:
+          type: string
+          maxLength: 2000
+          description: How to reach it, over TLS and on a host that the operator allows; absent for a
+            source that calls the service.
+        schedule:
+          type: string
+          maxLength: 100
+          description: 'When its job runs: a cron expression of five fields, in UTC.'
+        orderingKey:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The field whose equal values keep their order.
+        credentialPath:
+          type: string
+          maxLength: 200
+          pattern: '^etl(/[a-z0-9][a-z0-9_-]*)+$'
+          description: Where Vault keeps the credential, never the credential.
+        options:
+          type: object
+          maxProperties: 40
+          additionalProperties:
+            type: string
+            maxLength: 2000
+          description: Settings of the module that reads the source.
+    RegisterSource:
+      type: object
+      description: A new source.
+      required:
+        - name
+        - definition
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 63
+          pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+          description: Unique name.
+        definition:
+          $ref: '#/components/schemas/SourceDefinition'
+    ChangeSource:
+      type: object
+      description: The version that was read and the whole new definition.
+      required:
+        - version
+        - definition
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          format: int32
+          minimum: 1
+        definition:
+          $ref: '#/components/schemas/SourceDefinition'
+    Source:
+      type: object
+      description: One version of a source.
+      required:
+        - name
+        - version
+        - definition
+        - changedAt
+        - changedBy
+      properties:
+        name:
+          type: string
+        version:
+          type: integer
+          format: int32
+        definition:
+          $ref: '#/components/schemas/SourceDefinition'
+        changedAt:
+          type: string
+          format: date-time
+        changedBy:
+          type: string
+          description: Subject of the caller.
+    SourcePage:
+      type: object
+      description: One page.
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Source'
+        nextCursor:
+          type: string
+          description: Cursor of the next page; absent on the last.
+    CredentialStatus:
+      type: object
+      description: Which version of a credential is in use.
+      required:
+        - version
+        - readAt
+      properties:
+        version:
+          type: integer
+          format: int32
+          description: Version in Vault.
+        readAt:
+          type: string
+          format: date-time
+    AuditEvent:
+      type: object
+      description: Who changed what.
+      required:
+        - id
+        - actor
+        - action
+        - target
+        - occurredAt
+        - traceId
+      properties:
+        id:
+          type: string
+          format: uuid
+        actor:
+          type: string
+        action:
+          type: string
+          description: What happened, such as SOURCE_DISABLED.
+        target:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+        traceId:
+          type: string
+    AuditEventPage:
+      type: object
+      description: One page.
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/AuditEvent'
+        nextCursor:
+          type: string
+          description: Cursor of the next page; absent on the last.
+    Problem:
+      type: object
+      description: RFC 9457 problem details.
+      required:
+        - status
+        - code
+      properties:
+        status:
+          type: integer
+        code:
+          type: string
+          description: Stable error code.
+        type:
+          type: string
+        title:
+          type: string
+        detail:
+          type: string
+        instance:
+          type: string
+        traceId:
+          type: string
+          description: Correlation ID of the request.

@@ -1,0 +1,22 @@
+{
+  "basePackage": "com.kbi.etl",
+  "buildCommand": ["./mvnw", "--batch-mode", "--no-transfer-progress", "clean", "process-classes"],
+  "classDirectories": ["target/classes"],
+  "communication": ["request-response"],
+  "data": ["crud"],
+  "patterns": [
+    "application/dependency-injection",
+    "application/service-layer",
+    "application/data-transfer-object",
+    "application/ports-and-adapters",
+    "persistence/optimistic-locking",
+    "persistence/audit-trail",
+    "persistence/cursor-pagination",
+    "persistence/database-per-service",
+    "resilience/circuit-breaker",
+    "resilience/timeout",
+    "security-observability/rbac",
+    "security-observability/token-based-authentication"
+  ],
+  "patternDecisions": []
+}

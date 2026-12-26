@@ -60,7 +60,7 @@ def secrets_of(sh, config):
 def newest_age_hours(sh, database, now):
     """The age of the newest dump in the backups volume, or None without one."""
     command = ["docker", "run", "--rm", "--network", "none", "-v",
-               f"{deliver.PROJECT}_{database['backups']}:/backups:ro", deliver.DATABASE_IMAGE, "sh", "-c",
+               f"{deliver.PROJECT}_{database['backups']}:/backups:ro", deliver.database_image(database), "sh", "-c",
                "ls -1t /backups/*.dump 2>/dev/null | head -n 1 | xargs -r stat -c %Y"]
     modified = sh.run(command).stdout.strip()
     return (now.timestamp() - int(modified)) / 3600 if modified else None

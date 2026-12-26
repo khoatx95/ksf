@@ -10,7 +10,7 @@ python3 scripts/deliver-local.py <service>
 
 The services are [factory](../../services/factory/README.md) and
 [sandbox-runner](../../services/sandbox-runner/README.md), which builds the code the factory takes:
-deliver both, or submitted code waits. A service becomes deployable when it has a `Dockerfile`, its
+deliver both, or submitted code waits; and [etl](../../services/etl/README.md). A service becomes deployable when it has a `Dockerfile`, its
 containers in [compose.yaml](compose.yaml) and an entry in `SERVICES` of
 [scripts/deliver-local.py](../../scripts/deliver-local.py), which documents the fields. A service
 that needs another is delivered after it.
@@ -64,7 +64,9 @@ written to a file or put on a command line.
 | factory | `http://127.0.0.1:18100` | The control plane ([runbook](../../services/factory/RUNBOOK.md)); database `factory-db`, volumes `kbi-local_factory-db-data` and `-backups`; object storage `factory-store` (SeaweedFS, [DEC-017](../../knowledge/decisions/DEC-017-factory-object-storage-and-retention.md)), volumes `kbi-local_factory-store-data` and `-backups`; the throwaway test stack publishes it on `127.0.0.1:28100` |
 | sandbox-runner | `http://127.0.0.1:18110` (health only) | Builds submitted code in sandboxes ([runbook](../../services/sandbox-runner/RUNBOOK.md)); no database; mounts the Docker socket, which no other container does; the throwaway test stack of factory runs it too |
 | sandbox-mirror | only the runner and the sandboxes | The [library mirror](../sandbox/mirror/README.md) of the builds, volume `kbi-local_sandbox-mirror-data`, a cache |
-| Keycloak | `http://127.0.0.1:18180` | Single sign-on of factory ([DEC-016](../../knowledge/decisions/DEC-016-factory-identity.md)), image built from `keycloak/`; database `keycloak-db`, volume `kbi-local_keycloak-db-data`, not backed up by delivery; the throwaway test stack publishes it on `127.0.0.1:28180` |
+| etl | `http://127.0.0.1:18120` | The data platform ([runbook](../../services/etl/RUNBOOK.md)); database `etl-db`, volumes `kbi-local_etl-db-data` and `-backups`; the throwaway test stack publishes it on `127.0.0.1:28120` |
+| Vault | only etl | HashiCorp Vault with the credentials of etl's sources, image built from `vault/`; volume `kbi-local_vault-data`, which also holds its unseal key; not backed up ([DEC-033](../../knowledge/decisions/DEC-033-etl-implementation-choices.md) 015-3) |
+| Keycloak | `http://127.0.0.1:18180` | Single sign-on of factory and etl ([DEC-016](../../knowledge/decisions/DEC-016-factory-identity.md)), image built from `keycloak/`; database `keycloak-db`, volume `kbi-local_keycloak-db-data`, not backed up by delivery; the throwaway test stack publishes it on `127.0.0.1:28180` |
 | Mailpit | `http://127.0.0.1:18025` | The SMTP server of the stack (`mailpit:1025`): keeps the newest 500 mails in memory, nothing leaves the machine. The throwaway test stack publishes it on `127.0.0.1:28025` |
 | Kafka | `127.0.0.1:19094` | Apache Kafka 4.4, one KRaft node, volume `kbi-local_kafka-data`; services reach it as `kafka:9092` on the `events` network; no authentication until a hosted environment exists ([DEC-010](../../knowledge/decisions/DEC-010-sfpm-done-by-events.md) Q5); the throwaway test stack publishes it on `127.0.0.1:29094` |
 | Registry | `http://localhost:5005` | Volume `kbi-local_registry-data`; port 5000 is taken by macOS AirPlay |

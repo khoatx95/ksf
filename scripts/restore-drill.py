@@ -268,7 +268,7 @@ def drill(service, backup=None, sh=None, say=print, now=lambda: datetime.now(tim
     env = {"PGPASSWORD": secret(sh, database["ownerSecret"]), "RUNTIME_PASSWORD": secret(sh, database["runtimeSecret"])}
     command = ["docker", "run", "--rm", "--network", f"{deliver.PROJECT}_{database['network']}",
                "-e", "PGPASSWORD", "-e", "RUNTIME_PASSWORD",
-               "-v", f"{deliver.PROJECT}_{database['backups']}:/backups:ro", deliver.DATABASE_IMAGE,
+               "-v", f"{deliver.PROJECT}_{database['backups']}:/backups:ro", deliver.database_image(database),
                "sh", "-c", script(database, backup, objects)]
     for attempt in range(1, ATTEMPTS + 1):
         result = sh.run(command, env=env, check=False)
