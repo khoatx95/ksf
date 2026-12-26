@@ -10,8 +10,8 @@ each entry is in force until the owner changes it.
 - Conflict / relationship IDs: none unless an entry names one
 - Opened: 2026-12-22
 - Decided: 2026-12-22; entries from PRD-006 on: 2026-12-24 and later
-- Decision maker: Claude, under the repository owner's instruction of 2026-12-22 below; **awaiting the
-  owner's review**
+- Decision maker: Claude, under the repository owner's instruction of 2026-12-22 below; accepted by
+  the owner on 2026-12-26
 - Supersedes / superseded by: none
 
 ## Why
@@ -27,6 +27,9 @@ way".
 For PRD-010 to PRD-014 the owner instructed again on 2026-12-25: "Implement turn by turn for prd
 010-014. Commit and push whenever each is done. Go ahead with your suggestion and record your
 decisions".
+
+On 2026-12-26 the owner accepted all entries as they are, without going through each one. An entry can
+still be changed later.
 
 These instructions cover choices of design and scope. They do not cover spending, publishing outside
 this repository, using an account or credential, or deleting anything that is not the session's own.
@@ -245,4 +248,5 @@ reworked, possibly after later milestones built on it.
 
 ## Verification
 
-Each PRD's implementation tests the behavior its entries describe. The owner reviews the entries.
+Each PRD's implementation tests the behavior its entries describe. The owner accepted the
+entries on 2026-12-26.

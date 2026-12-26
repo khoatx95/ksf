@@ -1,5 +1,6 @@
 # Domain and engineering terms accepted by cspell in Markdown PRDs.
 # Add new project-specific terms here in alphabetical order.
+apicurio
 appsec
 argon2id
 asvs
@@ -28,24 +29,29 @@ jsonschema
 kafka
 kbi
 kebab
+lakehouse
 leetspeak
 lychee
 makai
 markdownlint
 mermaid
+metabase
 nfkc
 observability
+onnx
 openapi
 owasp
 p50
 p95
 p99
+pgvector
 pii
 prd
 prds
 promtool
 rbac
 rego
+reranker
 resends
 rfc
 rollout
@@ -59,6 +65,7 @@ semver
 slo
 slos
 sloth
+snowpipe
 sonarqube
 spectral
 structurizr

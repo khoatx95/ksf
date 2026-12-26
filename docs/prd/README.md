@@ -5,6 +5,7 @@ Store repository-level Markdown PRDs here as `PRD-NNN-short-slug.md` (for exampl
 or `services/<name>/prd/PRD-NNN-short-slug.md`.
 
 The [AI Software Factory roadmap](ROADMAP.md) lists the milestone PRDs and their order.
+The [ETL service roadmap](ROADMAP-ETL.md) does the same for PRD-015 to PRD-030.
 
 ## Authoring workflow
 
