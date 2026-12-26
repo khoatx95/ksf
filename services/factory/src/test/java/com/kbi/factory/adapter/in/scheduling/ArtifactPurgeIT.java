@@ -3,7 +3,6 @@ package com.kbi.factory.adapter.in.scheduling;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.kbi.factory.application.model.command.StoreArtifactCommand;
@@ -215,7 +214,6 @@ class ArtifactPurgeIT extends ApiTest {
       failed = purge.purgeExpired();
     } finally {
       ObjectStorage.shared().unpause();
-      awaitWrites();
     }
 
     assertThat(failed.failures()).anyMatch(failure -> failure.startsWith(log.id().value() + ":"));
@@ -223,17 +221,6 @@ class ArtifactPurgeIT extends ApiTest {
     purge.purgeExpired();
     assertThat(contents.get(log.storageKey())).isEmpty();
     assertThat(deletions(log)).isEqualTo(1);
-  }
-
-  /** The engine refuses writes for a moment after a stall; later tests must not see that. */
-  private void awaitWrites() {
-    await()
-        .atMost(Duration.ofSeconds(60))
-        .ignoreExceptions()
-        .untilAsserted(() -> {
-          contents.put("probe", Content.wrap(new byte[] {1}));
-          contents.delete("probe");
-        });
   }
 
   @Test
