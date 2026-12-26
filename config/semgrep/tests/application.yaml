@@ -19,3 +19,12 @@ app:
     type: string
   # ruleid: kbi.config.hardcoded-secret
   refresh-token: literal-refresh-value
+dbt:
+  # ok: kbi.config.hardcoded-secret
+  password: "{{ env_var('WAREHOUSE_PASSWORD') }}"
+dbt-with-default:
+  # ruleid: kbi.config.hardcoded-secret
+  password: "{{ env_var('WAREHOUSE_PASSWORD', 'changeit') }}"
+dbt-with-literal:
+  # ruleid: kbi.config.hardcoded-secret
+  password: "{{ 'changeit' }}"

@@ -76,6 +76,7 @@ public final class YamlLakeDesign implements LakeDesign {
             .map(column ->
                 new LakeColumn(column.getKey(), new ColumnType(column.getValue().asString())))
             .toList(),
+        table.path("warehouse").asBoolean(false),
         table.required("sql").asString());
   }
 

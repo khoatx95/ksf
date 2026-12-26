@@ -711,6 +711,14 @@ services:
       ETL_LAKE_ACCESS_KEY: ${ETL_LAKE_ACCESS_KEY}
       ETL_LAKE_SECRET_KEY: ${ETL_LAKE_SECRET_KEY}
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      ETL_FEATURES_WAREHOUSE: ${ETL_FEATURES_WAREHOUSE:-false}
+      ETL_WAREHOUSE_URL: jdbc:postgresql://etl-warehouse:5432/warehouse
+      ETL_WAREHOUSE_PASSWORDS_OWNER: ${ETL_WAREHOUSE_PASSWORD}
+      ETL_WAREHOUSE_PASSWORDS_SINK: ${ETL_WAREHOUSE_SINK_PASSWORD}
+      ETL_WAREHOUSE_PASSWORDS_DBT: ${ETL_WAREHOUSE_DBT_PASSWORD}
+      ETL_WAREHOUSE_PASSWORDS_READER: ${ETL_WAREHOUSE_READER_PASSWORD}
+      ETL_WAREHOUSE_DBT_URL: http://etl-dbt:8080
+      ETL_WAREHOUSE_DBT_PASSWORD: ${ETL_DBT_PASSWORD}
       OTEL_RESOURCE_ATTRIBUTES: service.instance.id=etl-transform
     ports:
       - "127.0.0.1:${ETL_TRANSFORM_PORT:-18123}:8080"
@@ -721,6 +729,9 @@ services:
       etl-lake:
         condition: service_healthy
       kafka:
+        condition: service_healthy
+      # Which it migrates.
+      etl-warehouse:
         condition: service_healthy
     read_only: true
     tmpfs:
@@ -752,6 +763,7 @@ services:
       - etl-data
       - etl-objects
       - events
+      - etl-marts
 
   # Spark in one process (PRD-021 FR-006), an image of its own from services/etl/spark. Whoever knows
   # its password can read and write the lake, so only etl-transform gets it.
@@ -794,6 +806,75 @@ services:
     restart: unless-stopped
     networks:
       - etl-objects
+
+  # The warehouse with the marts (PRD-022), a server of its own, so that a query of a reader or a full
+  # disk stops neither the service nor its database. It is not backed up (services/etl/RUNBOOK.md).
+  etl-warehouse:
+    image: pgvector/pgvector:pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+    user: postgres
+    environment:
+      POSTGRES_DB: warehouse
+      POSTGRES_USER: etl_warehouse
+      POSTGRES_PASSWORD: ${ETL_WAREHOUSE_PASSWORD}
+    volumes:
+      - etl-warehouse-data:/var/lib/postgresql/data
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "etl_warehouse", "-d", "warehouse"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "1"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - etl-marts
+
+  # dbt behind an API with one method (PRD-022 FR-003), an image of its own from services/etl/dbt.
+  etl-dbt:
+    image: ${ETL_DBT_IMAGE}
+    environment:
+      ETL_DBT_PORT: "8080"
+      ETL_DBT_PASSWORD: ${ETL_DBT_PASSWORD}
+      ETL_DBT_WAREHOUSE_HOST: etl-warehouse
+      ETL_DBT_WAREHOUSE_PASSWORD: ${ETL_WAREHOUSE_DBT_PASSWORD}
+    depends_on:
+      etl-warehouse:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      # Also what dbt compiles, new for each build.
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "/usr/bin/python3.13", "/app/dbt/server.py", "--health"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "1"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - etl-marts
 
   # The schemas of the topics for their readers (PRD-018 FR-006), kept in Kafka itself. The contract
   # services/etl/api/asyncapi.yaml is their source, so there is nothing to back up.
@@ -1044,6 +1125,9 @@ networks:
     internal: true
   etl-objects:
     internal: true
+  # The warehouse, what loads it and what builds its marts.
+  etl-marts:
+    internal: true
   # Vault and the service that reads credentials from it.
   etl-secrets:
     internal: true
@@ -1066,6 +1150,7 @@ volumes:
   # Files that the transforms work on (PRD-021).
   etl-transform-data:
   etl-spark-data:
+  etl-warehouse-data:
   # Vault's storage with its unseal key (deploy/local/vault/start.sh).
   vault-data:
   registry-data:

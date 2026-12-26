@@ -6,6 +6,8 @@ public enum JobKind {
   EXTRACT,
   /** Brings the raw records of a dataset into its tables (PRD-021). */
   TRANSFORM,
+  /** Loads the warehouse with gold tables and builds its marts (PRD-022). */
+  MARTS,
   /** Does nothing but take steps, to check the orchestrator itself. */
   PROBE;
 

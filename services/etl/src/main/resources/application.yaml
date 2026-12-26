@@ -103,6 +103,7 @@ etl:
     stream-processing: false
     change-capture: false
     lakehouse: false
+    warehouse: false
   sources:
     # The hosts that sources may use (PRD-015 FR-005): ETL_SOURCES_ALLOWED_HOSTS, a comma-separated
     # list of names or *.example.com. An exact name may lead to a private address; a wildcard not.
@@ -163,6 +164,15 @@ etl:
     # Replaced versions can be restored for 7 days (NFR-003), with a day to spare.
     retention: 8d
     spark: {}
+  warehouse:
+    # ETL_WAREHOUSE_URL, _PASSWORDS_OWNER, _SINK, _DBT and _READER, and ETL_WAREHOUSE_DBT_URL and
+    # _PASSWORD name the database and the container of dbt. The module needs that of the lakehouse.
+    owner: etl_warehouse
+    # An alert comes at 80% of it (PRD-022 FR-007).
+    disk-limit: 20GB
+    # A longer query of a reader is stopped (NFR-003), at the latest one interval later.
+    query-limit: 60s
+    check-interval: 10s
   vault:
     # The address and the AppRole come from ETL_VAULT_URL, _ROLE_ID and _SECRET_ID.
     mount: secret

@@ -11,7 +11,8 @@ Kafka ([PRD-018](../../docs/prd/PRD-018-etl-event-ingestion.md)) and turned into
 ([PRD-019](../../docs/prd/PRD-019-etl-stream-processing.md)). Changes in databases and the streams of
 partners arrive the same way ([PRD-020](../../docs/prd/PRD-020-etl-cdc-and-partner-streams.md)).
 Events and batches meet in the tables of the lakehouse
-([PRD-021](../../docs/prd/PRD-021-etl-lakehouse.md)). Later milestones add modules.
+([PRD-021](../../docs/prd/PRD-021-etl-lakehouse.md)), and builds tested marts from them in a warehouse
+([PRD-022](../../docs/prd/PRD-022-etl-warehouse-and-marts.md)). Later milestones add modules.
 
 The service is one build and one image; each container turns its own modules on with feature flags
 ([DEC-032](../../knowledge/decisions/DEC-032-etl-platform.md) Q1). The choices that the PRDs leave
@@ -28,6 +29,7 @@ open are in [DEC-033](../../knowledge/decisions/DEC-033-etl-implementation-choic
 | `stream-processing` | Checks, deduplicates, enriches and normalizes raw events, and sets aside those that it cannot process. On in the container `etl-stream` | [019](../../docs/prd/PRD-019-etl-stream-processing.md) |
 | `change-capture` | Follows the changes in registered databases and mirrors the streams of partners into raw topics, with the connectors of the container `etl-connect`. On in the container `etl-ingest` | [020](../../docs/prd/PRD-020-etl-cdc-and-partner-streams.md) |
 | `lakehouse` | Keeps every raw event in the lake and turns events and batches into typed tables; its jobs need `orchestrator`. On in the container `etl-transform`, with Spark in `etl-spark` | [021](../../docs/prd/PRD-021-etl-lakehouse.md) |
+| `warehouse` | Loads clean events and gold tables into the warehouse and has the marts built there; needs `lakehouse`, and its job `orchestrator`. On in the container `etl-transform`, with dbt in `etl-dbt` | [022](../../docs/prd/PRD-022-etl-warehouse-and-marts.md) |
 
 ## Layout
 
@@ -42,13 +44,14 @@ Base package `com.kbi.etl`, one Maven module,
 | `application.service.events` | Who may send events, and how they are stored; the topics of the contract; what makes an event clean, and the replay of dead letters |
 | `application.service.capture` | Which connectors run, and which are stopped |
 | `application.service.lakehouse` | The archive of events, the loading of batches, the merge into silver, the building of gold, and the restoring of tables |
+| `application.service.warehouse` | The loading of clean events, the job that brings the marts up to date, and the watch over size, queries and age |
 | `application.port.out`, `application.model` | What the use cases need and exchange |
 | `adapter.in.scheduling` | The planner's timer, the lease heartbeat, the worker threads and the supervisor of the connectors |
-| `adapter.in.messaging` | One session with the broker of each MQTT source, and the reader that puts raw topics into the lake |
+| `adapter.in.messaging` | One session with the broker of each MQTT source, the reader that puts raw topics into the lake, and the one that puts clean topics into the warehouse |
 | `adapter.in.streaming` | The topology of Kafka Streams with its state |
 | `adapter.in.web` | REST controllers, request and response types, error answers, the request limit |
-| `adapter.out.persistence` | The PostgreSQL stores, in plain SQL; the lake over the S3 API, the log of its Delta tables, and DuckDB, which transforms them |
-| `adapter.out.client` | Vault, name lookups, the sources that are pulled, the schema registry, and the container of Spark |
+| `adapter.out.persistence` | The PostgreSQL stores, in plain SQL; the lake over the S3 API, the log of its Delta tables, DuckDB, which transforms them, and the warehouse |
+| `adapter.out.client` | Vault, name lookups, the sources that are pulled, the schema registry, and the containers of Spark and dbt |
 | `adapter.out.messaging` | The producer of the raw topics, the creation of all topics, and the reading of dead letters |
 | `adapter.out.connect` | The settings of the connectors, and the API of Kafka Connect |
 | `adapter.out.contract` | The topics and schemas of [api/asyncapi.yaml](api/asyncapi.yaml), what is captured (`resources/captures`), and the tables of the lake (`resources/lakehouse`) |
@@ -59,7 +62,7 @@ Base package `com.kbi.etl`, one Maven module,
 
 [connect/](connect/) is a build of its own: the image of Kafka Connect, with the connectors and their
 libraries pinned by version and checksum, and the few classes that run inside it (`adapter.in.connect`). [spark/](spark/) is the same for the image of
-Spark (`adapter.in.spark`).
+Spark (`adapter.in.spark`). [dbt/](dbt/) is the dbt project with the image that runs it.
 
 ## The tables of the lake
 
@@ -88,6 +91,7 @@ gold:
     owner: "@khoatx95"
     description: Orders and their sum, by currency and status.
     columns: {currency: STRING, status: STRING, orders: BIGINT, amount_cents: BIGINT}
+    warehouse: true         # the marts read it; without it, it is only in the lake
     sql: SELECT … FROM silver GROUP BY currency, status
 ```
 
@@ -97,9 +101,34 @@ Spark; the tests build each table with DuckDB, and compare both engines for `ord
 `etl.lakehouse.engines` assigns a dataset to an engine: `transform-worker` (DuckDB inside `etl-transform`) or
 `spark`. A job of the kind `TRANSFORM` with the option `dataset` does the same work with each.
 
+## The marts of the warehouse
+
+The warehouse is a PostgreSQL server of its own. The service loads it, and [dbt](dbt/) builds the marts in it:
+
+| Schema | Content | Written by | Read by |
+|---|---|---|---|
+| `raw` | `event`: every clean event, for 30 days from PRD-023 on; `gold_…`: copies of the gold tables with `warehouse: true` | `etl_sink`, the service | `etl_dbt` |
+| `staging`, `intermediate` | Views: each event once, and the latest state of each thing | `etl_dbt` | nobody else |
+| `marts` | The tables for readers | `etl_dbt` | `etl_reader`: 20 connections, 60 seconds for a query |
+
+A job of the kind `MARTS` loads the gold tables that changed and asks dbt for a build. dbt makes each mart in the
+schema `marts_next` and tests it there. **Only a mart whose tests pass, with the tests of what it reads, takes the
+place of the published one**; the others keep their last version, and the run fails and names the tests.
+
+To add a mart, write `dbt/models/marts/<name>.sql` and describe it in `marts.yml` beside it: an owner,
+`refreshed_within_hours`, each column, and a test that its rows are unique. The build of the service fails without
+them. Personal data gets `classification: RESTRICTED` at its column. A mart that needs more than the last 30 days
+reads a gold table, not `raw.event`.
+
+```sh
+./mvnw exec:exec@dbt-environment exec:exec@dbt-packages    # dbt as in the image, in target/dbt
+./mvnw verify -Dit.test=WarehouseIT                        # builds and tests all marts in a container
+```
+
 Data: PostgreSQL tables `source`, `source_version` and `source_schema`; `job`, `job_version`, `job_schedule`,
-`job_cursor`, `job_run`, `job_run_input` and `job_run_transition`; and the append-only `audit_event`.
-Only the Flyway migrations in `src/main/resources/db/migration` change them.
+`job_cursor`, `job_run`, `job_run_input` and `job_run_transition`; `mart`; and the append-only `audit_event`.
+Only the Flyway migrations in `src/main/resources/db/migration` change them, and those in `db/warehouse` the
+schemas and roles of the warehouse.
 
 ## How runs work
 

@@ -82,7 +82,13 @@
     <dependency>
       <groupId>org.postgresql</groupId>
       <artifactId>postgresql</artifactId>
-      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <!-- Annotations that the PostgreSQL driver's COPY is compiled against (PRD-022). -->
+      <groupId>org.checkerframework</groupId>
+      <artifactId>checker-qual</artifactId>
+      <version>3.55.1</version>
+      <scope>provided</scope>
     </dependency>
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -413,6 +419,40 @@
                 <argument>--no-transfer-progress</argument>
                 <argument>clean</argument>
                 <argument>package</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <!-- dbt as the image in dbt/ has it, for the tests of the warehouse (PRD-022). -->
+          <execution>
+            <id>dbt-environment</id>
+            <phase>pre-integration-test</phase>
+            <goals><goal>exec</goal></goals>
+            <configuration>
+              <executable>python3</executable>
+              <arguments>
+                <argument>-m</argument>
+                <argument>venv</argument>
+                <argument>${project.build.directory}/dbt</argument>
+              </arguments>
+            </configuration>
+          </execution>
+          <execution>
+            <id>dbt-packages</id>
+            <phase>pre-integration-test</phase>
+            <goals><goal>exec</goal></goals>
+            <configuration>
+              <executable>${project.build.directory}/dbt/bin/python</executable>
+              <arguments>
+                <argument>-m</argument>
+                <argument>pip</argument>
+                <argument>install</argument>
+                <argument>--quiet</argument>
+                <argument>--disable-pip-version-check</argument>
+                <argument>--no-deps</argument>
+                <argument>--only-binary=:all:</argument>
+                <argument>--require-hashes</argument>
+                <argument>--requirement</argument>
+                <argument>${project.basedir}/dbt/requirements.txt</argument>
               </arguments>
             </configuration>
           </execution>

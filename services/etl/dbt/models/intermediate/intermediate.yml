@@ -1,0 +1,6 @@
+version: 2
+models:
+  - name: int_orders_latest
+    description: The latest state of each order that changed in the last 30 days.
+  - name: int_shipments_latest
+    description: The latest state of each shipment that changed in the last 30 days.

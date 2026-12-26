@@ -1,0 +1,20 @@
+version: 2
+models:
+  - name: stg_orders
+    description: The clean events of orders, each once.
+    data_tests:
+      - unique_together: {arguments: {columns: [source_name, event_id]}}
+    columns:
+      - {name: order_id, description: Number of the order in the shop., data_tests: [not_null]}
+  - name: stg_shipments
+    description: The clean events of shipments, each once.
+    data_tests:
+      - unique_together: {arguments: {columns: [source_name, event_id]}}
+    columns:
+      - {name: shipment_id, description: Number of the shipment at the partner., data_tests: [not_null]}
+  - name: stg_customers
+    description: The clean changes of customers, each once.
+    data_tests:
+      - unique_together: {arguments: {columns: [source_name, event_id]}}
+    columns:
+      - {name: customer_id, description: Key of the customer in the shop., data_tests: [not_null]}

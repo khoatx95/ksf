@@ -5,10 +5,16 @@ import java.util.List;
 /**
  * A table for readers.
  *
+ * @param isInWarehouse whether the marts read it (PRD-022 FR-002)
  * @param sql a query over the table {@code silver}, in the words that all engines know
  */
 public record GoldTable(
-    String name, String owner, String description, List<LakeColumn> columns, String sql) {
+    String name,
+    String owner,
+    String description,
+    List<LakeColumn> columns,
+    boolean isInWarehouse,
+    String sql) {
 
   /** Refuses a table that nobody answers for. */
   public GoldTable {

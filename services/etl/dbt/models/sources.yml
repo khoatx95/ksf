@@ -1,0 +1,14 @@
+version: 2
+sources:
+  - name: raw
+    description: What the service etl loads; it keeps events for 30 days.
+    tables:
+      - name: event
+        description: Clean events of all datasets, one row for each time that one was received.
+  - name: lakehouse
+    schema: raw
+    description: Gold tables of the lake, which know all days. The service loads those that are named here.
+    tables:
+      - name: gold_order_totals
+        description: How many orders were changed last on a day, and their total.
+        meta: {table: order-totals}

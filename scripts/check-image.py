@@ -7,13 +7,16 @@ the service, called <name>-<part> here:
 2. runs container-structure-test with the container-structure-test.yaml beside the Dockerfile;
 3. scans the image's operating-system packages with Trivy and applies scripts/dependency-gate.py,
    the same gate as the dependency check. The Java libraries in the image come from the Maven
-   build, which check-dependencies.sh already scans, so this scan covers what that one cannot see.
+   build, which check-dependencies.sh already scans, so this scan covers what that one cannot see;
+4. does the same with the Python packages of an image that has a requirements.txt beside its
+   Dockerfile, and with their licenses, because no other check looks at them.
 
 Usage: check-image.py [--image REF] [service...]
 Exit codes: 0 every check passed, or no service has a Dockerfile (skip); 1 a check failed;
 2 a usage, build or tool error.
 """
 import argparse
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -53,17 +56,30 @@ def check(service, image):
     elif subprocess.run([tool("container-structure-test"), "test", "--image", image, "--config", str(structure),
                          "--output", "text"], cwd=REPO).returncode != 0:
         failed.append("structure")
+    if not passes_gate(service, image, "os", "vuln"):
+        failed.append("vulnerabilities")
+    if (dockerfiles()[service].parent / "requirements.txt").is_file() \
+            and not passes_gate(service, image, "library", "vuln,license"):
+        failed.append("Python packages")
+    return failed
+
+
+def passes_gate(service, image, packages, scanners):
+    """Scan the packages of the kind, "os" or "library", and apply the dependency gate to them."""
     REPORTS.mkdir(parents=True, exist_ok=True)
-    report = REPORTS / f"{service}-trivy.json"
+    report = REPORTS / f"{service}-trivy{'' if packages == 'os' else '-' + packages}.json"
     scan = subprocess.run([tool("trivy"), "image", "--quiet", "--cache-dir", str(REPO / ".cache/trivy"),
-                           "--pkg-types", "os", "--scanners", "vuln", "--format", "json", "--output", str(report),
-                           "--exit-code", "0", image], cwd=REPO)
+                           "--pkg-types", packages, "--scanners", scanners, "--format", "json",
+                           "--output", str(report), "--exit-code", "0", image], cwd=REPO)
     if scan.returncode != 0:
         print(f"  Trivy could not scan {image}")
-        return [*failed, "vulnerabilities"]
-    if subprocess.run([sys.executable, str(REPO / "scripts/dependency-gate.py"), str(report)], cwd=REPO).returncode:
-        failed.append("vulnerabilities")
-    return failed
+        return False
+    if packages == "library" and not any(result.get("Packages") or result.get("Licenses") for result in
+                                         json.loads(report.read_text(encoding="utf-8")).get("Results") or []):
+        print(f"  Trivy found no Python packages in {image}, though requirements.txt names some")
+        return False
+    return subprocess.run([sys.executable, str(REPO / "scripts/dependency-gate.py"), str(report)],
+                          cwd=REPO).returncode == 0
 
 
 def main(argv):

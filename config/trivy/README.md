@@ -64,5 +64,7 @@ reported as `UNUSED`; remove it.
   database version used.
 - Resolving Maven dependencies needs network access to Maven Central.
 - A clean scan means "no known vulnerability in the database", not "safe".
+- `scripts/check-image.py` scans the Python packages of an image, with their licenses, when a
+  `requirements.txt` is beside its Dockerfile (PRD-022).
 - Licenses come from the Maven metadata Trivy reads. A package that lists several
   licenses is treated as offering a choice between them.

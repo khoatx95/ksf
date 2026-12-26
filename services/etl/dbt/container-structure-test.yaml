@@ -1,0 +1,27 @@
+# The structure of the image of dbt (scripts/check-image.py).
+schemaVersion: 2.0.0
+
+metadataTest:
+  user: nonroot
+  entrypoint: ["/usr/bin/python3.13", "/app/dbt/server.py"]
+  exposedPorts: ["8080"]
+
+fileExistenceTests:
+  - name: server
+    path: /app/dbt/server.py
+    shouldExist: true
+  - name: marts
+    path: /app/dbt/models/marts/marts.yml
+    shouldExist: true
+  - name: software bill of materials
+    path: /app/META-INF/sbom/application.cdx.json
+    shouldExist: true
+  - name: no shell
+    path: /bin/sh
+    shouldExist: false
+
+commandTests:
+  - name: dbt starts with the packages of the image
+    command: /usr/bin/python3.13
+    args: ["-c", "from dbt.cli.main import cli; import dbt.adapters.postgres, psycopg2; print('ready')"]
+    expectedOutput: ["ready"]

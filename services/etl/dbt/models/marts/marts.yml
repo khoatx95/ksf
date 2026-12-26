@@ -1,0 +1,43 @@
+# The tables for readers. Each one needs an owner, a limit for its age in hours, a test that its rows are
+# unique, and a description for each column; the tests of services/etl refuse one without them (FR-005).
+version: 2
+models:
+  - name: orders_by_day
+    description: How many orders were changed last on a day (UTC), and their total, by status and currency.
+    config: {meta: {owner: "@khoatx95", refreshed_within_hours: 3}}
+    data_tests:
+      - unique_together: {arguments: {columns: [changed_on, order_status, currency_code]}}
+    columns:
+      - {name: changed_on, description: Day of the latest change of the orders., data_tests: [not_null]}
+      - {name: order_status, description: "State of the orders, such as PAID.", data_tests: [not_null]}
+      - {name: currency_code, description: Currency of the total as ISO 4217., data_tests: [not_null]}
+      - {name: order_count, description: Number of orders.}
+      - {name: amount_cents, description: Total of the orders in hundredths of the currency.}
+
+  - name: order_deliveries
+    description: Each order that changed in the last 30 days, with how much of it was delivered.
+    config: {meta: {owner: "@khoatx95", refreshed_within_hours: 3}}
+    columns:
+      - {name: order_id, description: Number of the order in the shop., data_tests: [not_null, unique]}
+      - {name: order_status, description: "State of the order, such as PAID."}
+      - {name: amount_cents, description: Total of the order in hundredths of the currency.}
+      - {name: currency_code, description: Currency of the total as ISO 4217.}
+      - {name: order_changed_at, description: When the order changed last.}
+      - {name: shipment_count, description: Number of its shipments.}
+      - {name: delivered_count, description: Number of its shipments that were delivered.}
+      - {name: shipment_changed_at, description: When a shipment of it changed last; empty without one.}
+
+  - name: customer_changes
+    description: The changes of customers in the last 30 days.
+    config: {meta: {owner: "@khoatx95", refreshed_within_hours: 3}}
+    data_tests:
+      - unique_together: {arguments: {columns: [customer_id, change_id]}}
+    columns:
+      - {name: customer_id, description: Key of the customer in the shop., data_tests: [not_null]}
+      - {name: changed_at, description: When the shop changed the row.}
+      - {name: change_id, description: Tells apart changes at the same time.}
+      - {name: is_deleted, description: Whether the row was deleted; the other columns are empty then.}
+      - name: customer_name
+        description: Name of the customer.
+        config: {meta: {classification: RESTRICTED}}
+      - {name: city_name, description: City where the customer lives.}

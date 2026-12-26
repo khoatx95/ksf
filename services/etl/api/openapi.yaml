@@ -1551,6 +1551,7 @@ components:
           enum:
             - EXTRACT
             - TRANSFORM
+            - MARTS
             - PROBE
           description: What the job does.
         enabled:
@@ -1596,6 +1597,7 @@ components:
           enum:
             - EXTRACT
             - TRANSFORM
+            - MARTS
             - PROBE
           description: What the job does.
         dependsOn:

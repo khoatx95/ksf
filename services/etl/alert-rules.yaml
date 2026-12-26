@@ -41,3 +41,33 @@ groups:
         annotations:
           summary: A batch of {{ $labels.dataset_name }} was not loaded, because a file does not match its manifest.
           runbook: services/etl/RUNBOOK.md#a-batch-is-refused
+  - name: etl-warehouse
+    rules:
+      # PRD-022 AC-003: the mart keeps its last version until a build passes its tests.
+      - alert: EtlMartRefused
+        expr: max by (mart_name) (kbi_etl_warehouse_mart_refused{job="kbi/etl"}) == 1
+        labels:
+          severity: ticket
+          owner: etl
+        annotations:
+          summary: The mart {{ $labels.mart_name }} was not replaced by the last build, because a test failed.
+          runbook: services/etl/RUNBOOK.md#a-mart-is-refused
+      # PRD-022 FR-005: the limit that the mart has in the dbt project.
+      - alert: EtlMartOverdue
+        expr: max by (mart_name) (kbi_etl_warehouse_mart_overdue{job="kbi/etl"}) == 1
+        for: 5m
+        labels:
+          severity: ticket
+          owner: etl
+        annotations:
+          summary: The mart {{ $labels.mart_name }} is older than its limit.
+          runbook: services/etl/RUNBOOK.md#a-mart-is-overdue
+      # PRD-022 AC-006.
+      - alert: EtlWarehouseFull
+        expr: max(kbi_etl_warehouse_disk_used_ratio{job="kbi/etl"}) >= 0.8
+        labels:
+          severity: page
+          owner: etl
+        annotations:
+          summary: The warehouse takes {{ $value | humanizePercentage }} of its disk limit.
+          runbook: services/etl/RUNBOOK.md#the-warehouse-is-almost-full

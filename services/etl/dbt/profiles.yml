@@ -1,0 +1,13 @@
+etl_warehouse:
+  target: warehouse
+  outputs:
+    warehouse:
+      type: postgres
+      host: "{{ env_var('ETL_DBT_WAREHOUSE_HOST') }}"
+      port: "{{ env_var('ETL_DBT_WAREHOUSE_PORT', '5432') | int }}"
+      dbname: warehouse
+      user: etl_dbt
+      password: "{{ env_var('ETL_DBT_WAREHOUSE_PASSWORD') }}"
+      schema: staging
+      threads: 4
+      connect_timeout: 10

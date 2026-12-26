@@ -1,0 +1,26 @@
+# The models of the warehouse (PRD-022). README.md tells how to add a mart.
+name: etl_warehouse
+version: "1.0.0"
+config-version: 2
+profile: etl_warehouse
+model-paths: [models]
+macro-paths: [macros]
+test-paths: [tests]
+flags:
+  # Nothing about the project leaves this machine.
+  send_anonymous_usage_stats: false
+  use_colors: false
+  partial_parse: false
+models:
+  etl_warehouse:
+    +persist_docs: {relation: true, columns: true}
+    staging:
+      +schema: staging
+      +materialized: view
+    intermediate:
+      +schema: intermediate
+      +materialized: view
+    marts:
+      # A mart moves to the schema "marts" once its tests have passed (server.py).
+      +schema: marts_next
+      +materialized: table

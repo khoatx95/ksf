@@ -13,6 +13,8 @@ For the local deployment on Docker Compose ([deploy/local](../../deploy/local/RE
 | `etl-connect` (Kafka Connect) | only `etl-ingest` reaches its API | none of its own: settings and positions are in Kafka, topics `etl-connect-…` |
 | `etl-transform` | `http://127.0.0.1:18123`, only `/v1/tables/…` | volume `kbi-local_etl-transform-data`: files during a run; the same image as `etl` |
 | `etl-spark` | only `etl-transform` reaches it, with a password | volume `kbi-local_etl-spark-data`: files during a job |
+| `etl-warehouse` (PostgreSQL) | only `etl-transform` and `etl-dbt` reach it | volume `kbi-local_etl-warehouse-data`: the marts and what they are made of |
+| `etl-dbt` | only `etl-transform` reaches it, with a password | none |
 | `kafka` | `127.0.0.1:19094` | volume `kbi-local_kafka-data`: the events of the last 3 days, and dead letters of 7 |
 | `apicurio` (Apicurio Registry) | only containers on the network `events` reach it | in Kafka, topic `kafkasql-journal` |
 | `etl-lake` (SeaweedFS) | only `etl-extractor`, `etl-transform` and `etl-spark` reach it | volume `kbi-local_etl-lake-data` |
@@ -25,12 +27,13 @@ For the local deployment on Docker Compose ([deploy/local](../../deploy/local/RE
 ```sh
 python3 scripts/deliver-local.py etl                                 # deploy the committed version
 docker compose -f deploy/local/compose.yaml stop etl-ingest etl-connect etl-stream etl-extractor \
-  etl-transform etl-spark etl \
+  etl-transform etl-spark etl-dbt etl-warehouse etl \
   apicurio kafka etl-lake vault                               # stop, keeping the data
 docker start kbi-local-etl-db-1 kbi-local-vault-1 kbi-local-keycloak-1 \
   kbi-local-etl-lake-1 kbi-local-kafka-1 kbi-local-apicurio-1 \
   kbi-local-etl-1 kbi-local-etl-extractor-1 kbi-local-etl-ingest-1 \
   kbi-local-etl-stream-1 kbi-local-etl-connect-1 \
+  kbi-local-etl-warehouse-1 kbi-local-etl-dbt-1 \
   kbi-local-etl-spark-1 kbi-local-etl-transform-1                    # start again
 ```
 
@@ -262,6 +265,61 @@ go on. `GET /v1/jobs/transform-…/runs` shows the `failure`:
 loaded. The log of `etl-transform` names the run. Read the period again: start a backfill of the job
 `extract-…`. The broken run is reported with each transform until its folder below `raw/` is removed.
 
+### Build the marts
+
+Clean events reach the warehouse by themselves. An administrator creates one job for the marts, after the jobs
+`transform-…` of the datasets with a gold table that is marked `warehouse: true`:
+
+```sh
+curl -X PUT http://127.0.0.1:18120/v1/jobs/build-marts -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' \
+  -d '{"version":0,"kind":"MARTS","enabled":true,"schedule":"20 * * * *","options":{}}'
+```
+
+Read a mart:
+
+```sh
+docker exec -it kbi-local-etl-warehouse-1 psql -U etl_warehouse -d warehouse \
+  -c 'select * from marts.orders_by_day order by changed_on desc limit 20'
+```
+
+### A mart is refused
+
+`EtlMartRefused`: a test of a mart, or of something it reads, failed in the last build. Readers still see its last
+version. `GET /v1/jobs/build-marts/runs` names the tests in `failure`; the table `mart` of `etl-db` keeps them.
+
+1. Find the rows: `docker logs kbi-local-etl-dbt-1` shows each failed test. The new version of the mart is still in
+   the schema `marts_next`, so the query of the test can be repeated there.
+2. Correct the source, or the model in `services/etl/dbt/models`, and deliver.
+3. Start the job again. The alert ends with the first build that passes.
+
+`readers did not let go of the published table` means that queries held the table for more than 80 seconds. The
+next build tries again.
+
+### A mart is overdue
+
+`EtlMartOverdue`: readers see a version that is older than `refreshed_within_hours` of the mart.
+
+| Cause | Action |
+|---|---|
+| The job `build-marts` fails or is disabled | `GET /v1/jobs/build-marts/runs`; if a test failed, see [above](#a-mart-is-refused) |
+| `The marts cannot be built` | `docker logs kbi-local-etl-dbt-1`; `docker restart kbi-local-etl-dbt-1` if it does not answer |
+| `cannot be loaded into the warehouse` | `docker logs kbi-local-etl-warehouse-1` |
+
+### The warehouse is almost full
+
+`EtlWarehouseFull`: the database takes more than 80% of `etl.warehouse.disk-limit` (20 GB). See what takes the
+space:
+
+```sh
+docker exec kbi-local-etl-warehouse-1 psql -U etl_warehouse -d warehouse -c "select oid::regclass, \
+  pg_size_pretty(pg_total_relation_size(oid)) from pg_class where relkind in ('r','m') \
+  order by pg_total_relation_size(oid) desc limit 10"
+```
+
+If the volume has room, raise the limit with `ETL_WAREHOUSE_DISK_LIMIT`. Otherwise remove a mart that nobody
+reads: delete its model, deliver, and `drop table marts.<name>`.
+
 ### Read a topic
 
 ```sh
@@ -366,12 +424,19 @@ The readiness of `etl-stream` is `UP` only while events are processed.
 | `kbi_etl_lakehouse_rows_merged_total`, `kbi_etl_lakehouse_rows_deleted_total` | rows that a transform wrote into and removed from a silver table |
 | `kbi_etl_lakehouse_rows_refused_total` | records without a key or with a value that does not fit its type; they stay in bronze |
 | `kbi_etl_lakehouse_batches_refused_total`, `kbi_etl_lakehouse_runs_failed_total` | batches with a wrong file, and transforms that used up their attempts |
+| `kbi_etl_warehouse_rows_loaded_total` | clean events loaded into the warehouse, per `dataset_name` |
+| `kbi_etl_warehouse_load_delay_milliseconds` | how old the oldest event of a batch was when it was in `raw`; the objective is 95% within 60 seconds |
+| `kbi_etl_warehouse_dbt_runs_total` | builds of the marts, per `outcome`: `complete` or `failed` |
+| `kbi_etl_warehouse_mart_refused`, `kbi_etl_warehouse_mart_overdue` | 1 while the last build did not replace a mart, or while it is older than its limit, per `mart_name` |
+| `kbi_etl_warehouse_disk_used_ratio` | the share of its disk limit that the warehouse takes |
+| `kbi_etl_warehouse_queries_stopped_total` | queries of readers that took more than 60 seconds |
 
 After a crash the counters of the stream can hold events of a transaction that was not kept.
 
 Security events are log lines with `security.event`: `authentication_failed`, `authorization_denied`,
 `endpoint_refused`, `sender_refused`, `rate_limited`. The alerts `EtlAvailability` and `EtlLatency` come from [slo.yaml](slo.yaml),
-`EtlReplicationSlotGrows`, `EtlCaptureDown`, `EtlTransformFailed` and `EtlBatchRefused` from
+`EtlReplicationSlotGrows`, `EtlCaptureDown`, `EtlTransformFailed`, `EtlBatchRefused`, `EtlMartRefused`,
+`EtlMartOverdue` and `EtlWarehouseFull` from
 [alert-rules.yaml](alert-rules.yaml).
 
 ## Common failures
@@ -417,6 +482,17 @@ the beginning (`PUT /v1/jobs/{name}/cursor` with `{}`) and run it: the source is
 Then restart `etl-transform`: it keeps its position in the lake, so it reads the events of the last 3 days
 from Kafka again. **Older events are lost.**
 
+**The warehouse is not backed up.** If its volume is lost, the next start creates it again. Stop `etl-transform` and
+let it read the clean events of the last 3 days again:
+
+```sh
+docker exec kbi-local-kafka-1 /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 \
+  --group etl-warehouse --all-topics --reset-offsets --to-earliest --execute
+```
+
+Start `etl-transform` and the job `build-marts`. Marts from gold tables are complete at once; those from
+`raw.event` know only the last 3 days at first.
+
 **Kafka is not backed up.** If its volume is lost, the events of the last 3 days that nobody has read yet are
 lost. The service creates the topics and registers the schemas again by itself.
 
@@ -429,7 +505,8 @@ sources wait in the queue; files in the lake and cursors stay. With `ETL_FEATURE
 senders get 401 or 404 and nothing is stored; events in Kafka stay until their retention ends. With
 `ETL_FEATURES_STREAM_PROCESSING=false` raw events wait up to 3 days and are processed once it is on again. With `ETL_FEATURES_CHANGE_CAPTURE=false`
 the connectors stop, but **the replication slots stay and make the databases keep their log**:
-[remove them](#stop-a-capture) unless the capture goes on soon.
+[remove them](#stop-a-capture) unless the capture goes on soon. With `ETL_FEATURES_WAREHOUSE=false` the marts keep
+their last version, and clean events wait up to 3 days.
 
 ## Secrets and keys
 
@@ -439,4 +516,7 @@ the connectors stop, but **the replication slots stay and make the databases kee
 | `ETL_DB_RUNTIME_PASSWORD` | `etl`, as `etl_app` | update the item and deliver: delivery sets the role's password |
 | `ETL_VAULT_SECRET_ID` | `etl`, to sign in to Vault | update the item and deliver: Vault accepts the new one when it starts; remove the old one with `vault write auth/approle/role/etl/secret-id/destroy secret_id=-` |
 | `ETL_CONNECT_VAULT_SECRET_ID` | `etl-connect`, to read `secret/etl/captures/…` | as above, with the role `etl-connect` |
+| `ETL_WAREHOUSE_PASSWORD` | `etl-transform`, as the owner `etl_warehouse` | change the role's password in `etl-warehouse`, update the item, deliver again |
+| `ETL_WAREHOUSE_SINK_PASSWORD`, `ETL_WAREHOUSE_DBT_PASSWORD`, `ETL_WAREHOUSE_READER_PASSWORD` | the roles `etl_sink`, `etl_dbt` and `etl_reader` | update the item and deliver: `etl-transform` sets the passwords when it starts |
+| `ETL_DBT_PASSWORD` | `etl-transform`, to ask `etl-dbt` for a build | update the item and deliver |
 | `ETL_LAKE_ACCESS_KEY`, `ETL_LAKE_SECRET_KEY` | `etl-extractor` and `etl-lake` | update the items and deliver: both containers get them |

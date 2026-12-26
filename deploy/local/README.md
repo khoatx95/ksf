@@ -73,6 +73,8 @@ written to a file or put on a command line.
 | etl-connect | none | Kafka Connect with the reviewed connectors of etl, an image of its own from `services/etl/connect`; its API is open to `etl-ingest` only, on the network `etl-capture` |
 | etl-transform | `http://127.0.0.1:18123` | The container of etl that fills the lake and its tables and answers `/v1/tables/…`; volume `kbi-local_etl-transform-data`, empty between runs; the throwaway test stack publishes it on `127.0.0.1:28123` |
 | etl-spark | none | Spark in one process for the datasets that `etl.lakehouse.engines` gives it, an image of its own from `services/etl/spark`; volume `kbi-local_etl-spark-data`, empty between jobs |
+| etl-warehouse | none | PostgreSQL with the marts of etl, on the network `etl-marts`; volume `kbi-local_etl-warehouse-data`, not backed up ([DEC-033](../../knowledge/decisions/DEC-033-etl-implementation-choices.md) 022-11) |
+| etl-dbt | none | dbt, which `etl-transform` asks to build the marts, an image of its own from `services/etl/dbt`; no data |
 | Schema registry | none | Apicurio Registry 3.4 with the schemas of etl's topics, on the `events` network; it keeps them in Kafka |
 | Vault | only etl | HashiCorp Vault with the credentials of etl's sources, image built from `vault/`; volume `kbi-local_vault-data`, which also holds its unseal key; not backed up ([DEC-033](../../knowledge/decisions/DEC-033-etl-implementation-choices.md) 015-3) |
 | Keycloak | `http://127.0.0.1:18180` | Single sign-on of factory and etl ([DEC-016](../../knowledge/decisions/DEC-016-factory-identity.md)), image built from `keycloak/`; database `keycloak-db`, volume `kbi-local_keycloak-db-data`, not backed up by delivery; the throwaway test stack publishes it on `127.0.0.1:28180` |

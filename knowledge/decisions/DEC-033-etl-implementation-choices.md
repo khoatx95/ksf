@@ -189,6 +189,30 @@ million rows.
 Known limits: the pins of newer libraries under Spark replace versions with 25 known vulnerabilities, and only
 what this service uses of Spark is tested with them. Bronze and raw files are not removed before PRD-023.
 
+### PRD-022: warehouse and marts
+
+| ID | Choice | Alternatives |
+|---|---|---|
+| 022-1 | The warehouse is a PostgreSQL server of its own, `etl-warehouse`, on a network that only its users join | A database in `etl-db`: a long query or a full disk would stop the orchestrator too |
+| 022-2 | The module runs in `etl-transform`; there is no further Java container | A container `etl-sink`, about 400 MB of memory for a reader of topics |
+| 022-3 | All clean events are in one table `raw.event` with the event as `jsonb`; staging gives columns to them. Its key has the time of receipt, so staging and not the table drops a sender's repetition | A table for each dataset, which a new field of a source would break |
+| 022-4 | A null character in a text becomes U+FFFD, because PostgreSQL cannot store it | Leaving the event out |
+| 022-5 | The service copies the gold tables that are marked `warehouse: true`, and only versions that are new | Foreign tables on the lake, which need an extension and let a mart fail with the storage |
+| 022-6 | dbt Core 1.12 in a container that builds when it is asked, with one password. Its packages are pinned by hash and only wheels. `dbt-core-experimental-parser` is left out: it downloads a program of 176 MB when it is installed, for an option that is not used. dbt 2 is out, and is a program of its own | A container for each run, which needs the Docker socket; dbt 2 |
+| 022-7 | dbt builds in `marts_next`; the server moves a mart to `marts` when its own tests and those of what it reads pass, each in a transaction of its own | All marts or none, where one bad mart holds up the others |
+| 022-8 | A mart that is refused fails the run, which is tried three times, and an alert comes from a gauge that stays until a build passes | A run that is complete although a mart is not |
+| 022-9 | The first marts: `orders_by_day` from the lake; `order_deliveries` and `customer_changes` from the last 30 days. `customer_name` is marked RESTRICTED for PRD-024 and PRD-026. Limits for their age: 3 hours, with a build each hour | Marts that wait for the dashboards |
+| 022-10 | The reader has `statement_timeout`, which it could raise itself; so the service also stops queries of any role but its own after 60 seconds | Only the setting of the role |
+| 022-11 | The disk limit is 20 GB, measured as the size of the database. The warehouse is not backed up: gold tables fill it again, and events come again from Kafka for 3 days | A quota of the file system, which Docker volumes do not have |
+| 022-12 | An administrator creates the job `build-marts`, as with 021-13 | A job that appears with a release |
+| 022-13 | The image check now also scans the Python packages of an image and their licenses. It looked only at packages of the operating system before | Python packages that no gate sees |
+| 022-14 | The Semgrep rule against passwords in YAML knows dbt's `{{ env_var('NAME') }}` as a placeholder, only as the whole value and without a default | An ignored finding, or a profile that the server writes where the rule does not look |
+
+Tried on 2026-12-26: a build of all marts with 14 tests takes 6 seconds with a few rows. NFR-001 (60 seconds) and
+NFR-002 (30 minutes) hold in the tests with small amounts; **they have not been measured with the volumes of
+DEC-031**. The image of dbt has 51 known vulnerabilities of the level HIGH in Debian's Python and its libraries,
+none with a fixed version, so the gate reports them and passes.
+
 ## Trade-offs
 
 Going on without asking finishes the milestones sooner; a choice the owner rejects later has to be

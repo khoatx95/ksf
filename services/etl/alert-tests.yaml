@@ -76,3 +76,47 @@ tests:
       - alertname: EtlBatchRefused
         eval_time: 70m
         exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'kbi_etl_warehouse_mart_refused{job="kbi/etl",mart_name="orders_by_day"}'
+        values: '0x5 1x10 0x20'
+      - series: 'kbi_etl_warehouse_mart_refused{job="kbi/etl",mart_name="customer_changes"}'
+        values: '0x40'
+      - series: 'kbi_etl_warehouse_mart_overdue{job="kbi/etl",mart_name="orders_by_day"}'
+        values: '0x5 1x20'
+      - series: 'kbi_etl_warehouse_disk_used_ratio{job="kbi/etl"}'
+        values: '0.79x5 0.8x20'
+    alert_rule_test:
+      - alertname: EtlMartRefused
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: EtlMartRefused
+        eval_time: 7m
+        exp_alerts:
+          - exp_labels: {mart_name: orders_by_day, severity: ticket, owner: etl}
+            exp_annotations:
+              summary: The mart orders_by_day was not replaced by the last build, because a test failed.
+              runbook: services/etl/RUNBOOK.md#a-mart-is-refused
+      - alertname: EtlMartRefused
+        eval_time: 18m
+        exp_alerts: []
+      - alertname: EtlMartOverdue
+        eval_time: 8m
+        exp_alerts: []
+      - alertname: EtlMartOverdue
+        eval_time: 12m
+        exp_alerts:
+          - exp_labels: {mart_name: orders_by_day, severity: ticket, owner: etl}
+            exp_annotations:
+              summary: The mart orders_by_day is older than its limit.
+              runbook: services/etl/RUNBOOK.md#a-mart-is-overdue
+      - alertname: EtlWarehouseFull
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: EtlWarehouseFull
+        eval_time: 7m
+        exp_alerts:
+          - exp_labels: {severity: page, owner: etl}
+            exp_annotations:
+              summary: The warehouse takes 80% of its disk limit.
+              runbook: services/etl/RUNBOOK.md#the-warehouse-is-almost-full

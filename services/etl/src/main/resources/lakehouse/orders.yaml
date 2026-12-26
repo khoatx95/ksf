@@ -6,6 +6,8 @@ key: [orderId]
 latest-by: occurredAt
 gold:
   order-totals:
+    # Loaded into the warehouse, where the mart orders_by_day reads it (PRD-022).
+    warehouse: true
     owner: "@khoatx95"
     description: How many orders were changed last on a day (UTC), and their total, by status and currency.
     columns:

@@ -69,6 +69,8 @@ allowed_groups := {
 	"com.github.docker-java",
 	"org.apache.commons",
 	"org.immutables",
+	# The annotations that the PostgreSQL driver is compiled against (PRD-022, DEC-033).
+	"org.checkerframework",
 }
 
 relational_dependencies := {
