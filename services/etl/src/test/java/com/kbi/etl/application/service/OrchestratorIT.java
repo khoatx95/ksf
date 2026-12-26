@@ -8,7 +8,6 @@ import com.kbi.etl.adapter.in.scheduling.WorkerPool;
 import com.kbi.etl.application.model.identity.Caller;
 import com.kbi.etl.application.model.result.StepContext;
 import com.kbi.etl.application.model.result.StepResult;
-import com.kbi.etl.application.port.out.JobRunner;
 import com.kbi.etl.application.port.out.ScheduleCalendar;
 import com.kbi.etl.application.service.ports.AuditPorts;
 import com.kbi.etl.application.service.ports.RunPorts;

@@ -340,6 +340,16 @@ result, text = run_delivery(failing)
 expect(isinstance(result, deliver.DeliveryError) and failing.ran("docker", "compose", "stop", "demo"),
        f"no previous version: the service is stopped\n{text}")
 
+# A service with more containers deploys, rolls back and stops them all, and creates its buckets.
+modular = {**DEMO, "containers": ["demo-worker"], "buckets": [{"container": "demo-lake", "bucket": "demo-lake"}]}
+for state in ({"current": OLD}, None):
+    failing = FakeShell(healthy=False, state=state)
+    result, text = run_delivery(failing, config=modular)
+    moves = [c for c in failing.commands if c[:2] == ["docker", "compose"] and c[-2:] == ["demo", "demo-worker"]]
+    expect(isinstance(result, deliver.DeliveryError) and len(moves) == 2, f"all containers move together\n{text}")
+    expect(("stop" in moves[-1]) == (state is None), "without a previous version all of them stop")
+    expect(any("s3.bucket.create -name demo-lake" in str(c) for c in failing.commands), "the bucket is created")
+
 # Refusals before anything is built or deployed.
 dirty = FakeShell(dirty=True)
 result, _ = run_delivery(dirty)

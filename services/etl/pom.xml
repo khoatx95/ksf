@@ -19,11 +19,26 @@
 
   <properties>
     <java.version>21</java.version>
+    <aws-sdk.version>2.61.5</aws-sdk.version>
+    <json-schema-validator.version>3.0.8</json-schema-validator.version>
+    <json-schema-validator-contract.version>2.0.1</json-schema-validator-contract.version>
     <rest-assured.version>7.0.1</rest-assured.version>
     <openapi-request-validator.version>3.0.0</openapi-request-validator.version>
     <resilience4j.version>2.4.0</resilience4j.version>
     <wiremock.version>3.13.3</wiremock.version>
   </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>software.amazon.awssdk</groupId>
+        <artifactId>bom</artifactId>
+        <version>${aws-sdk.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
 
   <dependencies>
     <dependency>
@@ -77,7 +92,35 @@
       <artifactId>resilience4j-circuitbreaker</artifactId>
       <version>${resilience4j.version}</version>
     </dependency>
-
+    <!-- The S3 API of the lake, over the JDK's HTTP client only (DEC-017). -->
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>s3</artifactId>
+      <exclusions>
+        <exclusion>
+          <groupId>software.amazon.awssdk</groupId>
+          <artifactId>apache-client</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>software.amazon.awssdk</groupId>
+          <artifactId>apache5-client</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>software.amazon.awssdk</groupId>
+          <artifactId>netty-nio-client</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>url-connection-client</artifactId>
+    </dependency>
+    <!-- Checks records against the schema of their source (PRD-017 FR-005). -->
+    <dependency>
+      <groupId>com.networknt</groupId>
+      <artifactId>json-schema-validator</artifactId>
+      <version>${json-schema-validator.version}</version>
+    </dependency>
 
     <dependency>
       <groupId>org.springframework.boot</groupId>
@@ -199,11 +242,42 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-failsafe-plugin</artifactId>
         <executions>
+          <!-- Two class paths: the contract validator of the API tests needs another major version
+               of json-schema-validator than the check of the records. The extraction tests run with
+               the version of production; the others never check a record. -->
           <execution>
             <goals>
               <goal>integration-test</goal>
               <goal>verify</goal>
             </goals>
+            <configuration>
+              <excludes>
+                <exclude>**/adapter/in/web/extraction/**</exclude>
+              </excludes>
+              <classpathDependencyExcludes>
+                <classpathDependencyExclude>com.networknt:json-schema-validator</classpathDependencyExclude>
+              </classpathDependencyExcludes>
+              <additionalClasspathDependencies>
+                <additionalClasspathDependency>
+                  <groupId>com.networknt</groupId>
+                  <artifactId>json-schema-validator</artifactId>
+                  <version>${json-schema-validator-contract.version}</version>
+                </additionalClasspathDependency>
+              </additionalClasspathDependencies>
+            </configuration>
+          </execution>
+          <execution>
+            <id>extraction</id>
+            <goals>
+              <goal>integration-test</goal>
+              <goal>verify</goal>
+            </goals>
+            <configuration>
+              <includes>
+                <include>**/adapter/in/web/extraction/*IT.java</include>
+              </includes>
+              <summaryFile>${project.build.directory}/failsafe-reports/failsafe-summary-extraction.xml</summaryFile>
+            </configuration>
           </execution>
         </executions>
       </plugin>

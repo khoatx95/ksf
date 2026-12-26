@@ -4,7 +4,6 @@ import com.kbi.etl.application.model.result.ClaimedRun;
 import com.kbi.etl.application.model.result.StepContext;
 import com.kbi.etl.application.model.result.StepResult;
 import com.kbi.etl.application.port.in.WorkRunsUseCase;
-import com.kbi.etl.application.port.out.JobRunner;
 import com.kbi.etl.application.service.ports.RunPorts;
 import com.kbi.etl.application.service.ports.WorkerSettings;
 import com.kbi.etl.domain.exception.ConflictException;

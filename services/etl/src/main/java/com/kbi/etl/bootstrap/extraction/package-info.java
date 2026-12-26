@@ -1,4 +1,4 @@
 @NullMarked
-package com.kbi.etl.adapter.out.job;
+package com.kbi.etl.bootstrap.extraction;
 
 import org.jspecify.annotations.NullMarked;

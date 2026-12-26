@@ -150,8 +150,14 @@ SERVICES = {
         "image": "ETL_IMAGE",
         "secrets": {"ETL_DB_PASSWORD": "password", "ETL_DB_RUNTIME_PASSWORD": "password",
                     # How the service signs in to Vault, which holds the credentials of the sources.
-                    "ETL_VAULT_SECRET_ID": "password"},
-        "settings": {"ETL_FEATURES_SOURCE_REGISTRY": "true", "ETL_FEATURES_ORCHESTRATOR": "true"},
+                    "ETL_VAULT_SECRET_ID": "password",
+                    "ETL_LAKE_ACCESS_KEY": "password", "ETL_LAKE_SECRET_KEY": "password"},
+        "settings": {"ETL_FEATURES_SOURCE_REGISTRY": "true", "ETL_FEATURES_ORCHESTRATOR": "true",
+                     "ETL_FEATURES_BATCH_EXTRACTION": "true"},
+        # More containers of the same image, each with its own modules on (DEC-032 Q1).
+        "containers": ["etl-extractor"],
+        # Object storage that is not backed up: the lake can be read again from its sources (DEC-033).
+        "buckets": [{"container": "etl-lake", "bucket": "etl-lake"}],
         "sbom": "/app/META-INF/sbom/application.cdx.json",
         "health": "http://127.0.0.1:18120/actuator/health",
         "smoke": ["http://127.0.0.1:18120/actuator/health/readiness"],
@@ -379,6 +385,17 @@ def backup(sh, env, database, label):
     return name
 
 
+def containers(service, config):
+    """Every container that runs the service's image; the first answers its health checks."""
+    return [service, *config.get("containers", [])]
+
+
+def provision_buckets(sh, env, config, project=None):
+    """Start the service's object stores and create the buckets that are missing."""
+    for objects in ([config["objects"]] if config.get("objects") else []) + config.get("buckets", []):
+        provision_bucket(sh, env, objects, project=project)
+
+
 def provision_bucket(sh, env, objects, project=None):
     """Start the object store and create its bucket if it is missing."""
     compose(sh, env, "up", "-d", "--wait", objects["container"], project=project)
@@ -556,8 +573,7 @@ def deliver(service, sh=None, say=print):
         say("- database: runtime role and backup")
         compose(sh, env, "up", "-d", "--wait", database["container"])
         provision_runtime_role(sh, env, database)
-        if config.get("objects"):
-            provision_bucket(sh, env, config["objects"])
+        provision_buckets(sh, env, config)
         saved = backup_all(sh, env, config, f"before-{version}")
         say(f"  backup {saved} in volume {PROJECT}_{database['backups']}")
 
@@ -579,7 +595,7 @@ def deliver(service, sh=None, say=print):
     env[config["image"]] = image
     problem = None
     try:
-        compose(sh, env, "up", "-d", "--wait", "--wait-timeout", "300", service)
+        compose(sh, env, "up", "-d", "--wait", "--wait-timeout", "300", *containers(service, config))
     except DeliveryError as error:
         problem = f"not healthy: {error}"
     problem = problem or healthy(sh, config)
@@ -591,10 +607,10 @@ def deliver(service, sh=None, say=print):
             kept = f", keeping the data; backup {saved} stays available" if saved else ""
             say(f"- roll back to {previous}{kept}")
             env[config["image"]] = previous
-            compose(sh, env, "up", "-d", "--wait", "--wait-timeout", "300", service)
+            compose(sh, env, "up", "-d", "--wait", "--wait-timeout", "300", *containers(service, config))
         else:
             say("  no previous version to roll back to; stopping the service")
-            compose(sh, env, "stop", service)
+            compose(sh, env, "stop", *containers(service, config))
         raise DeliveryError(f"{service} {version} was not deployed: {problem}")
 
     sh.save_state(service, {"current": image, "previous": previous, "version": version, "commit": commit,

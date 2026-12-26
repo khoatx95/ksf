@@ -1,8 +1,7 @@
-package com.kbi.etl.adapter.out.job;
+package com.kbi.etl.application.service;
 
 import com.kbi.etl.application.model.result.StepContext;
 import com.kbi.etl.application.model.result.StepResult;
-import com.kbi.etl.application.port.out.JobRunner;
 import com.kbi.etl.domain.exception.StepFailedException;
 import com.kbi.etl.domain.model.JobDefinition;
 import com.kbi.etl.domain.model.JobKind;

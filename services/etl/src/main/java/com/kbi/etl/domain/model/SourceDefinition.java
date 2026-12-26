@@ -57,7 +57,8 @@ public record SourceDefinition(
     checkUri(scheme.get(), endpoint);
   }
 
-  private static void checkUri(String scheme, URI endpoint) {
+  /** Refuses an address without TLS or a host, or with a credential in it. */
+  static void checkUri(String scheme, URI endpoint) {
     if (!scheme.equalsIgnoreCase(endpoint.getScheme())) {
       throw new InvalidSourceException("The endpoint must use TLS: " + scheme + "://");
     }

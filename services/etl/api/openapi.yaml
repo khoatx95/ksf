@@ -2,9 +2,10 @@ openapi: 3.0.3
 info:
   title: etl API
   version: 0.1.0
-  description: 'The ETL service: which sources it reads (PRD-015) and the jobs that read them (PRD-016).
-    Every request needs an access token from the single sign-on provider with a role of this service.
-    Each group of endpoints exists only while its feature flag is on.'
+  description: 'The ETL service: which sources it reads (PRD-015), the schemas of their records (PRD-017)
+    and the jobs that read them (PRD-016). Every request needs an access token from the single sign-on
+    provider with a role of this service. Each group of endpoints exists only while its feature flag is
+    on.'
   contact:
     name: etl maintainers
     url: https://github.com/khoatx95/ksf
@@ -734,6 +735,84 @@ paths:
           $ref: '#/components/responses/Conflict'
         '500':
           $ref: '#/components/responses/InternalError'
+  /v1/sources/{name}/schema:
+    get:
+      tags:
+        - sources
+      operationId: getSchema
+      summary: Read the schema of a source
+      description: The latest version.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 63
+            pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+          description: Name of the source.
+      responses:
+        '200':
+          description: Read the schema of a source.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceSchema'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      tags:
+        - sources
+      operationId: registerSchema
+      summary: Register the schema of a source
+      description: Administrators only. Each request adds a version; a record that breaks the schema goes
+        to the rejected part of its run.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 63
+            pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+          description: Name of the source.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecordSchema'
+      responses:
+        '200':
+          description: Register the schema of a source.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SourceSchema'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
 components:
   securitySchemes:
     singleSignOn:
@@ -1271,6 +1350,40 @@ components:
           maxItems: 10000
           items:
             $ref: '#/components/schemas/RunTransition'
+    SourceSchema:
+      type: object
+      description: One version of the schema of a source.
+      required:
+        - version
+        - schema
+        - changedAt
+        - changedBy
+      properties:
+        version:
+          type: integer
+          format: int32
+        schema:
+          type: object
+          description: A JSON Schema, draft 2020-12, that describes records of type object and refers
+            to no other document.
+        changedAt:
+          type: string
+          format: date-time
+        changedBy:
+          type: string
+          description: Subject of the caller.
+    RecordSchema:
+      type: object
+      description: A JSON Schema, draft 2020-12, that describes records of type object and refers to no
+        other document.
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          enum:
+            - object
+          description: Always object.
     Problem:
       type: object
       description: RFC 9457 problem details.

@@ -9,4 +9,9 @@ public class InvalidSourceException extends RuntimeException {
   public InvalidSourceException(String rule) {
     super(rule);
   }
+
+  /** Names the broken rule and keeps what showed it. */
+  public InvalidSourceException(String rule, Throwable cause) {
+    super(rule, cause);
+  }
 }

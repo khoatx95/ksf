@@ -301,10 +301,11 @@ def previous_release(service, project, env, sh, previous):
     ready and answer its check path. Returns the failed suites."""
     print(f"{service}: previous release {previous} against the new schema", flush=True)
     config = deliver.SERVICES[service]
-    deliver.compose(sh, env, "stop", service, project=project)
+    members = deliver.containers(service, config)
+    deliver.compose(sh, env, "stop", *members, project=project)
     env[config["image"]] = previous
     try:
-        deliver.compose(sh, env, "up", "-d", "--wait", "--wait-timeout", "300", service, project=project)
+        deliver.compose(sh, env, "up", "-d", "--wait", "--wait-timeout", "300", *members, project=project)
     except deliver.DeliveryError as error:
         print(f"{service}: the previous release does not work against the new schema: {error}")
         return ["previous release"]
@@ -352,11 +353,11 @@ def test_service(service, image, everything, keep, previous=None, given=None):
                 continue
             deliver.compose(sh, env, "up", "-d", "--wait", database["container"], project=project)
             deliver.provision_runtime_role(sh, env, database, project=project)
-            if objects := deliver.SERVICES[name].get("objects"):
-                deliver.provision_bucket(sh, env, objects, project=project)
+            deliver.provision_buckets(sh, env, deliver.SERVICES[name], project=project)
         deliver.provision_prometheus(sh, env, project=project)
         for name in images:
-            deliver.compose(sh, env, "up", "-d", "--wait", "--wait-timeout", "300", name, project=project)
+            deliver.compose(sh, env, "up", "-d", "--wait", "--wait-timeout", "300",
+                            *deliver.containers(name, deliver.SERVICES[name]), project=project)
         print(f"{service}: throwaway stack {project} at {service_url(service)}", flush=True)
         if len(images) > 1:
             failed += data_isolation(project, env, list(images))

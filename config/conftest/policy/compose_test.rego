@@ -133,3 +133,19 @@ test_sandbox_runner_mounts_no_other_host_path if {
 	some message in compose.deny with input as runner(["/var/run:/var/run"])
 	contains(message, "mounts a host directory")
 }
+
+# More containers of one service (DEC-032 Q1).
+module(name, changes) := json.patch(owned, [{"op": "add", "path": sprintf("/services/%s", [name]), "value": object.union(object.remove(service, ["environment"]), object.union({"environment": {"APP_MODE": "worker", "SPRING_DATASOURCE_URL": "jdbc:postgresql://app-db:5432/app"}, "networks": ["app-data"]}, changes))}])
+
+test_a_module_of_the_owner_reaches_its_database if {
+	count(compose.deny) == 0 with input as module("app-worker", {})
+}
+
+test_a_container_with_another_image_is_no_module if {
+	compose.deny["app-worker: must not join app-data, the network of app's database (DEC-013 K9)"] with input as module("app-worker", {"image": "tool@sha256:abcd"})
+	compose.deny["app-worker: SPRING_DATASOURCE_URL names app-db, which belongs to app (DEC-013 K9)"] with input as module("app-worker", {"image": "tool@sha256:abcd"})
+}
+
+test_a_container_with_another_name_is_no_module if {
+	compose.deny["worker: must not join app-data, the network of app's database (DEC-013 K9)"] with input as module("worker", {})
+}

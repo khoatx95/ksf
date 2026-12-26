@@ -7,16 +7,19 @@ For the local deployment on Docker Compose ([deploy/local](../../deploy/local/RE
 | Part | Address | Data |
 |---|---|---|
 | `etl` | `http://127.0.0.1:18120` | none of its own |
-| `etl-db` (PostgreSQL with pgvector) | only `etl` reaches it | volume `kbi-local_etl-db-data` |
-| `vault` (HashiCorp Vault) | only `etl` reaches it | volume `kbi-local_vault-data`, with its unseal key |
+| `etl-extractor` | no published port | none of its own; the same image as `etl` |
+| `etl-lake` (SeaweedFS) | only `etl-extractor` reaches it | volume `kbi-local_etl-lake-data` |
+| `etl-db` (PostgreSQL with pgvector) | only the containers of etl reach it | volume `kbi-local_etl-db-data` |
+| `vault` (HashiCorp Vault) | only the containers of etl reach it | volume `kbi-local_vault-data`, with its unseal key |
 | `keycloak` | `http://127.0.0.1:18180`, realm `factory` | shared with `factory` |
 
 ## Start and stop
 
 ```sh
 python3 scripts/deliver-local.py etl                                 # deploy the committed version
-docker compose -f deploy/local/compose.yaml stop etl vault           # stop, keeping the data
-docker start kbi-local-etl-db-1 kbi-local-vault-1 kbi-local-keycloak-1 kbi-local-etl-1   # start again
+docker compose -f deploy/local/compose.yaml stop etl-extractor etl etl-lake vault           # stop, keeping the data
+docker start kbi-local-etl-db-1 kbi-local-vault-1 kbi-local-keycloak-1 \
+  kbi-local-etl-lake-1 kbi-local-etl-1 kbi-local-etl-extractor-1     # start again
 ```
 
 To change a setting of the deployed version, follow
@@ -57,6 +60,48 @@ use within 60 seconds. `GET /v1/sources/{name}/credential` shows the version the
 Set `ETL_SOURCES_ALLOWED_HOSTS` to the whole list, separated by commas. Prefer exact names: a name such
 as `*.example.com` accepts every host of that domain that has public addresses.
 
+### Read the issues of a GitHub repository
+
+The first source ([DEC-032](../../knowledge/decisions/DEC-032-etl-platform.md) Q3): the issues of one
+public repository, without the people in them. Any public repository works; DEC-033 017-9 proposes
+`spring-projects/spring-boot`. As an administrator:
+
+1. Store a GitHub access token without any permission at `etl/sources/github-issues`, field `token`, as
+   above. Without a token GitHub allows 60 requests an hour, and `auth` and `credentialPath` go away.
+2. `POST /v1/sources` with
+
+   ```json
+   {"name": "github-issues", "definition": {
+     "type": "REST_API", "dataset": "github-issues", "schedule": "17 * * * *", "owner": "data",
+     "endpoint": "https://api.github.com/repos/spring-projects/spring-boot/issues?state=all&sort=updated&direction=asc",
+     "credentialPath": "etl/sources/github-issues", "classification": "INTERNAL", "enabled": true,
+     "orderingKey": "number",
+     "options": {"auth": "bearer", "pagination": "link", "page.size-param": "per_page",
+       "changes.field": "/updated_at", "changes.param": "since", "rate.per-minute": "60",
+       "personal.fields": "/user,/assignee,/assignees,/closed_by,/milestone/creator",
+       "masked.fields": "/title,/body"}}}
+   ```
+
+3. `PUT /v1/sources/github-issues/schema` with
+
+   ```json
+   {"type": "object", "required": ["id", "number", "title", "state", "created_at", "updated_at"],
+    "properties": {"id": {"type": "integer"}, "number": {"type": "integer"},
+      "title": {"type": "string"}, "body": {"type": ["string", "null"]},
+      "state": {"enum": ["open", "closed"]}, "comments": {"type": "integer"},
+      "created_at": {"type": "string"}, "updated_at": {"type": "string"},
+      "closed_at": {"type": ["string", "null"]}, "user": false}}
+   ```
+
+   `"user": false` refuses a record that still names its author.
+
+### Look into the lake
+
+```sh
+docker exec kbi-local-etl-lake-1 sh -c \
+  "echo 'fs.ls -l /buckets/etl-lake/raw/source=github-issues' | weed shell -master=127.0.0.1:9333"
+```
+
 ### Work with jobs and runs
 
 Operators start, stop and restart runs with the API ([README](README.md#api)); `etl-cli` gives the token.
@@ -76,6 +121,7 @@ count: without it the registry works, and only reading credentials fails.
 
 ```sh
 docker logs kbi-local-etl-1
+docker logs kbi-local-etl-extractor-1
 ```
 
 | Metric | Meaning |
@@ -83,6 +129,7 @@ docker logs kbi-local-etl-1
 | `kbi_etl_sources_registered_total`, `kbi_etl_sources_disabled_total` | sources registered and disabled |
 | `kbi_etl_runs_started_total`, `kbi_etl_runs_failed_total` | runs that a worker took and runs that used up their attempts, per `job_kind` |
 | `kbi_etl_runs_start_delay_milliseconds` | how long after its scheduled time a run started; the objective is 60 seconds |
+| `kbi_etl_extractions_records_total`, `kbi_etl_extractions_rejected_total` | records stored and refused by finished runs, per `source_name` |
 
 Security events are log lines with `security.event`: `authentication_failed`, `authorization_denied`,
 `endpoint_refused`. The alerts `EtlAvailability` and `EtlLatency` come from [slo.yaml](slo.yaml).
@@ -99,6 +146,11 @@ Security events are log lines with `security.event`: `authentication_failed`, `a
 | `NEWER_RUN` | The job ran again after the failed run. Start a new run: it continues from the cursor. |
 | A run stays `QUEUED` | No container that runs has the module for that kind of job, or every worker is busy. The run starts by itself once one is free. |
 | A run is `FAILED` | Its `failure` says why the third attempt failed. Fix the cause, then restart it: it continues after the last committed step. |
+| `The source has no schema` | Register one, then restart the run. |
+| `The source answers 401` or `403` | The credential is wrong or lacks a right: rotate it, then restart the run. |
+| `The source allows no request for over 10 minutes` | The limit of the source is used up. Restart the run later, or lower `rate.per-minute`. |
+| Many rejected records | The source changed its records. Compare the `violations` in the rejected part, register a new schema and run a backfill. |
+| `The lake does not take or give data` | `docker logs kbi-local-etl-lake-1`; restart the run once it is healthy. |
 | `CREDENTIAL_UNAVAILABLE`, `The credential cannot be read from Vault` | Vault does not answer or refuses the AppRole: `docker logs kbi-local-vault-1`. After 5 failures the service waits 30 seconds before it asks again. |
 | `vault` stays unhealthy | It could not open its storage. Its log says why; the unseal key is in the volume. |
 
@@ -110,11 +162,15 @@ rehearses the restore. Backups are in the volume `kbi-local_etl-db-backups`.
 **Vault is not backed up.** If its volume is lost, write the credentials again; the paths are in the
 registry.
 
+**The lake is not backed up either.** If its volume is lost, reset the cursor of each `extract-…` job to
+the beginning (`PUT /v1/jobs/{name}/cursor` with `{}`) and run it: the source is read again as it is now.
+
 ## Rollback
 
 Delivery rolls back by itself when the new version is unhealthy. To turn a module off without a
 rollback, set its flag, such as `ETL_FEATURES_SOURCE_REGISTRY=false`. Migrations only add, so the
-previous version works with the newer schema.
+previous version works with the newer schema. With `ETL_FEATURES_BATCH_EXTRACTION=false` the runs of
+sources wait in the queue; files in the lake and cursors stay.
 
 ## Secrets and keys
 
@@ -123,3 +179,4 @@ previous version works with the newer schema.
 | `ETL_DB_PASSWORD` | Flyway, as the owner `etl` | change the role's password in `etl-db`, update the item, deploy again |
 | `ETL_DB_RUNTIME_PASSWORD` | `etl`, as `etl_app` | update the item and deliver: delivery sets the role's password |
 | `ETL_VAULT_SECRET_ID` | `etl`, to sign in to Vault | update the item and deliver: Vault accepts the new one when it starts; remove the old one with `vault write auth/approle/role/etl/secret-id/destroy secret_id=-` |
+| `ETL_LAKE_ACCESS_KEY`, `ETL_LAKE_SECRET_KEY` | `etl-extractor` and `etl-lake` | update the items and deliver: both containers get them |

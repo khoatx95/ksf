@@ -443,7 +443,7 @@ services:
   # modules on (DEC-032 Q1). Deployed by digest by scripts/deliver-local.py.
   etl:
     image: ${ETL_IMAGE}
-    environment:
+    environment: &etl-environment
       SPRING_DATASOURCE_URL: jdbc:postgresql://etl-db:5432/etl
       SPRING_DATASOURCE_USERNAME: etl_app
       SPRING_DATASOURCE_PASSWORD: ${ETL_DB_RUNTIME_PASSWORD}
@@ -501,6 +501,92 @@ services:
       - services
       - etl-data
       - etl-secrets
+
+  # Reads the sources that are pulled (PRD-017). It has no published port.
+  etl-extractor:
+    image: ${ETL_IMAGE}
+    environment:
+      <<: *etl-environment
+      ETL_FEATURES_SOURCE_REGISTRY: "false"
+      ETL_FEATURES_BATCH_EXTRACTION: ${ETL_FEATURES_BATCH_EXTRACTION:-false}
+      ETL_LAKE_ENDPOINT: http://etl-lake:8333
+      ETL_LAKE_ACCESS_KEY: ${ETL_LAKE_ACCESS_KEY}
+      ETL_LAKE_SECRET_KEY: ${ETL_LAKE_SECRET_KEY}
+      OTEL_RESOURCE_ATTRIBUTES: service.instance.id=etl-extractor
+    depends_on:
+      # Which migrates the database.
+      etl:
+        condition: service_healthy
+      etl-lake:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "/opt/java/bin/java", "-XX:TieredStopAtLevel=1", "-cp", "/probe", "HealthProbe",
+             "http://127.0.0.1:8080/actuator/health/readiness"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+    deploy:
+      resources:
+        limits:
+          memory: 768m
+          cpus: "1"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - services
+      - etl-data
+      - etl-secrets
+      - etl-objects
+
+  # The lake: what the extractors read, before any change (PRD-017). Not backed up: the sources can be
+  # read again (DEC-033).
+  etl-lake:
+    image: chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
+    user: "1000:1000"
+    environment:
+      ETL_LAKE_ACCESS_KEY: ${ETL_LAKE_ACCESS_KEY}
+      ETL_LAKE_SECRET_KEY: ${ETL_LAKE_SECRET_KEY}
+    # The image's own entry point starts as root to drop privileges; this container never is root.
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        set -eu
+        umask 077
+        printf '{"identities":[{"name":"etl","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Read:etl-lake","Write:etl-lake","List:etl-lake"]}]}' \
+          "$$ETL_LAKE_ACCESS_KEY" "$$ETL_LAKE_SECRET_KEY" > /tmp/s3.json
+        exec weed server -dir=/data -ip=127.0.0.1 -ip.bind=127.0.0.1 -master.telemetry=false \
+          -s3 -s3.ip.bind=0.0.0.0 -s3.port.iceberg=0 -s3.config=/tmp/s3.json
+    volumes:
+      - etl-lake-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8333/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "0.5"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - etl-objects
 
   # PostgreSQL 17 with pgvector, which later milestones of etl need (DEC-033).
   etl-db:
@@ -671,6 +757,8 @@ networks:
     internal: true
   etl-data:
     internal: true
+  etl-objects:
+    internal: true
   # Vault and the service that reads credentials from it.
   etl-secrets:
     internal: true
@@ -684,6 +772,7 @@ volumes:
   keycloak-db-data:
   etl-db-data:
   etl-db-backups:
+  etl-lake-data:
   # Vault's storage with its unseal key (deploy/local/vault/start.sh).
   vault-data:
   registry-data:

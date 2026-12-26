@@ -32,7 +32,7 @@ public final class JobStoreAdapter implements JobStore {
         select 'extract-' || v.source_name, v.version_no, 'EXTRACT', v.schedule_cron, '[]'::jsonb,
           v.source_options, v.is_enabled, v.version_no = s.current_version
         from source_version v join source s on s.source_name = v.source_name
-        where v.schedule_cron is not null
+        where v.source_type in ('REST_API', 'GRAPHQL_API')
       ) jobs
       """;
 

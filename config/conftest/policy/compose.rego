@@ -14,7 +14,8 @@
 #   springsettings.rego allows a service (STD-REL-07, STC-015, DEC-013 K28 Q2).
 # A database belongs to one service (DEC-013 K9, ARCH-011, ARCH-DB-008, STD-ARCH-06): the database
 # <owner>-db joins only the internal network <owner>-data, which only <owner> joins besides it, and no
-# other service names <owner>-db in its environment.
+# other service names <owner>-db in its environment. Containers <owner>-<module> of the owner's own image
+# count as the owner (DEC-032 Q1).
 package kbi.compose
 
 import rego.v1
@@ -142,6 +143,22 @@ service_prefix(name) := sprintf("%s_", [upper(replace(name, "-", "_"))])
 
 conventional(name, key) if startswith(key, service_prefix(name))
 
+conventional(name, key) if {
+	some owner, _ in input.services
+	member(owner, name)
+	startswith(key, service_prefix(owner))
+}
+
+# A service can run several containers of its image, each with other modules on: <owner>-<module>
+# (DEC-032 Q1). They are the owner as far as its settings and its database go.
+member(owner, name) if name == owner
+
+member(owner, name) if {
+	startswith(name, sprintf("%s-", [owner]))
+	regex.match(variable, input.services[name].image)
+	input.services[name].image == input.services[owner].image
+}
+
 conventional(_, key) if {
 	some prefix in framework_prefixes
 	startswith(key, prefix)
@@ -203,7 +220,8 @@ deny contains message if {
 	some database, _ in input.services
 	owner := database_owner(database)
 	some name, service in input.services
-	not name in {owner, database}
+	name != database
+	not member(owner, name)
 	data_network(owner) in networks(service)
 	message := sprintf("%s: must not join %s, the network of %s's database (DEC-013 K9)", [name, data_network(owner), owner])
 }
@@ -212,7 +230,7 @@ deny contains message if {
 	some database, _ in input.services
 	owner := database_owner(database)
 	some name, service in input.services
-	name != owner
+	not member(owner, name)
 	some key, value in environment(service)
 	regex.match(sprintf(`(^|[/@])%s(:|/|$)`, [database]), sprintf("%v", [value]))
 	message := sprintf("%s: %s names %s, which belongs to %s (DEC-013 K9)", [name, key, database, owner])

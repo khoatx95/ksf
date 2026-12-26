@@ -1,16 +1,22 @@
 package com.kbi.etl.bootstrap;
 
 import com.kbi.etl.adapter.in.web.controller.AuditController;
+import com.kbi.etl.adapter.in.web.controller.SchemaController;
 import com.kbi.etl.adapter.in.web.controller.SourceController;
 import com.kbi.etl.adapter.out.calendar.CronCalendar;
 import com.kbi.etl.adapter.out.client.DnsHostInspector;
 import com.kbi.etl.adapter.out.client.VaultSecretStore;
 import com.kbi.etl.adapter.out.metrics.MicrometerSourceMetrics;
 import com.kbi.etl.adapter.out.persistence.AuditRows;
+import com.kbi.etl.adapter.out.persistence.SchemaStoreAdapter;
 import com.kbi.etl.adapter.out.persistence.SourceStoreAdapter;
+import com.kbi.etl.adapter.out.validation.JsonSchemaChecks;
 import com.kbi.etl.application.port.in.ListAuditEventsUseCase;
+import com.kbi.etl.application.port.out.RecordChecks;
+import com.kbi.etl.application.port.out.SchemaStore;
 import com.kbi.etl.application.port.out.SecretStore;
 import com.kbi.etl.application.port.out.SourceStore;
+import com.kbi.etl.application.service.SchemaService;
 import com.kbi.etl.application.service.SourceService;
 import com.kbi.etl.application.service.ports.AuditPorts;
 import com.kbi.etl.application.service.ports.SourcePorts;
@@ -56,6 +62,29 @@ class SourceConfig {
         new DnsHostInspector(),
         new CronCalendar(),
         new MicrometerSourceMetrics(registry));
+  }
+
+  @Bean
+  SchemaStoreAdapter schemaStore(
+      JdbcClient jdbc, TransactionTemplate transactions, AuditRows audit) {
+    return new SchemaStoreAdapter(jdbc, transactions, audit);
+  }
+
+  @Bean
+  JsonSchemaChecks recordChecks() {
+    return new JsonSchemaChecks();
+  }
+
+  @Bean
+  @ConditionalOnBooleanProperty("etl.features.source-registry")
+  SchemaController schemaController(
+      SourceStore sources,
+      SchemaStore schemas,
+      RecordChecks checks,
+      AuditPorts audit,
+      JsonMapper json) {
+    SchemaService service = new SchemaService(sources, schemas, checks, audit);
+    return new SchemaController(service, service, json);
   }
 
   @Bean

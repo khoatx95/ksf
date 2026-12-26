@@ -66,6 +66,25 @@ Each entry gives the choice and what else was possible.
 | 016-8 | The job kind `PROBE` does nothing but take steps. It lets operators and the tests of the deployed image check the orchestrator without a source | Testing only with real sources |
 | 016-9 | All modules still run in one container; further containers come when a module needs one, from PRD-017 on | A separate orchestrator container now |
 
+### PRD-017: batch extraction
+
+| ID | Choice | Alternatives |
+|---|---|---|
+| 017-1 | A second container `etl-extractor` of the same image reads the sources; only it reaches the lake. Delivery deploys, rolls back and stops both together | The module inside the container `etl` |
+| 017-2 | The lake is an own SeaweedFS with an own network. **It is not backed up**: it holds what the sources can give again, but the records as they were then, and sources that are gone, would be lost | Backing it up daily, which doubles its size on this disk; sharing the store of `factory` |
+| 017-3 | A step reads one chunk of each partition, at most 32 MB of text or 5 minutes, and stores what each partition did at once. The date in the path is the day on which the run was requested, so a repeated step writes over the same names | One step per source, which repeats everything after a crash |
+| 017-4 | The cursor holds the latest change and the fingerprints of the records of that moment. A record that changes again within the same moment is read again; beyond 150 records in one moment some are read twice, never missed | Asking for changes after the moment, which misses records |
+| 017-5 | A source without a schema fails its run. The schema API belongs to the registry, so it stays when extraction is off | Accepting everything until a schema exists |
+| 017-6 | The limit on requests is counted in the container. It holds because a source has at most one live run | A counter shared through the database |
+| 017-7 | A pause that the source asks for is waited out up to 10 minutes, twice per page; a longer one fails the step, and the run can be restarted later | Holding a worker for an hour |
+| 017-8 | Every REST or GraphQL source has a job, also without a schedule, so that operators can start it | A job only with a schedule, as after PRD-016 |
+| 017-9 | The first source is prepared for the issues of `spring-projects/spring-boot`: public, active and in English. **It has not been read**: the machine that built this may not call other repositories, so it is tested with a stub that answers as GitHub does | Another public repository; only the address changes |
+| 017-10 | Masking changes names after `@` and email addresses in the registered text fields. Names in plain words stay, as DEC-032 Q6 accepts | Recognizing names with a language model |
+
+Measured for NFR-001 on 2026-12-26: 1 million records of 1 KB from a stub over HTTPS in 32 seconds, in one
+partition. The test suite repeats it with 20,000 records. On the same day the deployed container was killed while
+it read 200,000 records from a stub: another took the run over after the lease and stored every record once.
+
 ## Trade-offs
 
 Going on without asking finishes the milestones sooner; a choice the owner rejects later has to be

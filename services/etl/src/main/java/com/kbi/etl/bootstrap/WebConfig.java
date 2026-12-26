@@ -2,6 +2,7 @@ package com.kbi.etl.bootstrap;
 
 import com.kbi.etl.adapter.in.web.error.ApiExceptionHandler;
 import com.kbi.etl.adapter.in.web.error.DomainExceptionHandler;
+import com.kbi.etl.adapter.in.web.error.NullCharacterAdvice;
 import com.kbi.etl.adapter.in.web.error.ProblemWriter;
 import com.kbi.etl.adapter.in.web.filter.RequestSizeLimitFilter;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -24,6 +25,11 @@ class WebConfig {
   @Bean
   DomainExceptionHandler domainExceptionHandler() {
     return new DomainExceptionHandler();
+  }
+
+  @Bean
+  NullCharacterAdvice nullCharacterAdvice() {
+    return new NullCharacterAdvice();
   }
 
   @Bean

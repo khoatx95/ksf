@@ -20,6 +20,7 @@ import com.kbi.etl.domain.exception.ResourceNotFoundException;
 import com.kbi.etl.domain.model.AllowedHosts;
 import com.kbi.etl.domain.model.AuditAction;
 import com.kbi.etl.domain.model.AuditEvent;
+import com.kbi.etl.domain.model.ExtractionSettings;
 import com.kbi.etl.domain.model.Role;
 import com.kbi.etl.domain.model.SecretReference;
 import com.kbi.etl.domain.model.Source;
@@ -119,6 +120,9 @@ public final class SourceService
 
   private void verify(SourceDefinition definition) {
     endpoints.check(definition.endpoint());
+    if (ExtractionSettings.covers(definition.type())) {
+      endpoints.check(ExtractionSettings.of(definition).access().endpoint());
+    }
     String schedule = definition.schedule();
     if (schedule != null && !ports.calendar().isValid(schedule)) {
       throw new InvalidSourceException("The schedule is a cron expression of five fields");

@@ -72,6 +72,7 @@ etl:
   features:
     source-registry: false
     orchestrator: false
+    batch-extraction: false
   sources:
     # The hosts that sources may use (PRD-015 FR-005): ETL_SOURCES_ALLOWED_HOSTS, a comma-separated
     # list of names or *.example.com. An exact name may lead to a private address; a wildcard not.
@@ -87,6 +88,19 @@ etl:
     heartbeat-interval: 15s
     max-step-duration: 30m
     retry-delay: 5s
+  extraction:
+    # Partitions of one source that are read at the same time.
+    parallel-partitions: 4
+    # The text of a part before compression; the limit of PRD-017 NFR-003 is 128 MB after it.
+    chunk-size: 32MB
+    # The pause after the first failed request; it doubles.
+    retry-delay: 1s
+    # A Spring SSL bundle, for sources whose certificates no public authority signed.
+    ssl-bundle: ""
+  lake:
+    # ETL_LAKE_ENDPOINT, _ACCESS_KEY and _SECRET_KEY name the object storage.
+    region: us-east-1
+    bucket: etl-lake
   vault:
     # The address and the AppRole come from ETL_VAULT_URL, _ROLE_ID and _SECRET_ID.
     mount: secret
