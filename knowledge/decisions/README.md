@@ -66,6 +66,7 @@ schemas, contracts, or profiles within the same service.
 | [DEC-032](DEC-032-etl-platform.md) Platform choices of the ETL service | STC-008, PC-009, PC-014 | New `etl` service (PRD-015 to PRD-023): service shape, Java version, accounts, payload format, framework tables, alert notifications, first sources | decided |
 | [DEC-033](DEC-033-etl-implementation-choices.md) Choices made while implementing PRD-015 to PRD-030, for review | none | `etl`: what the PRDs leave open, decided by Claude under the owner's instruction | decided |
 | [DEC-034](DEC-034-etl-secret-scan-false-positives.md) Secret scan findings on the event tests of the ETL service | none | Three fingerprints of the PRD-018 commit | pending |
+| [DEC-035](DEC-035-mysql-driver-license.md) License of the MySQL driver for change data capture | none | The GPL driver in the image `etl-connect` | pending |
 
 Statuses: `pending` awaits a user decision; `decided` records an explicit answer;
 `superseded` links to a replacement; `withdrawn` explains why the choice is no

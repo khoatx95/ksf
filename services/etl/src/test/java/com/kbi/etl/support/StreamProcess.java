@@ -23,6 +23,9 @@ import tools.jackson.databind.json.JsonMapper;
 /** The stream processor alone in a process of its own, which a test can kill. */
 public final class StreamProcess {
 
+  /** What its members of the group are called. */
+  public static final String NAME = "another-instance";
+
   private StreamProcess() {}
 
   /** Runs until the process is killed; the arguments are the brokers and the state directory. */
@@ -54,7 +57,11 @@ public final class StreamProcess {
                 Clock.systemUTC()),
             topics,
             new StreamSettings(
-                Map.of(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, arguments[0]),
+                Map.of(
+                    ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG,
+                    arguments[0],
+                    ConsumerConfig.CLIENT_ID_CONFIG,
+                    NAME),
                 arguments[1],
                 2,
                 1))) {

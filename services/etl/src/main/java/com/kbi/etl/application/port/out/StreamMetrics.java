@@ -9,6 +9,9 @@ public interface StreamMetrics {
   /** An event was cleaned, this long after it was received. */
   void processed(DatasetName dataset, Duration delay);
 
+  /** A change of a row was cleaned, this long after its database committed it. */
+  void changed(DatasetName dataset, String operation, Duration lag);
+
   /** An event was dropped because its ID was there before. */
   void repeated(DatasetName dataset);
 

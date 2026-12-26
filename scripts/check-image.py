@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Check the container image of each service with a Dockerfile (DEC-013 K24 Q1, SEC-14, STD-DEP-03).
 
-For services/<name>/Dockerfile:
+For services/<name>/Dockerfile, and services/<name>/<part>/Dockerfile of an image that is released with
+the service, called <name>-<part> here:
 1. builds the image from the repository root, unless --image names an existing one;
-2. runs container-structure-test with services/<name>/container-structure-test.yaml;
+2. runs container-structure-test with the container-structure-test.yaml beside the Dockerfile;
 3. scans the image's operating-system packages with Trivy and applies scripts/dependency-gate.py,
    the same gate as the dependency check. The Java libraries in the image come from the Maven
    build, which check-dependencies.sh already scans, so this scan covers what that one cannot see.
@@ -26,10 +27,17 @@ def tool(name):
                           capture_output=True, check=True).stdout.strip()
 
 
+def dockerfiles():
+    """The Dockerfile of each image, by the name of the image."""
+    root = REPO / "services"
+    found = [*root.glob("*/Dockerfile"), *root.glob("*/*/Dockerfile")]
+    return {"-".join(p.relative_to(root).parent.parts): p for p in sorted(found)}
+
+
 def build(service):
     """Build the service's image for checking; returns its local tag."""
     tag = f"kbi-check/{service}:latest"
-    subprocess.run(["docker", "build", "--quiet", "-f", f"services/{service}/Dockerfile", "-t", tag, "."],
+    subprocess.run(["docker", "build", "--quiet", "-f", str(dockerfiles()[service].relative_to(REPO)), "-t", tag, "."],
                    cwd=REPO, check=True, stdout=subprocess.DEVNULL)
     return tag
 
@@ -38,7 +46,7 @@ def check(service, image):
     """Run the structure test and the vulnerability scan; returns the failed check names."""
     failed = []
     print(f"{service}: {image}", flush=True)
-    structure = REPO / "services" / service / "container-structure-test.yaml"
+    structure = dockerfiles()[service].parent / "container-structure-test.yaml"
     if not structure.is_file():
         print(f"  missing {structure.relative_to(REPO)}")
         failed.append("structure")
@@ -63,7 +71,7 @@ def main(argv):
     parser.add_argument("--image", help="check this image instead of building one (needs exactly one service)")
     parser.add_argument("services", nargs="*")
     args = parser.parse_args(argv)
-    services = args.services or sorted(p.parent.name for p in (REPO / "services").glob("*/Dockerfile"))
+    services = args.services or sorted(dockerfiles())
     if not services:
         print("SKIP: no service has a Dockerfile.")
         return 0
@@ -71,8 +79,8 @@ def main(argv):
         parser.error("--image needs exactly one service")
     failed = {}
     for service in services:
-        if not (REPO / "services" / service / "Dockerfile").is_file():
-            print(f"services/{service}/Dockerfile does not exist")
+        if service not in dockerfiles():
+            print(f"services/ has no Dockerfile of {service}")
             return 2
         try:
             image = args.image or build(service)

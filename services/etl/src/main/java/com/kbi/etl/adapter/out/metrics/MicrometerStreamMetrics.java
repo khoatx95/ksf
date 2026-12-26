@@ -14,6 +14,9 @@ public final class MicrometerStreamMetrics implements StreamMetrics {
   /** The objective of PRD-019 NFR-001. */
   private static final Duration OBJECTIVE = Duration.ofSeconds(5);
 
+  /** The objective of PRD-020 NFR-001, which ends before the event is clean. */
+  private static final Duration CAPTURE_OBJECTIVE = Duration.ofSeconds(10);
+
   private final MeterRegistry registry;
 
   /** Counts in the registry. */
@@ -29,6 +32,18 @@ public final class MicrometerStreamMetrics implements StreamMetrics {
         .serviceLevelObjectives(OBJECTIVE)
         .register(registry)
         .record(delay);
+  }
+
+  @Override
+  public void changed(DatasetName dataset, String operation, Duration lag) {
+    registry
+        .counter("kbi.etl.cdc.changes", DATASET, dataset.value(), "operation", operation)
+        .increment();
+    Timer.builder("kbi.etl.cdc.lag")
+        .description("From the commit in the source database until the change is clean")
+        .serviceLevelObjectives(CAPTURE_OBJECTIVE)
+        .register(registry)
+        .record(lag);
   }
 
   @Override

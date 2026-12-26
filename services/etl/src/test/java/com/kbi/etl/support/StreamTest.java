@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.junit.jupiter.api.io.CleanupMode;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -17,7 +18,9 @@ import tools.jackson.databind.JsonNode;
     properties = {"etl.features.stream-processing=true", "etl.streaming.check-interval=200ms"})
 public abstract class StreamTest extends EventTest {
 
-  @TempDir static Path state;
+  // Not deleted: the application goes on after the tests of a class.
+  @TempDir(cleanup = CleanupMode.NEVER)
+  static Path state;
 
   @DynamicPropertySource
   static void stream(DynamicPropertyRegistry registry) {

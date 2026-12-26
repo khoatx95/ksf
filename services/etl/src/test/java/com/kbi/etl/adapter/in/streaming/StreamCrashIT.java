@@ -45,7 +45,7 @@ class StreamCrashIT extends StreamTest {
       await()
           .atMost(Duration.ofSeconds(90))
           .ignoreExceptionsMatching(e -> e.getCause() instanceof GroupIdNotFoundException)
-          .until(() -> kafka.instances("etl-stream") == 2);
+          .until(() -> kafka.instances("etl-stream").contains(StreamProcess.NAME));
       AtomicReference<Instant> killed = new AtomicReference<>();
       send(
           source,

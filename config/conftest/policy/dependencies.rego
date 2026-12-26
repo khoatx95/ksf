@@ -38,6 +38,12 @@ allowed_groups := {
 	"org.bouncycastle",
 	# Kafka Streams, the stream processor of etl (PRD-019, DEC-033).
 	"org.apache.kafka",
+	# Kafka Connect's plugins for change data capture and Kinesis, their JSON and the worker's log
+	# (PRD-020, DEC-033).
+	"io.debezium",
+	"org.apache.camel.kafkaconnector",
+	"com.fasterxml.jackson.core",
+	"org.apache.logging.log4j",
 	# Eclipse Paho, the MQTT 5 client of etl's event ingestion (PRD-018, DEC-033).
 	"org.eclipse.paho",
 	# The AWS SDK's S3 client, for object storage through the S3 API (DEC-017).

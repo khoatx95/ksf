@@ -74,6 +74,26 @@ tests:
         exp_alerts:
 """ + ALERT.format(severity="page") + ALERT.format(severity="ticket")
 
+ALERTS = """groups:
+  - name: orders-queue
+    rules:
+      - alert: OrdersWait
+        expr: orders_waiting > 5
+"""
+ALERT_TESTS = """rule_files:
+  - alert-rules.yaml
+tests:
+  - input_series:
+      - series: orders_waiting
+        values: '9 9'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: OrdersWait
+        exp_alerts:
+          - exp_labels:
+              alertname: OrdersWait
+"""
+
 expect(check.main(["check-slo.py"]) == 0, "the repository's SLOs pass")
 
 with tempfile.TemporaryDirectory() as directory:
@@ -86,6 +106,15 @@ with tempfile.TemporaryDirectory() as directory:
     (root / "services" / "notes").mkdir()  # no Maven build: not an application
     expect(check.main(["check-slo.py", "--generate", str(root)]) == 0, "generated rules pass their alert tests")
     expect(check.main(["check-slo.py", str(root)]) == 0, "a service's SLOs with their generated rules pass")
+
+    (service / "alert-rules.yaml").write_text(ALERTS, encoding="utf-8")
+    expect(check.main(["check-slo.py", str(root)]) == 1, "alerts of a service without tests fail")
+    (service / "alert-tests.yaml").write_text(ALERT_TESTS, encoding="utf-8")
+    expect(check.main(["check-slo.py", str(root)]) == 0, "alerts of a service with their tests pass")
+    (service / "alert-rules.yaml").write_text(ALERTS.replace("> 5", "> 50"), encoding="utf-8")
+    expect(check.main(["check-slo.py", str(root)]) == 1, "alerts of a service whose tests fail do not pass")
+    (service / "alert-rules.yaml").unlink()
+    (service / "alert-tests.yaml").unlink()
 
     rules = (service / "slo-rules.yaml").read_text(encoding="utf-8")
     (service / "slo-rules.yaml").write_text(rules.replace("14.4 * 0.005", "100 * 0.005"), encoding="utf-8")
@@ -109,4 +138,4 @@ for failure in failures:
 if failures:
     sys.exit(1)
 print("SLO checks passed: the repository's SLOs; rules edited by hand, a changed objective whose alert tests "
-      "fail, an invalid specification and a missing specification fail.")
+      "fail, an invalid specification, a missing specification and alerts without passing tests fail.")

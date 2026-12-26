@@ -30,6 +30,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
+import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import tools.jackson.databind.JsonNode;
 
@@ -219,11 +220,13 @@ class EventIngestionIT extends EventTest {
   void registersTheSchemaOfEachTopic() {
     AsyncApiTopics topics =
         new AsyncApiTopics(new ClassPathResource("contract/asyncapi.yaml"), json);
+    LoaderOptions options = new LoaderOptions();
+    options.setMaxAliasesForCollections(1000);
     JsonNode messages =
-        json.valueToTree(new Yaml().<Object>load(contract("contract/asyncapi.yaml")))
+        json.valueToTree(new Yaml(options).<Object>load(contract("contract/asyncapi.yaml")))
             .requiredAt("/components/messages");
 
-    assertThat(topics.topics()).hasSize(12);
+    assertThat(topics.topics()).hasSize(21);
     for (EventTopic topic : topics.topics()) {
       String schema = SchemaRegistryServer.shared().latest(topic.name());
       assertThat(json.readTree(schema)).isEqualTo(json.readTree(topic.schema()));

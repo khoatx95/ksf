@@ -193,6 +193,11 @@
       <scope>test</scope>
     </dependency>
     <dependency>
+      <groupId>org.apache.kafka</groupId>
+      <artifactId>kafka-streams-test-utils</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
       <groupId>org.awaitility</groupId>
       <artifactId>awaitility</artifactId>
       <scope>test</scope>
@@ -334,6 +339,30 @@
                 <include>**/adapter/in/streaming/*IT.java</include>
               </includes>
               <summaryFile>${project.build.directory}/failsafe-reports/failsafe-summary-extraction.xml</summaryFile>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <!-- The plugins of Kafka Connect are a build of their own, with their own checksums and unit tests;
+           the integration tests of the capture use them (PRD-020). -->
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>exec-maven-plugin</artifactId>
+        <version>3.6.3</version>
+        <executions>
+          <execution>
+            <id>connect-plugins</id>
+            <phase>pre-integration-test</phase>
+            <goals><goal>exec</goal></goals>
+            <configuration>
+              <workingDirectory>${project.basedir}/connect</workingDirectory>
+              <executable>${project.basedir}/mvnw</executable>
+              <arguments>
+                <argument>--batch-mode</argument>
+                <argument>--no-transfer-progress</argument>
+                <argument>clean</argument>
+                <argument>package</argument>
+              </arguments>
             </configuration>
           </execution>
         </executions>

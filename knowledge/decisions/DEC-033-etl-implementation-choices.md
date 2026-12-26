@@ -125,6 +125,7 @@ removal of a required field of `orders` and accepts a new optional one.
 | 019-10 | Operators may read dead letters with their contents, since they correct them | Administrators only |
 | 019-11 | The group `org.apache.kafka` joins the approved dependencies, for the library Kafka Streams, which has the version of the client that the service uses already | Apache Flink, a cluster of its own |
 | 019-12 | The native library of the state store (RocksDB) is part of the image, and the container does not start without it. By default it unpacks itself to `/tmp`, where our containers may not run anything | Allowing programs in `/tmp`; unpacking to the volume of the state |
+| 019-13 | Added with PRD-020: a guard around the state store. In Kafka Streams 4.4.0 the store of a dataset without events counts as corrupted at each opening, and the repair starts a rebalance that opens it again: in a test the partitions of other datasets stood still for more than 90 seconds. The guard tells Kafka Streams that an empty store is as good as new | Kafka Streams 4.3 with the client 4.4; its new transactional stores; waiting for a fix |
 
 Measured for NFR-001 in the test suite on 2026-12-26: 1,000 events per second for 20 seconds, more than 95%
 clean within 5 seconds. Another test kills one of two instances while 20,000 events are processed: every event
@@ -132,6 +133,34 @@ is clean once and in the order of its key, within 2 minutes. In a deployed stack
 container was killed while 30,000 events arrived at 1,000 per second: 29 seconds later all were clean, each once
 and in order. **Not measured: restoring the IDs of a full day at
 1,000 events per second (86 million) from Kafka**, which a new instance without the volume has to do.
+
+### PRD-020: change data capture
+
+| ID | Choice | Alternatives |
+|---|---|---|
+| 020-1 | Debezium runs in Kafka Connect, in a container `etl-connect` with an image of its own that is checked, signed and rolled back with the service | Debezium inside the service, which would keep positions itself |
+| 020-2 | The worker is put together from Maven artifacts on the base image of our services, because the official image `apache/kafka` fails the vulnerability gate. **The broker of the deployment still runs that official image, which no check covers** | The official image with an exception |
+| 020-3 | The API of Kafka Connect has no sign-in, and whoever reaches it can read any credential of a captured source. Only `etl-ingest` shares its network | A proxy with a password in front |
+| 020-4 | Kafka Connect may read only credentials below `etl/captures/`; a source whose credential lies elsewhere is refused | The rights of the service, which reach every credential |
+| 020-5 | Which tables, columns, topics and streams are read is in a reviewed file per source (`resources/captures`), so **a new capture needs a release**. All settings that matter for security are set in code and not in the file | Complete connector configurations as files; settings through the API |
+| 020-6 | The service refuses a database user that may do more than replicate and read what is listed, every 15 seconds and not only at the start | Trusting the runbook |
+| 020-7 | The administrator of the database creates the publication. The slot is never removed by the service, also not when a source is disabled: that would lose changes | Removing it, which protects the database but forgets the position |
+| 020-8 | A change is a clean event with `operation`, `changedAt` and `row`; a deleted row has only its key. A value that PostgreSQL did not send is left out | The format of Debezium as it is |
+| 020-9 | The topics of a partner's Kafka are read with MirrorMaker's connector over TLS and SCRAM-SHA-512; nothing is written to the partner | Reading with our own consumer |
+| 020-10 | **A Kinesis stream is read again from its beginning after each restart**, because the connector of Apache Camel stores no position. Repetitions within 24 hours are dropped; with a longer retention of the stream, older events come twice | The connector of Lenses or AWS, whose licenses or state in DynamoDB do not fit |
+| 020-11 | **MySQL is not captured yet.** Debezium needs a driver under a license that our gate refuses: [DEC-035](DEC-035-mysql-driver-license.md) asks the owner. The settings are written and tested without a server | Accepting the license without asking |
+| 020-12 | Alerts that are no objectives are in `alert-rules.yaml` with tests. Nobody is notified until PRD-023 | Waiting for PRD-023 |
+| 020-13 | Synthetic sources `shop-db`, `acme` and `market` show the three kinds; none is registered | Waiting for a real source |
+
+Tried by hand on 2026-12-26: with the image itself in place of the worker of the tests, all captures of the test suite
+work; with the capture stopped and 5.3 GB written to the database, `kbi.etl.cdc.slot-retained` exceeded the
+limit of the alert (NFR-002), whose rule is tested with `promtool`; a changed checksum of one library stops the build (AC-006).
+
+The fuzzing of this PRD found an error of PRD-015: an invalid option whose name holds a quote was answered 500. It is
+answered 400 now.
+
+Known limits: if the first snapshot is interrupted, it starts again, and a row deleted in between is not reported as
+deleted. The snapshot of a large table has not been measured.
 
 ## Trade-offs
 

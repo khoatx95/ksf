@@ -1,0 +1,6 @@
+# What is mirrored from the Kafka cluster of the synthetic partner "acme" once it is registered
+# (PRD-020). Topics that are not listed are not read.
+type: PARTNER_KAFKA
+data:
+  acme.shipments:
+    dataset: shipments

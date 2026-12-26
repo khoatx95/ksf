@@ -1,11 +1,15 @@
 package com.kbi.etl.adapter.out.json;
 
 import com.kbi.etl.application.model.result.CloudEvent;
+import com.kbi.etl.application.model.result.EventDataset;
+import com.kbi.etl.application.model.result.RowChange;
 import com.kbi.etl.application.port.out.EventFormats;
 import com.kbi.etl.domain.exception.InvalidEventException;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.StreamReadFeature;
@@ -20,6 +24,14 @@ import tools.jackson.databind.node.ObjectNode;
 /** Reads events and writes clean ones with Jackson. */
 public final class JacksonEventFormats implements EventFormats {
 
+  /**
+   * What Debezium puts in place of a large value that did not change, as PostgreSQL leaves it out.
+   */
+  private static final String UNSENT = "__debezium_unavailable_value";
+
+  private static final Map<String, String> OPERATIONS =
+      Map.of("c", "INSERT", "u", "UPDATE", "d", "DELETE", "r", "SNAPSHOT");
+
   /** Numbers keep all their digits, and a name that occurs twice makes an event ambiguous. */
   private final JsonMapper json =
       JsonMapper.builder(
@@ -31,7 +43,7 @@ public final class JacksonEventFormats implements EventFormats {
           .build();
 
   @Override
-  public EventDocument read(String body, List<String> timeFields) {
+  public EventDocument read(String body, EventDataset dataset) {
     JsonNode tree;
     try {
       tree = json.readTree(body);
@@ -42,10 +54,11 @@ public final class JacksonEventFormats implements EventFormats {
     if (!(tree instanceof ObjectNode event)) {
       throw new InvalidEventException("NOT_JSON", "The event is no JSON object", null);
     }
-    return new Document(json, event, timeFields);
+    return new Document(json, event, dataset.timeFields(), dataset.changeKey());
   }
 
-  private record Document(JsonMapper json, ObjectNode event, List<String> timeFields)
+  private record Document(
+      JsonMapper json, ObjectNode event, List<String> timeFields, List<String> changeKey)
       implements EventDocument {
 
     @Override
@@ -68,6 +81,33 @@ public final class JacksonEventFormats implements EventFormats {
     public Optional<String> value(String pointer) {
       JsonNode node = event.at(pointer);
       return node.isValueNode() && !node.isNull() ? Optional.of(node.asString()) : Optional.empty();
+    }
+
+    @Override
+    public Optional<RowChange> change() {
+      if (changeKey.isEmpty()) {
+        return Optional.empty();
+      }
+      return Optional.of(
+          new RowChange(
+              OPERATIONS.getOrDefault(event.path("op").asString(), "UNKNOWN"),
+              Instant.ofEpochMilli(event.at("/source/ts_ms").asLong())));
+    }
+
+    /** What Debezium says about a change, without its own fields. */
+    private ObjectNode row(RowChange change) {
+      ObjectNode data = json.createObjectNode();
+      data.put("operation", change.operation());
+      data.put("changedAt", change.changedAt().toString());
+      if (event.path("after") instanceof ObjectNode after) {
+        after.removeIf(value -> value.asString("").equals(UNSENT));
+        data.set("row", after);
+      } else {
+        // The other columns of a deleted row are unknown here, and not null.
+        ObjectNode key = data.putObject("row");
+        changeKey.forEach(column -> key.set(column, event.required("before").required(column)));
+      }
+      return data;
     }
 
     @Override
@@ -96,7 +136,7 @@ public final class JacksonEventFormats implements EventFormats {
       }
       clean.put("time", attributes.time().toString());
       clean.put("datacontenttype", "application/json");
-      clean.set("data", event);
+      clean.set("data", change().map(this::row).orElse(event));
       return json.writeValueAsString(clean);
     }
   }

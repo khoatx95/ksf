@@ -59,7 +59,7 @@ fi
 # under deploy/.
 dockerfiles=()
 while IFS= read -r file; do dockerfiles+=("$file"); done \
-    < <(find "$source_root" -mindepth 2 -maxdepth 2 -name Dockerfile | LC_ALL=C sort)
+    < <(find "$source_root" -mindepth 2 -maxdepth 3 -name Dockerfile -not -path "*/node_modules/*" | LC_ALL=C sort)
 if [[ ${#dockerfiles[@]} -gt 0 ]]; then
     "$conftest" test "${dockerfiles[@]}" --parser dockerfile --policy "$repo_root/config/conftest/policy" \
         --namespace kbi.dockerfile --no-color || status=1

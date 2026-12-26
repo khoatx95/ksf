@@ -1,0 +1,23 @@
+# Alerts of etl beside those of its objectives (slo-rules.yaml), written by hand. Tested by
+# alert-tests.yaml with scripts/check-slo.py; delivery loads them into Prometheus.
+groups:
+  - name: etl-capture
+    rules:
+      # PRD-020 NFR-002: the slot keeps the log of the source database until the connector has read it.
+      - alert: EtlReplicationSlotGrows
+        expr: max by (source_name) (kbi_etl_cdc_slot_retained_bytes{job="kbi/etl"}) > 5e9
+        labels:
+          severity: page
+          owner: etl
+        annotations:
+          summary: The database of {{ $labels.source_name }} keeps {{ $value | humanize1024 }}B of its log for the capture.
+          runbook: services/etl/RUNBOOK.md#a-replication-slot-grows
+      - alert: EtlCaptureDown
+        expr: max by (source_name) (kbi_etl_cdc_down{job="kbi/etl"}) == 1
+        for: 10m
+        labels:
+          severity: ticket
+          owner: etl
+        annotations:
+          summary: The source {{ $labels.source_name }} is registered but has not been captured for 10 minutes.
+          runbook: services/etl/RUNBOOK.md#a-source-is-not-captured

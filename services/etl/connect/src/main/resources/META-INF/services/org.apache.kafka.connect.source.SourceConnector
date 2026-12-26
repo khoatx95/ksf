@@ -1,0 +1,2 @@
+# Camel's jar does not name its connector.
+org.apache.camel.kafkaconnector.awskinesissource.CamelAwskinesissourceSourceConnector

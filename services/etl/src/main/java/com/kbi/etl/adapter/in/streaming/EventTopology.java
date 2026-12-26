@@ -57,7 +57,8 @@ final class EventTopology {
     String clean = "clean-" + name;
     StoreBuilder<WindowStore<String, byte[]>> processed =
         Stores.windowStoreBuilder(
-                Stores.persistentWindowStore(processedStore(dataset), KEPT, WINDOW, false),
+                new WindowStoreSupplier(
+                    Stores.persistentWindowStore(processedStore(dataset), KEPT, WINDOW, false)),
                 Serdes.String(),
                 Serdes.ByteArray())
             .withCachingDisabled();

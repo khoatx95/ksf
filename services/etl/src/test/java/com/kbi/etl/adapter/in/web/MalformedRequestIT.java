@@ -40,13 +40,18 @@ class MalformedRequestIT {
 
   private HttpResponse<String> send(String method, String path, String contentType)
       throws IOException, InterruptedException {
+    return send(method, path, contentType, "{}");
+  }
+
+  private HttpResponse<String> send(String method, String path, String contentType, String body)
+      throws IOException, InterruptedException {
     HttpRequest request =
         HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
             .header(
                 "Authorization",
                 "Bearer " + TokenIssuer.shared().token("malformed-" + UUID.randomUUID()))
             .header("Content-Type", contentType)
-            .method(method, HttpRequest.BodyPublishers.ofString("{}"))
+            .method(method, HttpRequest.BodyPublishers.ofString(body))
             .build();
     try (HttpClient client = HttpClient.newHttpClient()) {
       return client.send(request, HttpResponse.BodyHandlers.ofString());
@@ -63,6 +68,25 @@ class MalformedRequestIT {
       assertThat(response.statusCode()).as("%s", operation).isEqualTo(415);
       assertThat(response.headers().firstValue("Content-Type"))
           .contains("application/problem+json");
+    }
+  }
+
+  @Test
+  @Tag("INPUT-04")
+  void refusesInvalidOptionsWithAnyName() throws Exception {
+    for (String name : List.of("a", "a\\\"b", "a]b", "a'b", "[")) {
+      HttpResponse<String> response =
+          send(
+              "POST",
+              "/v1/sources",
+              "application/json",
+              """
+              {"name":"orders","definition":{"type":"WEBHOOK","dataset":"orders","owner":"data",
+                "classification":"PUBLIC","enabled":true,"options":{"%s":"%s"}}}
+              """
+                  .formatted(name, "x".repeat(2001)));
+      assertThat(response.statusCode()).as(name).isEqualTo(400);
+      assertThat(response.body()).contains("INVALID_REQUEST");
     }
   }
 

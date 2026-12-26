@@ -101,6 +101,7 @@ etl:
     batch-extraction: false
     event-ingestion: false
     stream-processing: false
+    change-capture: false
   sources:
     # The hosts that sources may use (PRD-015 FR-005): ETL_SOURCES_ALLOWED_HOSTS, a comma-separated
     # list of names or *.example.com. An exact name may lead to a private address; a wildcard not.
@@ -139,6 +140,11 @@ etl:
     state-directory: ${java.io.tmpdir}/etl-stream
     threads: 2
     check-interval: 5s
+  change-capture:
+    # ETL_CHANGE_CAPTURE_CONNECT_URL names the REST API of Kafka Connect.
+    check-interval: 15s
+    # A PEM file, for databases whose certificates no public authority signed.
+    ca-file: ""
   lake:
     # ETL_LAKE_ENDPOINT, _ACCESS_KEY and _SECRET_KEY name the object storage.
     region: us-east-1

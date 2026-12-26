@@ -117,6 +117,15 @@ public final class EventCleaner implements CleanEventUseCase {
     if (id != null && !remember.test(source, id)) {
       return new CleanResult.Repeated();
     }
+    document
+        .change()
+        .ifPresent(change ->
+            ports
+                .metrics()
+                .changed(
+                    event.dataset(),
+                    change.operation(),
+                    Duration.between(change.changedAt(), clock.instant())));
     return new CleanResult.Cleaned(clean, version);
   }
 
@@ -125,7 +134,7 @@ public final class EventCleaner implements CleanEventUseCase {
     if (body == null) {
       throw new InvalidEventException("NOT_TEXT", "The event is not UTF-8", null);
     }
-    EventDocument document = ports.formats().read(body, rule.dataset().timeFields());
+    EventDocument document = ports.formats().read(body, rule.dataset());
     List<String> violations = rule.check().apply(body);
     if (violations.isEmpty()) {
       violations = document.invalidTimes();

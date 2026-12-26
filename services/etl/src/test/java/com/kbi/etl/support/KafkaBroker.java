@@ -34,7 +34,7 @@ import org.testcontainers.utility.DockerImageName;
 /** Kafka at the image of the deployment. Its port stays the same when it is restarted. */
 public final class KafkaBroker {
 
-  private static final String IMAGE =
+  static final String IMAGE =
       "apache/kafka:4.4.0@sha256:"
           + "833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f";
   private static final int PORT = 9092;
@@ -55,7 +55,8 @@ public final class KafkaBroker {
     container.start();
   }
 
-  private static int freePort() {
+  /** A port that nothing listens on now. */
+  static int freePort() {
     try (ServerSocket socket = new ServerSocket(0)) {
       return socket.getLocalPort();
     } catch (IOException e) {
@@ -104,8 +105,8 @@ public final class KafkaBroker {
     return container.getBootstrapServers();
   }
 
-  /** How many processes of Kafka Streams share the partitions of the group now. */
-  public int instances(String group) throws Exception {
+  /** The names of the processes of Kafka Streams that share the partitions of the group now. */
+  public Set<String> instances(String group) throws Exception {
     try (Admin admin =
         Admin.create(
             Map.<String, Object>of(
@@ -116,8 +117,7 @@ public final class KafkaBroker {
           .flatMap(description -> description.members().stream())
           .filter(member -> !member.assignment().topicPartitions().isEmpty())
           .map(member -> member.clientId().replaceAll("-StreamThread.*", ""))
-          .collect(Collectors.toSet())
-          .size();
+          .collect(Collectors.toSet());
     }
   }
 

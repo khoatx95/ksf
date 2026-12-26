@@ -89,7 +89,12 @@ jobs:
             [[ -f "$dockerfile" ]] || continue
             name="$(basename "$(dirname "$dockerfile")")"
             python3 scripts/verification_mode.py run --name "Test the deployed service $name" -- \
-              python3 scripts/test-deployed.py "$name" --image "kbi-check/$name:latest" --all
+              python3 scripts/test-deployed.py "$name" --image "kbi-check/$name:latest" \
+              $(for part in "services/$name"/*/Dockerfile; do
+                  [[ -f "$part" ]] || continue
+                  companion="$name-$(basename "$(dirname "$part")")"
+                  echo "--companion $companion=kbi-check/$companion:latest"
+                done) --all
           done
       - name: Upload image and deployed-service reports
         if: always()

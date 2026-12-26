@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Test a deployed service in a throwaway stack (DEC-013 K25).
 
-Usage: test-deployed.py [service] [--image REF] [--all] [--keep]
+Usage: test-deployed.py [service] [--image REF] [--companion NAME=REF ...] [--all] [--keep]
 
-1. Builds the image like scripts/check-image.py, unless --image names one.
+1. Builds the image like scripts/check-image.py, unless --image names one, and its companions
+   (images released with the service), unless --companion names them.
 2. Starts a throwaway Compose project, kbi-test-<service>, from deploy/local/compose.yaml on its own
    ports (the "test" settings of the service in scripts/deliver-local.py), with secrets generated in
    memory, and creates the database's runtime role. The persistent local deployment and its data
@@ -352,7 +353,7 @@ def previous_release(service, project, env, sh, previous):
     return []
 
 
-def test_service(service, image, everything, keep, previous=None, given=None):
+def test_service(service, image, everything, keep, previous=None, given=None, beside=None):
     """Run the suites against one service in its throwaway stack; returns 0, 1 or 2. `given` names the
     images of dependencies that are built already."""
     if tester := settings(service).get("testedBy"):
@@ -367,6 +368,14 @@ def test_service(service, image, everything, keep, previous=None, given=None):
         if not built and run(
                 ["docker", "build", "--quiet", "-f", f"services/{name}/Dockerfile", "-t", images[name], "."]).returncode:
             return 2
+    companions = {}
+    for name in images:
+        for companion, its in deliver.companions(deliver.SERVICES[name]).items():
+            ref = (beside or {}).get(companion)
+            companions[its["image"]] = ref or f"kbi-check/{companion}:latest"
+            if not ref and run(["docker", "build", "--quiet", "-f", its["dockerfile"], "-t",
+                                companions[its["image"]], "."]).returncode:
+                return 2
     project = f"kbi-test-{service}"
     env = {**PORTS, **{port_variable(name): settings(name)["port"] for name in deliver.SERVICES},
            **{port_variable(module["container"]): module["port"]
@@ -376,9 +385,11 @@ def test_service(service, image, everything, keep, previous=None, given=None):
         for name, kind in other["secrets"].items():
             env[name] = deliver.generate(kind, sh)
         env[other["image"]] = "scratch"
+        env.update({its["image"]: "scratch" for its in deliver.companions(other).values()})
     deliver.derived(env, sh)
     for name, ref in images.items():
         env[deliver.SERVICES[name]["image"]] = ref
+    env.update(companions)
     failed = []
     try:
         # An interrupted run leaves its stack behind, with volumes that refuse this run's passwords.
@@ -446,6 +457,8 @@ def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("service", nargs="?", help="one service; every deployable service by default")
     parser.add_argument("--image", help="test this image instead of building one (needs a service)")
+    parser.add_argument("--companion", action="append", default=[], metavar="NAME=REF",
+                        help="use this image of a companion instead of building one (needs a service)")
     parser.add_argument("--all", action="store_true", help="also run contract fuzzing and the ZAP scan")
     parser.add_argument("--keep", action="store_true", help="leave the stack running")
     parser.add_argument("--previous", help="then run this previous release against the migrated schema (DEC-013 K32)")
@@ -453,8 +466,11 @@ def main(argv):
     testable = [s for s in deliver.SERVICES if contract(s).is_file() or settings(s).get("testedBy")]
     # A service with "testedBy" runs in the other's stack, so it needs no run of its own.
     services = [args.service] if args.service else [s for s in testable if contract(s).is_file()]
-    if (args.image or args.previous) and not args.service:
-        parser.error("--image and --previous need a service")
+    if (args.image or args.previous or args.companion) and not args.service:
+        parser.error("--image, --companion and --previous need a service")
+    if not all("=" in companion for companion in args.companion):
+        parser.error("--companion is NAME=REF")
+    beside = dict(companion.split("=", 1) for companion in args.companion)
     unknown = [s for s in services if s not in testable]
     if unknown:
         print(f"unknown service {', '.join(unknown)}")
@@ -465,7 +481,7 @@ def main(argv):
     if problem := resource_guard.problem(REPO):
         print(f"deployed tests could not run: {problem}")
         return 2
-    return max(test_service(service, args.image, args.all, args.keep, args.previous) for service in services)
+    return max(test_service(service, args.image, args.all, args.keep, args.previous, beside=beside) for service in services)
 
 
 if __name__ == "__main__":

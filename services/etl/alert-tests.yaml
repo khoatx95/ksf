@@ -1,0 +1,37 @@
+# Unit tests of the alerts in alert-rules.yaml, run by scripts/check-slo.py.
+rule_files:
+  - alert-rules.yaml
+evaluation_interval: 30s
+tests:
+  # PRD-020 AC-004: quiet below 5 GB, and an alarm as soon as the slot holds more back.
+  - interval: 1m
+    input_series:
+      - series: 'kbi_etl_cdc_slot_retained_bytes{job="kbi/etl",source_name="shop-db"}'
+        values: '0 1e9 4.9e9 5.1e9'
+    alert_rule_test:
+      - alertname: EtlReplicationSlotGrows
+        eval_time: 2m
+        exp_alerts: []
+      - alertname: EtlReplicationSlotGrows
+        eval_time: 3m
+        exp_alerts:
+          - exp_labels: {source_name: shop-db, severity: page, owner: etl}
+            exp_annotations:
+              summary: The database of shop-db keeps 4.75GiB of its log for the capture.
+              runbook: services/etl/RUNBOOK.md#a-replication-slot-grows
+  # A restart is no alarm; ten minutes without a connector are.
+  - interval: 1m
+    input_series:
+      - series: 'kbi_etl_cdc_down{job="kbi/etl",source_name="shop-db"}'
+        values: '0 1 0 1x12'
+    alert_rule_test:
+      - alertname: EtlCaptureDown
+        eval_time: 9m
+        exp_alerts: []
+      - alertname: EtlCaptureDown
+        eval_time: 14m
+        exp_alerts:
+          - exp_labels: {source_name: shop-db, severity: ticket, owner: etl}
+            exp_annotations:
+              summary: The source shop-db is registered but has not been captured for 10 minutes.
+              runbook: services/etl/RUNBOOK.md#a-source-is-not-captured

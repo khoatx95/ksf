@@ -37,7 +37,11 @@ public final class VaultServer {
     run(
         "echo 'path \"secret/data/etl/*\" { capabilities = [\"read\"] }' | vault policy write etl -"
             + " && vault auth enable approle"
-            + " && vault write auth/approle/role/etl token_policies=etl token_ttl=1h");
+            + " && vault write auth/approle/role/etl token_policies=etl token_ttl=1h"
+            + " && echo 'path \"secret/data/etl/captures/*\" { capabilities = [\"read\"] }'"
+            + " | vault policy write etl-connect -"
+            + " && vault write auth/approle/role/etl-connect token_policies=etl-connect"
+            + " role_id=etl-connect token_ttl=5m");
     roleId = run("vault read -field=role_id auth/approle/role/etl/role-id");
     secretId = run("vault write -f -field=secret_id auth/approle/role/etl/secret-id");
   }
@@ -55,6 +59,11 @@ public final class VaultServer {
     registry.add("etl.vault.url", this::url);
     registry.add("etl.vault.role-id", () -> roleId);
     registry.add("etl.vault.secret-id", () -> secretId);
+  }
+
+  /** A credential of Kafka Connect, which may read only what is captured. */
+  public String connectSecretId() {
+    return run("vault write -f -field=secret_id auth/approle/role/etl-connect/secret-id");
   }
 
   /** The address of the server. */

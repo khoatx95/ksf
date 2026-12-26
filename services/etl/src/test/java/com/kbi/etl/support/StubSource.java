@@ -131,6 +131,16 @@ public final class StubSource implements AutoCloseable {
     threads.shutdownNow();
   }
 
+  /** The key store, which a JVM can also use as its list of trusted certificates. */
+  public static Path store() {
+    return STORE;
+  }
+
+  /** The password of the key store. */
+  public static String storePassword() {
+    return new String(PASSWORD);
+  }
+
   /** The certificate, for the application's list of trusted ones. */
   public static String certificate() {
     try {

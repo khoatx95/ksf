@@ -546,8 +546,9 @@ services:
       - etl-secrets
       - etl-objects
 
-  # Takes the events that senders push, and subscribes to MQTT brokers (PRD-018). One instance: a
-  # broker keeps one session for each source.
+  # Takes the events that senders push, subscribes to MQTT brokers (PRD-018), and sets up the
+  # connectors that capture databases and partner streams (PRD-020). One instance: a broker keeps one
+  # session for each source.
   etl-ingest:
     image: ${ETL_IMAGE}
     environment:
@@ -555,6 +556,8 @@ services:
       ETL_FEATURES_SOURCE_REGISTRY: "false"
       ETL_FEATURES_ORCHESTRATOR: "false"
       ETL_FEATURES_EVENT_INGESTION: ${ETL_FEATURES_EVENT_INGESTION:-false}
+      ETL_FEATURES_CHANGE_CAPTURE: ${ETL_FEATURES_CHANGE_CAPTURE:-false}
+      ETL_CHANGE_CAPTURE_CONNECT_URL: http://etl-connect-admin:8083
       ETL_INGESTION_REGISTRY_URL: http://apicurio:8080
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       OTEL_RESOURCE_ATTRIBUTES: service.instance.id=etl-ingest
@@ -595,6 +598,50 @@ services:
       - etl-data
       - etl-secrets
       - events
+      - etl-capture
+
+  # Kafka Connect with the reviewed connectors of services/etl/connect (PRD-020): reads databases and
+  # partner streams into the raw topics. Whoever reaches its API may set up connectors, so it listens
+  # only on the network that it shares with etl-ingest.
+  etl-connect:
+    image: ${ETL_CONNECT_IMAGE}
+    environment:
+      ETL_CONNECT_LISTENER: http://etl-connect-admin:8083
+      ETL_CONNECT_BOOTSTRAP_SERVERS: kafka:9092
+      ETL_CONNECT_VAULT_ADDRESS: http://vault:8200
+      ETL_CONNECT_VAULT_SECRET_ID: ${ETL_CONNECT_VAULT_SECRET_ID}
+    depends_on:
+      kafka:
+        condition: service_healthy
+      vault:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "/opt/java/bin/java", "-XX:TieredStopAtLevel=1", "-cp", "/probe", "HealthProbe",
+             "http://etl-connect-admin:8083/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    deploy:
+      resources:
+        limits:
+          memory: 1024m
+          cpus: "1"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      events:
+      etl-secrets:
+      etl-capture:
+        aliases:
+          - etl-connect-admin
 
   # Turns raw events into clean ones, and sets aside those that it cannot process (PRD-019).
   etl-stream:
@@ -767,6 +814,7 @@ services:
     pull_policy: build
     environment:
       VAULT_ETL_SECRET_ID: ${ETL_VAULT_SECRET_ID}
+      VAULT_ETL_CONNECT_SECRET_ID: ${ETL_CONNECT_VAULT_SECRET_ID}
     volumes:
       - vault-data:/vault/file
     read_only: true
@@ -898,6 +946,9 @@ networks:
     internal: true
   # Vault and the service that reads credentials from it.
   etl-secrets:
+    internal: true
+  # The API of Kafka Connect and the container that sets up the connectors.
+  etl-capture:
     internal: true
 
 volumes:

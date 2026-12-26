@@ -10,7 +10,8 @@ info:
     The stream processor of the service checks it, and writes each event either to the clean topic or
     to the dead-letter topic of its dataset (PRD-019). Read the clean topics, with the isolation level
     read_committed. A clean channel with x-enrichment gets a field with the latest clean event of
-    another dataset, found by the key at the given place.
+    another dataset, found by the key at the given place. A raw channel with x-change-log carries the
+    changes of the rows of a table, whose key columns it names (PRD-020).
 defaultContentType: application/json
 channels:
   rawWebClicks:
@@ -44,6 +45,25 @@ channels:
     description: Synthetic master data of the devices, a reference dataset (PRD-019 FR-004).
     messages:
       RawDevice: {$ref: '#/components/messages/RawDevice'}
+    bindings: *raw-topic
+  rawCustomers:
+    address: etl.raw-customers.v1
+    description: Synthetic customers of a shop, captured from its PostgreSQL database (PRD-020, DEC-032 Q7).
+    messages:
+      RawCustomer: {$ref: '#/components/messages/RawCustomer'}
+    bindings: *raw-topic
+    x-change-log: {key: [customer_id]}
+  rawShipments:
+    address: etl.raw-shipments.v1
+    description: Synthetic shipments that a partner publishes in its own Kafka (PRD-020, DEC-032 Q7).
+    messages:
+      RawShipment: {$ref: '#/components/messages/RawShipment'}
+    bindings: *raw-topic
+  rawMarketTicks:
+    address: etl.raw-market-ticks.v1
+    description: Synthetic prices that a partner publishes in a Kinesis stream (PRD-020, DEC-032 Q7).
+    messages:
+      RawMarketTick: {$ref: '#/components/messages/RawMarketTick'}
     bindings: *raw-topic
   cleanWebClicks:
     address: etl.clean-web-clicks.v1
@@ -84,6 +104,24 @@ channels:
           cleanup.policy: [compact]
           max.message.bytes: 2097152
         bindingVersion: 0.5.0
+  cleanCustomers:
+    address: etl.clean-customers.v1
+    description: Changes of customers, checked and without repetitions.
+    messages:
+      CleanCustomer: {$ref: '#/components/messages/CleanCustomer'}
+    bindings: *clean-topic
+  cleanShipments:
+    address: etl.clean-shipments.v1
+    description: Shipments of a partner, checked and without repetitions.
+    messages:
+      CleanShipment: {$ref: '#/components/messages/CleanShipment'}
+    bindings: *clean-topic
+  cleanMarketTicks:
+    address: etl.clean-market-ticks.v1
+    description: Prices of a partner, checked and without repetitions.
+    messages:
+      CleanMarketTick: {$ref: '#/components/messages/CleanMarketTick'}
+    bindings: *clean-topic
   deadWebClicks:
     address: etl.raw-web-clicks.v1.dlt
     description: Events of web-clicks that could not be processed.
@@ -117,6 +155,25 @@ channels:
     messages:
       DeadLetter: {$ref: '#/components/messages/DeadLetter'}
     bindings: *dead-topic
+  deadCustomers:
+    address: etl.raw-customers.v1.dlt
+    description: Events of customers that could not be processed.
+    messages:
+      DeadLetter: {$ref: '#/components/messages/DeadLetter'}
+    bindings: *dead-topic
+  deadShipments:
+    address: etl.raw-shipments.v1.dlt
+    description: Events of shipments that could not be processed.
+    messages:
+      DeadLetter: {$ref: '#/components/messages/DeadLetter'}
+    bindings: *dead-topic
+  deadMarketTicks:
+    address: etl.raw-market-ticks.v1.dlt
+    description: Events of market-ticks that could not be processed.
+    messages:
+      DeadLetter: {$ref: '#/components/messages/DeadLetter'}
+    bindings: *dead-topic
+
 operations:
   sendRawWebClicks:
     action: send
@@ -178,6 +235,52 @@ operations:
     description: Sets aside master data that cannot be processed.
     channel: {$ref: '#/channels/deadDevices'}
     messages: [{$ref: '#/channels/deadDevices/messages/DeadLetter'}]
+  sendRawCustomers:
+    action: send
+    description: Stores row changes as the connector reads them.
+    channel: {$ref: '#/channels/rawCustomers'}
+    messages: [{$ref: '#/channels/rawCustomers/messages/RawCustomer'}]
+  sendCleanCustomers:
+    action: send
+    description: Publishes clean row changes.
+    channel: {$ref: '#/channels/cleanCustomers'}
+    messages: [{$ref: '#/channels/cleanCustomers/messages/CleanCustomer'}]
+  sendDeadCustomers:
+    action: send
+    description: Sets aside row changes that cannot be processed.
+    channel: {$ref: '#/channels/deadCustomers'}
+    messages: [{$ref: '#/channels/deadCustomers/messages/DeadLetter'}]
+  sendRawShipments:
+    action: send
+    description: Stores partner events as the connector reads them.
+    channel: {$ref: '#/channels/rawShipments'}
+    messages: [{$ref: '#/channels/rawShipments/messages/RawShipment'}]
+  sendCleanShipments:
+    action: send
+    description: Publishes clean partner events.
+    channel: {$ref: '#/channels/cleanShipments'}
+    messages: [{$ref: '#/channels/cleanShipments/messages/CleanShipment'}]
+  sendDeadShipments:
+    action: send
+    description: Sets aside partner events that cannot be processed.
+    channel: {$ref: '#/channels/deadShipments'}
+    messages: [{$ref: '#/channels/deadShipments/messages/DeadLetter'}]
+  sendRawMarketTicks:
+    action: send
+    description: Stores partner events as the connector reads them.
+    channel: {$ref: '#/channels/rawMarketTicks'}
+    messages: [{$ref: '#/channels/rawMarketTicks/messages/RawMarketTick'}]
+  sendCleanMarketTicks:
+    action: send
+    description: Publishes clean partner events.
+    channel: {$ref: '#/channels/cleanMarketTicks'}
+    messages: [{$ref: '#/channels/cleanMarketTicks/messages/CleanMarketTick'}]
+  sendDeadMarketTicks:
+    action: send
+    description: Sets aside partner events that cannot be processed.
+    channel: {$ref: '#/channels/deadMarketTicks'}
+    messages: [{$ref: '#/channels/deadMarketTicks/messages/DeadLetter'}]
+
 components:
   messages:
     RawWebClick:
@@ -292,6 +395,78 @@ components:
             time: '2026-12-26T09:30:01Z'
             datacontenttype: application/json
             data: {deviceId: pump-7, site: hall-2, model: CR-15}
+    RawCustomer:
+      name: com.kbi.etl.raw-customers.v1
+      title: Synthetic customers of a shop
+      contentType: application/json
+      headers: {$ref: '#/components/schemas/CapturedHeaders'}
+      payload: {$ref: '#/components/schemas/RawCustomerChange'}
+      examples:
+        - payload: {op: u, before: null, after: {customer_id: 17, name: Ada, email: '***', city: Hanoi, updated_at: '2026-12-26T09:30:00Z'}, source: {connector: postgresql, ts_ms: 1798277400000, lsn: 27063544, table: customers}}
+    CleanCustomer:
+      name: com.kbi.etl.clean-customers.v1
+      title: Changes of customers
+      contentType: application/cloudevents+json
+      headers: {$ref: '#/components/schemas/CleanHeaders'}
+      payload: {$ref: '#/components/schemas/CleanCustomer'}
+      examples:
+        - payload:
+            specversion: '1.0'
+            id: 27063544-u-17
+            source: /etl/sources/shop-db
+            type: com.kbi.etl.clean-customers.v1
+            subject: '17'
+            time: '2026-12-26T09:30:01Z'
+            datacontenttype: application/json
+            data: {operation: UPDATE, changedAt: '2026-12-26T09:30:00Z', row: {customer_id: 17, name: Ada, email: '***', city: Hanoi, updated_at: '2026-12-26T09:30:00Z'}}
+    RawShipment:
+      name: com.kbi.etl.raw-shipments.v1
+      title: Synthetic shipments that a partner publishes in its own Kafka
+      contentType: application/json
+      headers: {$ref: '#/components/schemas/CapturedHeaders'}
+      payload: {$ref: '#/components/schemas/Shipment'}
+      examples:
+        - payload: {shipmentId: s-1, orderId: o-7731, state: DELIVERED, occurredAt: '2026-12-26T09:30:00Z'}
+    CleanShipment:
+      name: com.kbi.etl.clean-shipments.v1
+      title: Shipments of a partner
+      contentType: application/cloudevents+json
+      headers: {$ref: '#/components/schemas/CleanHeaders'}
+      payload: {$ref: '#/components/schemas/CleanShipment'}
+      examples:
+        - payload:
+            specversion: '1.0'
+            id: 27063544-u-17
+            source: /etl/sources/acme
+            type: com.kbi.etl.clean-shipments.v1
+            subject: 's-1'
+            time: '2026-12-26T09:30:01Z'
+            datacontenttype: application/json
+            data: {shipmentId: s-1, orderId: o-7731, state: DELIVERED, occurredAt: '2026-12-26T09:30:00Z'}
+    RawMarketTick:
+      name: com.kbi.etl.raw-market-ticks.v1
+      title: Synthetic prices that a partner publishes in a Kinesis stream
+      contentType: application/json
+      headers: {$ref: '#/components/schemas/CapturedHeaders'}
+      payload: {$ref: '#/components/schemas/MarketTick'}
+      examples:
+        - payload: {symbol: KBI, price: 12.50, occurredAt: '2026-12-26T09:30:00Z'}
+    CleanMarketTick:
+      name: com.kbi.etl.clean-market-ticks.v1
+      title: Prices of a partner
+      contentType: application/cloudevents+json
+      headers: {$ref: '#/components/schemas/CleanHeaders'}
+      payload: {$ref: '#/components/schemas/CleanMarketTick'}
+      examples:
+        - payload:
+            specversion: '1.0'
+            id: 27063544-u-17
+            source: /etl/sources/acme
+            type: com.kbi.etl.clean-market-ticks.v1
+            subject: 'KBI'
+            time: '2026-12-26T09:30:01Z'
+            datacontenttype: application/json
+            data: {symbol: KBI, price: 12.50, occurredAt: '2026-12-26T09:30:00Z'}
     DeadLetter:
       name: com.kbi.etl.dead-letter.v1
       title: Event that could not be processed
@@ -437,3 +612,114 @@ components:
         time: *ce-time
         datacontenttype: *ce-datacontenttype
         data: {$ref: '#/components/schemas/Device'}
+    CleanCustomer:
+      type: object
+      description: A CloudEvent 1.0; all times are in UTC.
+      required: [specversion, id, source, type, time, datacontenttype, data]
+      properties:
+        specversion: *ce-specversion
+        id: *ce-id
+        source: *ce-source
+        type: *ce-type
+        subject: *ce-subject
+        time: *ce-time
+        datacontenttype: *ce-datacontenttype
+        data: {$ref: '#/components/schemas/CustomerChange'}
+    CleanShipment:
+      type: object
+      description: A CloudEvent 1.0; all times are in UTC.
+      required: [specversion, id, source, type, time, datacontenttype, data]
+      properties:
+        specversion: *ce-specversion
+        id: *ce-id
+        source: *ce-source
+        type: *ce-type
+        subject: *ce-subject
+        time: *ce-time
+        datacontenttype: *ce-datacontenttype
+        data: {$ref: '#/components/schemas/Shipment'}
+    CleanMarketTick:
+      type: object
+      description: A CloudEvent 1.0; all times are in UTC.
+      required: [specversion, id, source, type, time, datacontenttype, data]
+      properties:
+        specversion: *ce-specversion
+        id: *ce-id
+        source: *ce-source
+        type: *ce-type
+        subject: *ce-subject
+        time: *ce-time
+        datacontenttype: *ce-datacontenttype
+        data: {$ref: '#/components/schemas/MarketTick'}
+    CapturedHeaders:
+      type: object
+      description: >-
+        What Kafka Connect adds to what it reads. The record key is the key of the row, the key that the
+        partner gave, or else the event ID.
+      required: [source, received-at, event-id]
+      properties:
+        source: {type: string, description: Name of the registered source.}
+        received-at: {type: string, format: date-time, description: When the connector read the event.}
+        event-id:
+          type: string
+          description: >-
+            The place of the event in its source, or the ID that a partner gave it. An event that is read
+            again has the same one.
+    CustomerRow:
+      type: [object, 'null']
+      additionalProperties: false
+      description: The captured columns of a row, named as in the database. A masked column holds asterisks.
+      required: [customer_id]
+      properties: &customer-columns
+        customer_id: {type: integer, description: Key of the customer.}
+        name: {type: [string, 'null'], description: Name that the customer chose.}
+        email: {type: [string, 'null'], description: Masked before it leaves the database.}
+        city: {type: [string, 'null'], description: Where the customer lives.}
+        updated_at: {type: [string, 'null'], format: date-time, description: When the shop changed the row.}
+    RawCustomerChange:
+      type: object
+      description: A change as Debezium describes it. A delete has the key in before, and no after.
+      required: [op, source]
+      properties:
+        op: {type: string, enum: [c, u, d, r], description: 'Insert, update, delete, or a row of the first snapshot.'}
+        before: {$ref: '#/components/schemas/CustomerRow'}
+        after: {$ref: '#/components/schemas/CustomerRow'}
+        source:
+          type: object
+          description: Where and when the database made the change.
+          required: [ts_ms]
+          properties:
+            ts_ms: {type: integer, description: When it was committed, in milliseconds since 1970.}
+    CustomerChange:
+      type: object
+      description: One change of one row.
+      required: [operation, changedAt, row]
+      properties:
+        operation:
+          type: string
+          enum: [INSERT, UPDATE, DELETE, SNAPSHOT]
+          description: SNAPSHOT is a row that was there when the capture began.
+        changedAt: {type: string, format: date-time, description: When the database committed it.}
+        row:
+          type: object
+          description: >-
+            The row after the change; of a deleted row only its key. A large value that did not change is
+            left out, because the database does not send it.
+          required: [customer_id]
+          additionalProperties: false
+          properties: *customer-columns
+    Shipment:
+      type: object
+      required: [shipmentId, orderId, state, occurredAt]
+      properties:
+        shipmentId: {type: string, minLength: 1, maxLength: 256, description: Key of the shipment.}
+        orderId: {type: string, minLength: 1, maxLength: 256, description: The order that it belongs to.}
+        state: {type: string, enum: [PICKED_UP, IN_TRANSIT, DELIVERED], description: Where it is.}
+        occurredAt: {type: string, format: date-time, description: When it happened.}
+    MarketTick:
+      type: object
+      required: [symbol, price, occurredAt]
+      properties:
+        symbol: {type: string, minLength: 1, maxLength: 20, description: What is traded.}
+        price: {type: number, description: The price in euros.}
+        occurredAt: {type: string, format: date-time, description: When it was traded.}

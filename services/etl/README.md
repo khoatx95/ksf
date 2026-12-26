@@ -8,7 +8,9 @@ after other jobs and on request ([PRD-016](../../docs/prd/PRD-016-etl-orchestrat
 extractor reads REST and GraphQL sources into the lake
 ([PRD-017](../../docs/prd/PRD-017-etl-batch-extraction.md)), and events that senders push are kept in
 Kafka ([PRD-018](../../docs/prd/PRD-018-etl-event-ingestion.md)) and turned into clean events there
-([PRD-019](../../docs/prd/PRD-019-etl-stream-processing.md)). Later milestones add modules.
+([PRD-019](../../docs/prd/PRD-019-etl-stream-processing.md)). Changes in databases and the streams of
+partners arrive the same way ([PRD-020](../../docs/prd/PRD-020-etl-cdc-and-partner-streams.md)). Later
+milestones add modules.
 
 The service is one build and one image; each container turns its own modules on with feature flags
 ([DEC-032](../../knowledge/decisions/DEC-032-etl-platform.md) Q1). The choices that the PRDs leave
@@ -24,6 +26,8 @@ open are in [DEC-033](../../knowledge/decisions/DEC-033-etl-implementation-choic
 | `event-ingestion` | Takes webhooks, clickstream batches and MQTT messages into raw topics. On in the container `etl-ingest` | [018](../../docs/prd/PRD-018-etl-event-ingestion.md) |
 | `stream-processing` | Checks, deduplicates, enriches and normalizes raw events, and sets aside those that it cannot process. On in the container `etl-stream` | [019](../../docs/prd/PRD-019-etl-stream-processing.md) |
 
+| `change-capture` | Follows the changes in registered databases and mirrors the streams of partners into raw topics, with the connectors of the container `etl-connect`. On in the container `etl-ingest` | [020](../../docs/prd/PRD-020-etl-cdc-and-partner-streams.md) |
+
 ## Layout
 
 Base package `com.kbi.etl`, one Maven module,
@@ -35,19 +39,24 @@ Base package `com.kbi.etl`, one Maven module,
 | `application.port.in`, `application.service` | The use cases, each naming the role it needs; the workers and the runners, one per kind of job |
 | `application.service.extraction` | How a source is read, chunk by chunk |
 | `application.service.events` | Who may send events, and how they are stored; the topics of the contract; what makes an event clean, and the replay of dead letters |
+| `application.service.capture` | Which connectors run, and which are stopped |
 | `application.port.out`, `application.model` | What the use cases need and exchange |
-| `adapter.in.scheduling` | The planner's timer, the lease heartbeat and the worker threads |
+| `adapter.in.scheduling` | The planner's timer, the lease heartbeat, the worker threads and the supervisor of the connectors |
 | `adapter.in.messaging` | One session with the broker of each MQTT source |
 | `adapter.in.streaming` | The topology of Kafka Streams with its state |
 | `adapter.in.web` | REST controllers, request and response types, error answers, the request limit |
 | `adapter.out.persistence` | The PostgreSQL stores, in plain SQL, and the lake over the S3 API |
 | `adapter.out.client` | Vault, name lookups, the sources that are pulled, and the schema registry |
 | `adapter.out.messaging` | The producer of the raw topics, the creation of all topics, and the reading of dead letters |
-| `adapter.out.contract` | The topics and schemas of [api/asyncapi.yaml](api/asyncapi.yaml) |
+| `adapter.out.connect` | The settings of the connectors, and the API of Kafka Connect |
+| `adapter.out.contract` | The topics and schemas of [api/asyncapi.yaml](api/asyncapi.yaml), and what is captured (`resources/captures`) |
 | `adapter.out.json`, `.validation` | The documents of an extraction, the cutting of batches into events, and the check of records against JSON Schemas |
 | `adapter.out.limit` | The request rate of each sender |
 | `adapter.out.calendar`, `.logging`, `.metrics`, `.tracing` | Cron expressions, audit log lines, business counters, the trace ID |
 | `bootstrap` | Entry point, configuration, security and wiring |
+
+[connect/](connect/) is a build of its own: the image of Kafka Connect, with the connectors and their
+libraries pinned by version and checksum, and the few classes that run inside it (`adapter.in.connect`).
 
 Data: PostgreSQL tables `source`, `source_version` and `source_schema`; `job`, `job_version`, `job_schedule`,
 `job_cursor`, `job_run`, `job_run_input` and `job_run_transition`; and the append-only `audit_event`.
@@ -153,6 +162,28 @@ whose reference has not arrived yet goes on without the field.
 `/v1/dead-letters/{dataset}` lists what was set aside. `POST …/replays` sends letters through the processor
 again, corrected or as they were; each letter once.
 
+## How changes are captured
+
+A source of type `POSTGRESQL`, `PARTNER_KAFKA` or `KINESIS` is read by a connector of
+Kafka Connect in the container `etl-connect`. Two things decide what is read:
+
+- The registered source: its address, its credential below `etl/captures/`, and whether it is enabled.
+- The reviewed file `src/main/resources/captures/<source>.yaml`: the tables with their columns, or the topics or
+  the stream, and the dataset of each. What it does not list is not read. A `RESTRICTED` column is left out, or its
+  text is replaced by `***` if it is listed as masked, before it leaves the connection to the database.
+
+`etl-ingest` compares both with Kafka Connect every 15 seconds, and starts, changes or stops the connectors. It
+refuses a database user that may do more than replicate and read what is listed.
+
+The first run of a database starts with a snapshot of its tables. A change becomes a clean event whose `data` is
+`{"operation": "INSERT|UPDATE|DELETE|SNAPSHOT", "changedAt": …, "row": {…}}` and whose `subject` is the key of the
+row. The row of a `DELETE` holds only its key. A large value that did not change is missing from an `UPDATE`,
+because PostgreSQL does not send it. `x-change-log` at the raw channel of the contract names the key columns.
+
+The events of partners become events of their dataset like any other. The position in databases and Kafka
+clusters is stored with the events, so a restart neither loses nor repeats one. **A Kinesis stream is read again
+from the beginning after a restart**; events of the last 24 hours are recognized as repetitions.
+
 ## API
 
 Contract: [api/openapi.yaml](api/openapi.yaml). In the local deployment `etl-ingest` answers `/v1/events/…`
@@ -204,6 +235,9 @@ Each setting is an environment variable too: `etl.vault.url` is `ETL_VAULT_URL`.
 | `ingestion.replicas` | `1` | on how many brokers each topic is kept; one of them may be away |
 | `ingestion.topic-interval`, `.subscription-interval` | `30s`, `5s` | how often topics are compared with the contract, and MQTT sources looked for |
 | `ingestion.ssl-bundle` | none | as for `extraction`, for MQTT brokers |
+| `change-capture.connect-url` | required with `change-capture` | the API of Kafka Connect |
+| `change-capture.check-interval` | `15s` | how often the connectors are compared with the sources |
+| `change-capture.ca-file` | none | a file with the certificates to trust for databases in place of the public ones |
 | `lake.endpoint`, `lake.access-key`, `lake.secret-key` | required with `batch-extraction` | the object storage |
 | `lake.region`, `lake.bucket` | `us-east-1`, `etl-lake` | where in it |
 
@@ -213,7 +247,8 @@ Java 21 and Docker, for the containers of the integration tests.
 
 ```sh
 cd services/etl
-./mvnw clean verify                 # compile with NullAway, unit and integration tests
+./mvnw clean verify                 # compile with NullAway, unit and integration tests; also builds connect/
+cd connect && ../mvnw verify        # the plugins of Kafka Connect alone
 ```
 
 From the repository root:
@@ -225,6 +260,10 @@ python3 scripts/deliver-local.py etl    # build, check, sign and deploy (needs a
 
 `performance/events.js` is the load test of the ingestion; [RUNBOOK.md](RUNBOOK.md#measure-the-ingestion)
 says how to run it. Kafka's address is `SPRING_KAFKA_BOOTSTRAP_SERVERS`.
+
+A new version of a library of `connect/` needs new checksums: run `../mvnw package` there with
+`-Daether.artifactResolver.postProcessor.trustedChecksums.record=true`, once for `pom.xml` and once with
+`--file worker/pom.xml`, and review the changed lines of `.mvn/checksums/checksums.sha256`.
 
 [RUNBOOK.md](RUNBOOK.md) describes how to run it and recover.
 

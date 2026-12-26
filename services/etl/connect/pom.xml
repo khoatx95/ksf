@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <!-- The plugins of Kafka Connect (PRD-020). As dependencies of a pom they pass the license and
+       vulnerability gates, and .mvn/checksums pins the contents of every file. -->
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>4.2.1</version>
+    <relativePath/>
+  </parent>
+
+  <groupId>com.kbi</groupId>
+  <artifactId>etl-connect</artifactId>
+  <version>0.1.0</version>
+  <name>etl-connect</name>
+
+  <properties>
+    <java.version>21</java.version>
+    <debezium.version>3.8.0.Final</debezium.version>
+    <camel-kafka-connector.version>4.22.0</camel-kafka-connector.version>
+    <!-- Newer than the ones of kafka-clients, as in the service itself. -->
+    <lz4-java.version>1.11.4</lz4-java.version>
+    <snappy-java.version>1.1.10.13</snappy-java.version>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>at.yawk.lz4</groupId>
+        <artifactId>lz4-java</artifactId>
+        <version>${lz4-java.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.xerial.snappy</groupId>
+        <artifactId>snappy-java</artifactId>
+        <version>${snappy-java.version}</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <dependencies>
+    <!-- Part of the Kafka image. -->
+    <dependency>
+      <groupId>org.apache.kafka</groupId>
+      <artifactId>connect-api</artifactId>
+      <scope>provided</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.jspecify</groupId>
+      <artifactId>jspecify</artifactId>
+      <optional>true</optional>
+    </dependency>
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>io.debezium</groupId>
+      <artifactId>debezium-connector-postgres</artifactId>
+      <version>${debezium.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.camel.kafkaconnector</groupId>
+      <artifactId>camel-aws-kinesis-source-kafka-connector</artifactId>
+      <version>${camel-kafka-connector.version}</version>
+      <exclusions>
+        <!-- Converters for schema registries, which nothing here uses. -->
+        <exclusion>
+          <groupId>io.apicurio</groupId>
+          <artifactId>*</artifactId>
+        </exclusion>
+        <!-- Keeps positions in a DynamoDB table of the partner; the connector works without it. -->
+        <exclusion>
+          <groupId>software.amazon.kinesis</groupId>
+          <artifactId>amazon-kinesis-client</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-enforcer-plugin</artifactId>
+        <version>3.7.0</version>
+        <executions>
+          <execution>
+            <id>kbi-enforcer</id>
+            <goals><goal>enforce</goal></goals>
+            <configuration>
+              <rules>
+                <externalRules>
+                  <location>${maven.multiModuleProjectDirectory}/../../../config/maven/enforcer-rules.xml</location>
+                </externalRules>
+              </rules>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <configuration>
+          <compilerArgs>
+            <arg>-XDcompilePolicy=simple</arg>
+            <arg>--should-stop=ifError=FLOW</arg>
+            <!-- Required by Error Prone on JDK 21. -->
+            <arg>-XDaddTypeAnnotationsToSymbol=true</arg>
+            <!-- Every warning fails the build, including warning-level Error Prone findings (DEC-013 K22). -->
+            <arg>-Werror</arg>
+            <!-- Error Prone's default checks and NullAway (DEC-013 K22, DEC-004 Q5). -->
+            <arg>-Xplugin:ErrorProne -Xep:NullAway:ERROR -XepOpt:NullAway:OnlyNullMarked=true -XepOpt:NullAway:JSpecifyMode=true</arg>
+          </compilerArgs>
+          <annotationProcessorPaths>
+            <path>
+              <groupId>com.google.errorprone</groupId>
+              <artifactId>error_prone_core</artifactId>
+              <version>2.53.0</version>
+            </path>
+            <path>
+              <groupId>com.uber.nullaway</groupId>
+              <artifactId>nullaway</artifactId>
+              <version>0.14.4</version>
+            </path>
+          </annotationProcessorPaths>
+        </configuration>
+      </plugin>
+      <!-- The SBOM that delivery attests (scripts/deliver-local.py). -->
+      <plugin>
+        <groupId>org.cyclonedx</groupId>
+        <artifactId>cyclonedx-maven-plugin</artifactId>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <executions>
+          <execution>
+            <!-- target/plugins is the plugin directory of the image. -->
+            <id>plugins</id>
+            <phase>package</phase>
+            <goals><goal>copy-dependencies</goal></goals>
+            <configuration>
+              <includeScope>runtime</includeScope>
+              <outputDirectory>${project.build.directory}/plugins</outputDirectory>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <configuration>
+          <outputDirectory>${project.build.directory}/plugins</outputDirectory>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

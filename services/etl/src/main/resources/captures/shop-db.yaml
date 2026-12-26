@@ -1,0 +1,15 @@
+# What is captured from the source "shop-db" once it is registered (PRD-020). A synthetic database.
+# A column that is not listed is never read into Kafka. One that is RESTRICTED is left out as well,
+# unless it is masked, which replaces its text by asterisks before it leaves the database connection.
+type: POSTGRESQL
+data:
+  public.customers:
+    dataset: customers
+    columns:
+      customer_id: INTERNAL
+      name: CONFIDENTIAL
+      email: RESTRICTED
+      national_id: RESTRICTED
+      city: INTERNAL
+      updated_at: INTERNAL
+    masked: [email]

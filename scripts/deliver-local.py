@@ -151,12 +151,18 @@ SERVICES = {
         "secrets": {"ETL_DB_PASSWORD": "password", "ETL_DB_RUNTIME_PASSWORD": "password",
                     # How the service signs in to Vault, which holds the credentials of the sources.
                     "ETL_VAULT_SECRET_ID": "password",
+                    # The same for Kafka Connect, which may read only the captured sources (PRD-020).
+                    "ETL_CONNECT_VAULT_SECRET_ID": "password",
                     "ETL_LAKE_ACCESS_KEY": "password", "ETL_LAKE_SECRET_KEY": "password"},
         "settings": {"ETL_FEATURES_SOURCE_REGISTRY": "true", "ETL_FEATURES_ORCHESTRATOR": "true",
                      "ETL_FEATURES_BATCH_EXTRACTION": "true", "ETL_FEATURES_EVENT_INGESTION": "true",
-                     "ETL_FEATURES_STREAM_PROCESSING": "true"},
+                     "ETL_FEATURES_STREAM_PROCESSING": "true", "ETL_FEATURES_CHANGE_CAPTURE": "true"},
         # More containers of the same image, each with its own modules on (DEC-032 Q1).
-        "containers": ["etl-extractor", "etl-ingest", "etl-stream"],
+        "containers": ["etl-extractor", "etl-ingest", "etl-stream", "etl-connect"],
+        # Images of its own beside the service's, released with it: Kafka Connect with the reviewed
+        # connectors (PRD-020).
+        "companions": {"etl-connect": {"image": "ETL_CONNECT_IMAGE",
+                                       "dockerfile": "services/etl/connect/Dockerfile"}},
         # Object storage that is not backed up: the lake can be read again from its sources (DEC-033).
         "buckets": [{"container": "etl-lake", "bucket": "etl-lake"}],
         "sbom": "/app/META-INF/sbom/application.cdx.json",
@@ -284,10 +290,13 @@ def socket_group(sh):
 
 def prometheus_files():
     """Prometheus's configuration and the SLO rules Sloth generated from each service's slo.yaml
-    (DEC-013 K38 Q2, Q3), by their path in the configuration volume."""
+    (DEC-013 K38 Q2, Q3) with the service's own alerts, by their path in the configuration volume."""
     files = {"prometheus.yml": (REPO / "deploy/local/prometheus.yml").read_bytes()}
     for name in SERVICES:
         files[f"rules/{name}.yaml"] = (REPO / "services" / name / "slo-rules.yaml").read_bytes()
+        alerts = REPO / "services" / name / "alert-rules.yaml"
+        if alerts.is_file():
+            files[f"rules/{name}-alerts.yaml"] = alerts.read_bytes()
     return files
 
 
@@ -392,7 +401,7 @@ def backup(sh, env, database, label):
 
 
 def containers(service, config):
-    """Every container that runs the service's image; the first answers its health checks."""
+    """Every container that a release of the service replaces; the first answers its health checks."""
     return [service, *config.get("containers", [])]
 
 
@@ -437,13 +446,62 @@ def backup_all(sh, env, config, label):
     return saved
 
 
-def provenance(service, version, commit, started):
+def companions(config):
+    """The images that a release of the service carries beside its own, by name."""
+    return config.get("companions", {})
+
+
+def build_and_push(sh, name, dockerfile, version, commit, say):
+    """Build an image once, push it to the local registry and return its reference by digest."""
+    tagged = f"{REGISTRY}/kbi/{name}:{version}"
+    sh.run(["docker", "build", "--quiet", "-f", dockerfile, "-t", tagged,
+            "--label", f"org.opencontainers.image.version={version}",
+            "--label", f"org.opencontainers.image.revision={commit}", "."])
+    sh.run(["docker", "push", "--quiet", tagged])
+    digests = sh.run(["docker", "inspect", "--format", "{{json .RepoDigests}}", tagged]).stdout
+    image = next((d for d in json.loads(digests) if d.startswith(f"{REGISTRY}/kbi/{name}@sha256:")), None)
+    if image is None:
+        raise DeliveryError(f"{tagged} has no digest in {REGISTRY}")
+    say(f"  {image}")
+    return image
+
+
+def sign_and_verify(sh, name, image, sbom, statement, say):
+    """Sign the image, attest its SBOM and provenance, and verify all three with the public key."""
+    cosign = sh.tool("cosign")
+    with tempfile.TemporaryDirectory(prefix="kbi-delivery-") as temporary:
+        directory = Path(temporary)
+        os.chmod(directory, 0o700)
+        signing, public_key = ensure_signing_key(sh, directory, say)
+        container = sh.run(["docker", "create", image]).stdout.strip()
+        try:
+            sh.run(["docker", "cp", f"{container}:{sbom}", str(directory / "sbom.json")])
+        finally:
+            sh.run(["docker", "rm", container], check=False)
+        (directory / "provenance.json").write_text(json.dumps(statement))
+        key = ["--key", "env://COSIGN_PRIVATE_KEY"]
+        sh.run([cosign, "sign", *key, *COSIGN_FLAGS, image], env=signing)
+        sh.run([cosign, "attest", *key, *COSIGN_FLAGS, "--type", "cyclonedx", "--predicate",
+                str(directory / "sbom.json"), image], env=signing)
+        sh.run([cosign, "attest", *key, *COSIGN_FLAGS, "--type", "slsaprovenance1", "--predicate",
+                str(directory / "provenance.json"), image], env=signing)
+        result = sh.run([cosign, "verify", "--key", str(public_key), *VERIFY_FLAGS, image], check=False)
+        checked(f"signature {name}", result.returncode, result.stdout,
+                f"{image}: the signature does not verify; nothing was deployed", say)
+        for kind in ("cyclonedx", "slsaprovenance1"):
+            result = sh.run([cosign, "verify-attestation", "--key", str(public_key), *VERIFY_FLAGS, "--type", kind,
+                             image], check=False)
+            checked(f"attestation {kind} {name}", result.returncode, result.stdout,
+                    f"{image}: the {kind} attestation does not verify; nothing was deployed", say)
+
+
+def provenance(service, version, commit, started, dockerfile=None):
     """An SLSA v1 provenance predicate: what was built, from which commit, by which builder."""
     return {
         "buildDefinition": {
             "buildType": "https://kbi.local/deliver-local/v1",
             "externalParameters": {"service": service, "version": version,
-                                   "dockerfile": f"services/{service}/Dockerfile"},
+                                   "dockerfile": dockerfile or f"services/{service}/Dockerfile"},
             "resolvedDependencies": [{"uri": "git+local", "digest": {"gitCommit": commit}}],
         },
         "runDetails": {
@@ -512,54 +570,30 @@ def deliver(service, sh=None, say=print):
     env = ensure_secrets(sh, say)
     state = sh.state(service)
     for other, other_config in SERVICES.items():
-        env[other_config["image"]] = sh.state(other).get("current", "scratch")
+        deployed = sh.state(other)
+        env[other_config["image"]] = deployed.get("current", "scratch")
+        for name, companion in companions(other_config).items():
+            env[companion["image"]] = deployed.get("companions", {}).get(name, "scratch")
     if config.get("socket"):
         env["DOCKER_SOCKET_GID"] = socket_group(sh)
     compose(sh, env, "up", "-d", "--wait", "registry")
 
-    tagged = f"{REGISTRY}/kbi/{service}:{version}"
     say("- build once and push")
-    sh.run(["docker", "build", "--quiet", "-f", f"services/{service}/Dockerfile", "-t", tagged,
-            "--label", f"org.opencontainers.image.version={version}",
-            "--label", f"org.opencontainers.image.revision={commit}", "."])
-    sh.run(["docker", "push", "--quiet", tagged])
-    digests = sh.run(["docker", "inspect", "--format", "{{json .RepoDigests}}", tagged]).stdout
-    image = next((d for d in json.loads(digests) if d.startswith(f"{REGISTRY}/kbi/{service}@sha256:")), None)
-    if image is None:
-        raise DeliveryError(f"{tagged} has no digest in {REGISTRY}")
-    say(f"  {image}")
+    image = build_and_push(sh, service, f"services/{service}/Dockerfile", version, commit, say)
+    beside = {name: build_and_push(sh, name, companion["dockerfile"], version, commit, say)
+              for name, companion in companions(config).items()}
 
     say("- check the image")
-    result = sh.run([sys.executable, str(REPO / "scripts/check-image.py"), "--image", image, service], check=False)
-    checked(f"image {service}", result.returncode, result.stdout,
-            f"{image} failed its checks (scripts/check-image.py); nothing was deployed", say)
+    for name, reference in {service: image, **beside}.items():
+        result = sh.run([sys.executable, str(REPO / "scripts/check-image.py"), "--image", reference, name], check=False)
+        checked(f"image {name}", result.returncode, result.stdout,
+                f"{reference} failed its checks (scripts/check-image.py); nothing was deployed", say)
 
     say("- sign, attest and verify")
-    cosign = sh.tool("cosign")
-    with tempfile.TemporaryDirectory(prefix="kbi-delivery-") as temporary:
-        directory = Path(temporary)
-        os.chmod(directory, 0o700)
-        signing, public_key = ensure_signing_key(sh, directory, say)
-        container = sh.run(["docker", "create", image]).stdout.strip()
-        try:
-            sh.run(["docker", "cp", f"{container}:{config['sbom']}", str(directory / "sbom.json")])
-        finally:
-            sh.run(["docker", "rm", container], check=False)
-        (directory / "provenance.json").write_text(json.dumps(provenance(service, version, commit, started)))
-        key = ["--key", "env://COSIGN_PRIVATE_KEY"]
-        sh.run([cosign, "sign", *key, *COSIGN_FLAGS, image], env=signing)
-        sh.run([cosign, "attest", *key, *COSIGN_FLAGS, "--type", "cyclonedx", "--predicate",
-                str(directory / "sbom.json"), image], env=signing)
-        sh.run([cosign, "attest", *key, *COSIGN_FLAGS, "--type", "slsaprovenance1", "--predicate",
-                str(directory / "provenance.json"), image], env=signing)
-        result = sh.run([cosign, "verify", "--key", str(public_key), *VERIFY_FLAGS, image], check=False)
-        checked(f"signature {service}", result.returncode, result.stdout,
-                f"{image}: the signature does not verify; nothing was deployed", say)
-        for kind in ("cyclonedx", "slsaprovenance1"):
-            result = sh.run([cosign, "verify-attestation", "--key", str(public_key), *VERIFY_FLAGS, "--type", kind,
-                             image], check=False)
-            checked(f"attestation {kind} {service}", result.returncode, result.stdout,
-                    f"{image}: the {kind} attestation does not verify; nothing was deployed", say)
+    sign_and_verify(sh, service, image, config["sbom"], provenance(service, version, commit, started), say)
+    for name, reference in beside.items():
+        sign_and_verify(sh, name, reference, config["sbom"],
+                        provenance(name, version, commit, started, companions(config)[name]["dockerfile"]), say)
 
     say("- end-to-end tests against a throwaway stack")
     # The digest runs with fresh data and its own ports; the deployment below happens only after
@@ -567,6 +601,7 @@ def deliver(service, sh=None, say=print):
     # release deployed now runs against the schema the new digest migrated (DEC-013 K32 Q2).
     previous = state.get("current")
     tests = [sys.executable, str(REPO / "scripts/test-deployed.py"), service, "--image", image]
+    tests += [part for name, reference in beside.items() for part in ("--companion", f"{name}={reference}")]
     if previous:
         tests += ["--previous", previous]
     result = sh.run(tests, check=False)
@@ -599,6 +634,7 @@ def deliver(service, sh=None, say=print):
 
     say("- deploy by digest")
     env[config["image"]] = image
+    env.update({companions(config)[name]["image"]: reference for name, reference in beside.items()})
     problem = None
     try:
         compose(sh, env, "up", "-d", "--wait", "--wait-timeout", "300", *containers(service, config))
@@ -613,13 +649,16 @@ def deliver(service, sh=None, say=print):
             kept = f", keeping the data; backup {saved} stays available" if saved else ""
             say(f"- roll back to {previous}{kept}")
             env[config["image"]] = previous
+            before = state.get("companions", {})
+            env.update({companion["image"]: before[name] for name, companion in companions(config).items()
+                        if name in before})
             compose(sh, env, "up", "-d", "--wait", "--wait-timeout", "300", *containers(service, config))
         else:
             say("  no previous version to roll back to; stopping the service")
             compose(sh, env, "stop", *containers(service, config))
         raise DeliveryError(f"{service} {version} was not deployed: {problem}")
 
-    sh.save_state(service, {"current": image, "previous": previous, "version": version, "commit": commit,
+    sh.save_state(service, {"current": image, "previous": previous, "companions": beside, "version": version, "commit": commit,
                             "deployedAt": datetime.now(timezone.utc).isoformat(timespec="seconds")})
     if config.get("cli"):
         say(f"- command line: {release_cli(sh, image, config['cli'], service, version)}")

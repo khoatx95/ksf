@@ -32,10 +32,14 @@ import org.springframework.kafka.support.LoggingProducerListener;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import tools.jackson.databind.json.JsonMapper;
 
-/** What the ingestion and the processing of events share: Kafka and the topics of the contract. */
+/**
+ * What the ingestion, the capture and the processing of events share: Kafka and the topics of the
+ * contract.
+ */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnExpression(
-    "${etl.features.event-ingestion:false} or ${etl.features.stream-processing:false}")
+    "${etl.features.event-ingestion:false} or ${etl.features.stream-processing:false}"
+        + " or ${etl.features.change-capture:false}")
 @EnableConfigurationProperties(IngestionProperties.class)
 @EnableScheduling
 class EventConfig {

@@ -10,6 +10,9 @@ For every application under services/ (a directory with a pom.xml):
 4. `promtool test rules services/<name>/slo-tests.yaml` passes: the alerts fire, and stay quiet,
    on synthetic series as the tests expect.
 
+A service may have alerts of its own beside them: alert-rules.yaml, which then needs alert-tests.yaml,
+checked and tested the same way.
+
 Usage: python3 scripts/check-slo.py [--generate] [repository-root]
 Exit codes: 0 all valid, 1 a check failed, 2 a tool is unavailable.
 """
@@ -59,6 +62,17 @@ def check_service(service, sloth, promtool, generate):
     elif not rules.is_file() or rules.read_text(encoding="utf-8") != expected:
         return [f"{label}: slo-rules.yaml differs from what Sloth generates from slo.yaml; run "
                 "python3 scripts/check-slo.py --generate"]
+    errors = check_rules(service, label, promtool, rules, tests)
+    alerts, alert_tests = service / "alert-rules.yaml", service / "alert-tests.yaml"
+    if alerts.is_file() != alert_tests.is_file():
+        errors.append(f"{label}: {alerts.name} and {alert_tests.name} belong together")
+    elif alerts.is_file():
+        errors += check_rules(service, label, promtool, alerts, alert_tests)
+    return errors
+
+
+def check_rules(service, label, promtool, rules, tests):
+    """The errors of one file of rules and its unit tests."""
     errors = []
     checked = run([promtool, "check", "rules", rules.name], cwd=service)
     if checked.returncode != 0:

@@ -1,0 +1,35 @@
+# The structure of the image of Kafka Connect (scripts/check-image.py).
+schemaVersion: 2.0.0
+
+metadataTest:
+  user: nonroot
+  entrypoint: ["/opt/java/bin/java", "-XX:MaxRAMPercentage=60", "-Dlog4j2.configurationFile=/app/config/log4j2.properties", "-Dorg.xerial.snappy.lib.path=/native", "-Dorg.xerial.snappy.lib.name=libsnappyjava.so", "-DZstdNativePath=/native/libzstd-jni.so", "-cp", "/app/libs/*", "org.apache.kafka.connect.cli.ConnectDistributed", "/app/config/worker.properties"]
+  exposedPorts: ["8083"]
+
+fileExistenceTests:
+  - name: worker settings
+    path: /app/config/worker.properties
+    shouldExist: true
+  - name: software bill of materials
+    path: /app/META-INF/sbom/application.cdx.json
+    shouldExist: true
+  - name: health probe
+    path: /probe/HealthProbe.class
+    shouldExist: true
+  - name: compression library
+    path: /native/libzstd-jni.so
+    shouldExist: true
+  - name: no shell
+    path: /bin/sh
+    shouldExist: false
+
+commandTests:
+  - name: the runtime is Java 21
+    command: /opt/java/bin/java
+    args: ["-version"]
+    expectedError: ['version "21\.']
+  # The tests run the connectors with a complete Java, which has them all.
+  - name: the modules that the connectors for PostgreSQL and Kinesis need
+    command: /opt/java/bin/java
+    args: ["--list-modules"]
+    expectedOutput: ["jdk\\.net@", "jdk\\.unsupported@", "java\\.rmi@"]

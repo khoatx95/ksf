@@ -2,6 +2,7 @@
 /build/
 /tools/archunit/target/
 /services/*/target/
+/services/*/connect/**/target/
 __pycache__/
 /.scannerwork/
 /.sonar/

@@ -32,6 +32,8 @@ The script:
    bucket, and backs the database and its objects up; deploys the digest with
    Compose, waits for the health check and runs smoke tests; on failure it redeploys the previous
    digest and keeps the data, which the previous release was shown to handle (DEC-013 K32 Q3);
+   An image that is released together with a service (`companions` in `SERVICES`, such as `etl-connect`)
+   goes through the same steps and is rolled back with it;
 7. records the deployed and previous digest in `deploy/local/.state/` and tags the commit
    `<service>-v<version>` locally, with release notes generated from the commits
    ([release notes](../../config/commits/README.md#release-notes)).
@@ -68,6 +70,7 @@ written to a file or put on a command line.
 | etl-extractor, etl-lake | none | The container of etl that reads sources, and its object storage; volume `kbi-local_etl-lake-data`, not backed up ([DEC-033](../../knowledge/decisions/DEC-033-etl-implementation-choices.md) 017-2) |
 | etl-ingest | `http://127.0.0.1:18121` | The container of etl that takes events (`/v1/events/…`); the throwaway test stack publishes it on `127.0.0.1:28121` |
 | etl-stream | `http://127.0.0.1:18122` | The container of etl that cleans events and answers `/v1/dead-letters/…`; volume `kbi-local_etl-stream-data`; the throwaway test stack publishes it on `127.0.0.1:28122` |
+| etl-connect | none | Kafka Connect with the reviewed connectors of etl, an image of its own from `services/etl/connect`; its API is open to `etl-ingest` only, on the network `etl-capture` |
 | Schema registry | none | Apicurio Registry 3.4 with the schemas of etl's topics, on the `events` network; it keeps them in Kafka |
 | Vault | only etl | HashiCorp Vault with the credentials of etl's sources, image built from `vault/`; volume `kbi-local_vault-data`, which also holds its unseal key; not backed up ([DEC-033](../../knowledge/decisions/DEC-033-etl-implementation-choices.md) 015-3) |
 | Keycloak | `http://127.0.0.1:18180` | Single sign-on of factory and etl ([DEC-016](../../knowledge/decisions/DEC-016-factory-identity.md)), image built from `keycloak/`; database `keycloak-db`, volume `kbi-local_keycloak-db-data`, not backed up by delivery; the throwaway test stack publishes it on `127.0.0.1:28180` |
@@ -155,7 +158,7 @@ The services push their metrics over OTLP to Prometheus, which keeps them 30 day
 rules that Sloth generates from each service's `slo.yaml`
 ([DEC-013](../../knowledge/decisions/DEC-013-kept-factory-rules.md#rules-kept-from-deleted-records) K38). The metrics endpoint of
 the services stays closed. Delivery copies `deploy/local/prometheus.yml` and every
-`services/<name>/slo-rules.yaml` into the volume `kbi-local_prometheus-config` on stdin, with no host
+`services/<name>/slo-rules.yaml` and `alert-rules.yaml` into the volume `kbi-local_prometheus-config` on stdin, with no host
 mount, and restarts Prometheus. Alerts are shown on its page only: no Alertmanager runs and nobody is
 notified. Availability is measured only while the stack runs.
 

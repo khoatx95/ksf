@@ -1,0 +1,6 @@
+# What is mirrored from the Kinesis stream of the synthetic partner "market" once it is registered
+# (PRD-020).
+type: KINESIS
+data:
+  ticks:
+    dataset: market-ticks

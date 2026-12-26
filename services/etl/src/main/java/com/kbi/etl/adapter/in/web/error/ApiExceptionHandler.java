@@ -4,6 +4,7 @@ import org.apache.tomcat.util.http.InvalidParameterException;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.InvalidPropertyPathException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -27,6 +28,15 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         HttpStatusCode.valueOf(failure.getErrorCode()),
         "INVALID_REQUEST",
         "The request parameters are not valid");
+  }
+
+  /**
+   * An option that breaks a rule and has a name that Spring cannot put into the path of the field,
+   * such as one with a quote. No valid name has such characters.
+   */
+  @ExceptionHandler(InvalidPropertyPathException.class)
+  ProblemDetail unreadableName(InvalidPropertyPathException failure) {
+    return Problems.of(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "The request is not valid");
   }
 
   @ExceptionHandler(Exception.class)

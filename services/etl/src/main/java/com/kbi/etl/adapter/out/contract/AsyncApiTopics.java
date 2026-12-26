@@ -42,8 +42,11 @@ public final class AsyncApiTopics implements TopicContract {
 
   /** Reads the document once; one that does not describe its topics stops the start. */
   public AsyncApiTopics(Resource contract, JsonMapper json) {
+    LoaderOptions options = new LoaderOptions();
+    // The channels share their settings by aliases; the usual limit of 50 is for unknown documents.
+    options.setMaxAliasesForCollections(1000);
     try (InputStream in = contract.getInputStream()) {
-      Object tree = new Yaml(new SafeConstructor(new LoaderOptions())).load(in);
+      Object tree = new Yaml(new SafeConstructor(options)).load(in);
       this.document = json.valueToTree(tree);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
@@ -129,13 +132,15 @@ public final class AsyncApiTopics implements TopicContract {
         enrichments.values().stream().map(Enrichment::dataset).collect(Collectors.toSet());
     return names.stream()
         .map(name -> {
-          ObjectNode schema = schema(Objects.requireNonNull(channels.get(EventTopic.raw(name))));
+          JsonNode raw = Objects.requireNonNull(channels.get(EventTopic.raw(name)));
+          ObjectNode schema = schema(raw);
           return new EventDataset(
               name,
               schema.toString(),
               times("", schema),
               enrichments.get(name),
-              references.contains(name));
+              references.contains(name),
+              raw.at("/x-change-log/key").valueStream().map(JsonNode::asString).toList());
         })
         .toList();
   }

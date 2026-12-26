@@ -28,6 +28,7 @@ class EventCleanerTest {
 
   private static final Instant NOW = Instant.parse("2026-12-26T10:00:00Z");
   private static final DatasetName DEVICES = new DatasetName("devices");
+  private static final DatasetName CUSTOMERS = new DatasetName("customers");
   private static final DatasetName READINGS = new DatasetName("device-readings");
 
   private final JsonMapper json = JsonMapper.builder().build();
@@ -68,6 +69,48 @@ class EventCleanerTest {
     assertThat(clean(event))
         .isInstanceOfSatisfying(
             CleanResult.Refused.class, refused -> assertThat(refused.code()).isEqualTo(code));
+  }
+
+  private static String change(String operation, String before, String after) {
+    return "{\"op\":\"%s\",\"before\":%s,\"after\":%s,\"source\":{\"ts_ms\":%d,\"lsn\":1}}"
+        .formatted(operation, before, after, NOW.minusSeconds(4).toEpochMilli());
+  }
+
+  private JsonNode changed(String operation, String before, String after) {
+    CleanResult result = clean(event(CUSTOMERS, "17", change(operation, before, after), "shop-db"));
+    assertThat(result).isInstanceOf(CleanResult.Cleaned.class);
+    return json.readTree(((CleanResult.Cleaned) result).event()).get("data");
+  }
+
+  @Test
+  void tellsWhatHappenedToTheRow() {
+    String row = "{\"customer_id\":17,\"name\":\"Ada\",\"city\":null}";
+    JsonNode inserted = changed("c", "null", row);
+    assertThat(inserted.get("operation").asString()).isEqualTo("INSERT");
+    assertThat(inserted.get("changedAt").asString()).isEqualTo("2026-12-26T09:59:56Z");
+    assertThat(inserted.get("row")).isEqualTo(json.readTree(row));
+    assertThat(changed("r", "null", row).get("operation").asString()).isEqualTo("SNAPSHOT");
+
+    // PostgreSQL knows the key of a deleted row and sends null for the rest, which is not known.
+    JsonNode deleted = changed("d", "{\"customer_id\":17,\"name\":null}", "null");
+    assertThat(deleted.get("operation").asString()).isEqualTo("DELETE");
+    assertThat(deleted.get("row")).isEqualTo(json.readTree("{\"customer_id\":17}"));
+    assertThat(registry.get("kbi.etl.cdc.lag").timer().mean(TimeUnit.SECONDS)).isEqualTo(4);
+    assertThat(registry.get("kbi.etl.cdc.changes").tag("operation", "DELETE").counter().count())
+        .isEqualTo(1);
+  }
+
+  @Test
+  void leavesOutValuesThatWereNotSent() {
+    JsonNode updated =
+        changed("u", "null", "{\"customer_id\":17,\"name\":\"__debezium_unavailable_value\"}");
+    assertThat(updated.get("row")).isEqualTo(json.readTree("{\"customer_id\":17}"));
+  }
+
+  @Test
+  void refusesColumnsThatNobodyReviewed() {
+    String row = "{\"customer_id\":17,\"national_id\":\"x\"}";
+    refused(event(CUSTOMERS, "17", change("c", "null", row), "shop-db"), "SCHEMA_VIOLATED");
   }
 
   @Test

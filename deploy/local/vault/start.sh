@@ -1,5 +1,6 @@
 #!/bin/sh
-# Starts Vault, opens it, and gives the etl service an AppRole that may only read below "etl/".
+# Starts Vault, opens it, and gives the etl service an AppRole that may only read below "etl/", and
+# Kafka Connect one that may only read the credentials of captured sources (PRD-020).
 #
 # For this machine only: the unseal key and the root token lie in the same volume as the data, so
 # the volume protects nothing by itself. A hosted Vault is opened by an operator or a key service.
@@ -27,14 +28,19 @@ export VAULT_TOKEN
 
 vault secrets list | grep -q '^secret/' || vault secrets enable -path=secret kv-v2
 vault auth list | grep -q '^approle/' || vault auth enable approle
-echo 'path "secret/data/etl/*" { capabilities = ["read"] }' | vault policy write etl - >/dev/null
-vault write auth/approle/role/etl token_policies=etl token_ttl=1h token_max_ttl=1h >/dev/null
-vault write auth/approle/role/etl/role-id role_id=etl >/dev/null
-# The secret ID comes from the deployment; a changed one is added, and the service uses the new one.
-if ! printf '%s' "$VAULT_ETL_SECRET_ID" \
-  | vault write auth/approle/role/etl/secret-id/lookup secret_id=- 2>/dev/null | grep -q '^creation_time'; then
-  printf '%s' "$VAULT_ETL_SECRET_ID" \
-    | vault write auth/approle/role/etl/custom-secret-id secret_id=- >/dev/null
-fi
+
+# approle <name> <path> <time to live> <secret ID>: a role that reads below the path and nothing else.
+approle() {
+  echo "path \"secret/data/$2/*\" { capabilities = [\"read\"] }" | vault policy write "$1" - >/dev/null
+  vault write "auth/approle/role/$1" token_policies="$1" token_ttl="$3" token_max_ttl="$3" >/dev/null
+  vault write "auth/approle/role/$1/role-id" role_id="$1" >/dev/null
+  # The secret ID comes from the deployment; a changed one is added, and the service uses the new one.
+  if ! printf '%s' "$4" \
+    | vault write "auth/approle/role/$1/secret-id/lookup" secret_id=- 2>/dev/null | grep -q '^creation_time'; then
+    printf '%s' "$4" | vault write "auth/approle/role/$1/custom-secret-id" secret_id=- >/dev/null
+  fi
+}
+approle etl etl 1h "$VAULT_ETL_SECRET_ID"
+approle etl-connect etl/captures 5m "$VAULT_ETL_CONNECT_SECRET_ID"
 touch /tmp/ready
 wait "$server"

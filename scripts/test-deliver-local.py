@@ -107,6 +107,7 @@ with tempfile.TemporaryDirectory(prefix="kbi release ") as temporary:
 # Delivery, with every external effect faked.
 DIGEST = "localhost:5005/kbi/demo@sha256:" + "a" * 64
 OLD = "localhost:5005/kbi/demo@sha256:" + "b" * 64
+BESIDE = "localhost:5005/kbi/demo-worker@sha256:" + "d" * 64
 
 
 class FakeShell:
@@ -128,7 +129,8 @@ class FakeShell:
         elif command[:2] == ["git", "rev-parse"]:
             out = "c" * 40
         elif command[:2] == ["docker", "inspect"]:
-            out = json.dumps([DIGEST])
+            name = command[-1].rsplit("/", 1)[1].split(":")[0]
+            out = json.dumps([DIGEST if name == "demo" else BESIDE])
         elif "check-image.py" in joined:
             code = self.check_status
         elif "test-deployed.py" in joined:
@@ -199,6 +201,27 @@ result, text = run_delivery(with_cli, config=DEMO | {"cli": "/app/demo-cli.jar"}
 released = FIXTURE / "deploy/local/.state/releases/demo-cli-0.1.0.jar"
 expect(result == 0 and released.is_file() and str(released) in text,
        f"the command line is copied out of the released image: {result}\n{text}")
+
+
+# A companion is built, checked, signed and deployed with the service, and rolled back with it.
+COMPANION = DEMO | {"companions": {"demo-worker": {"image": "DEMO_WORKER_IMAGE",
+                                                   "dockerfile": "services/demo/worker/Dockerfile"}}}
+together = FakeShell()
+result, text = run_delivery(together, config=COMPANION)
+expect(result == 0 and len(together.ran("docker", "build", "services/demo/worker/Dockerfile")) == 1,
+       f"a companion is built once: {result}\n{text}")
+expect(any("check-image.py" in str(c) and BESIDE in c and c[-1] == "demo-worker" for c in together.commands),
+       "a companion's image is checked")
+expect(any(c[1:2] == ["sign"] and c[-1] == BESIDE for c in together.commands), "a companion's image is signed")
+expect(together.ran("--companion", f"demo-worker={BESIDE}"), "the deployed tests use the companion that is released")
+up = [env for c, env in zip(together.commands, together.envs) if c[:2] == ["docker", "compose"] and "demo" in c and "up" in c]
+expect(up and up[-1]["DEMO_WORKER_IMAGE"] == BESIDE and together.saved["companions"] == {"demo-worker": BESIDE},
+       "a companion is deployed by digest and recorded")
+earlier = BESIDE.replace("d" * 64, "e" * 64)
+back = FakeShell(deploy_fails=True, state={"current": OLD, "companions": {"demo-worker": earlier}})
+result, text = run_delivery(back, version="0.2.0", config=COMPANION)
+up = [env for c, env in zip(back.commands, back.envs) if c[:2] == ["docker", "compose"] and "demo" in c and "up" in c]
+expect(up[-1]["DEMO_IMAGE"] == OLD and up[-1]["DEMO_WORKER_IMAGE"] == earlier, "a rollback takes the companion back as well")
 
 
 # A successful first delivery.

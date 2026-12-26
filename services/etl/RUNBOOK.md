@@ -10,6 +10,7 @@ For the local deployment on Docker Compose ([deploy/local](../../deploy/local/RE
 | `etl-extractor` | no published port | none of its own; the same image as `etl` |
 | `etl-ingest` | `http://127.0.0.1:18121`, only `/v1/events/…` | none of its own; the same image as `etl` |
 | `etl-stream` | `http://127.0.0.1:18122`, only `/v1/dead-letters/…` | volume `kbi-local_etl-stream-data`: the IDs of 24 hours, with a copy in Kafka |
+| `etl-connect` (Kafka Connect) | only `etl-ingest` reaches its API | none of its own: settings and positions are in Kafka, topics `etl-connect-…` |
 | `kafka` | `127.0.0.1:19094` | volume `kbi-local_kafka-data`: the events of the last 3 days, and dead letters of 7 |
 | `apicurio` (Apicurio Registry) | only containers on the network `events` reach it | in Kafka, topic `kafkasql-journal` |
 | `etl-lake` (SeaweedFS) | only `etl-extractor` reaches it | volume `kbi-local_etl-lake-data` |
@@ -21,12 +22,12 @@ For the local deployment on Docker Compose ([deploy/local](../../deploy/local/RE
 
 ```sh
 python3 scripts/deliver-local.py etl                                 # deploy the committed version
-docker compose -f deploy/local/compose.yaml stop etl-ingest etl-stream etl-extractor etl \
+docker compose -f deploy/local/compose.yaml stop etl-ingest etl-connect etl-stream etl-extractor etl \
   apicurio kafka etl-lake vault                               # stop, keeping the data
 docker start kbi-local-etl-db-1 kbi-local-vault-1 kbi-local-keycloak-1 \
   kbi-local-etl-lake-1 kbi-local-kafka-1 kbi-local-apicurio-1 \
   kbi-local-etl-1 kbi-local-etl-extractor-1 kbi-local-etl-ingest-1 \
-  kbi-local-etl-stream-1                                             # start again
+  kbi-local-etl-stream-1 kbi-local-etl-connect-1                     # start again
 ```
 
 To change a setting of the deployed version, follow
@@ -133,6 +134,83 @@ seconds, and what the sender signs with it until then is refused with 401.
 
 **Stop a sender:** change the source to `"enabled": false`; it is refused within 5 seconds.
 
+### Capture the changes of a PostgreSQL database
+
+1. Add `src/main/resources/captures/<source>.yaml` with the tables and columns, as `shop-db.yaml` does, and the
+   dataset with `x-change-log` to [api/asyncapi.yaml](api/asyncapi.yaml). Have both reviewed, and deliver.
+2. The administrator of the database needs `wal_level=logical` and TLS, and creates a user that can only replicate
+   and read the listed columns, and a publication named `etl_` plus the source with `_` for `-`:
+
+   ```sql
+   create user etl_reader with login replication password '…';
+   grant usage on schema public to etl_reader;
+   grant select (customer_id, name, email, city, updated_at) on public.customers to etl_reader;
+   create publication etl_shop_db for table public.customers;
+   alter system set max_slot_wal_keep_size = '20GB';
+   ```
+
+   The last line protects the database: beyond that size it drops the log that the slot keeps. The capture then
+   has to start again with a snapshot. Columns that are masked must be granted as well.
+3. Store the credential below `etl/captures/`, the only place that Kafka Connect may read:
+
+   ```sh
+   docker exec -it kbi-local-vault-1 sh -c 'export VAULT_ADDR=http://127.0.0.1:8200
+     VAULT_TOKEN=$(sed -n "s/^Initial Root Token: //p" /vault/file/keys); export VAULT_TOKEN
+     vault kv put secret/etl/captures/shop-db username=etl_reader password=-'
+   ```
+4. Add the host to the allowed hosts, then `POST /v1/sources` with the type `POSTGRESQL`, the endpoint
+   `postgresql+tls://db.example.com:5432/shop`, the dataset and `"credentialPath": "etl/captures/shop-db"`.
+
+`docker logs kbi-local-etl-ingest-1` tells within 15 seconds why a source is refused.
+
+### Mirror the stream of a partner
+
+As above, without the steps in a database. A `PARTNER_KAFKA` source has the endpoint
+`kafka+tls://broker.partner.example:9093` and the credential `username` and `password` for SCRAM-SHA-512; nothing is written to the
+partner's cluster. A `KINESIS` source has the endpoint of the region, such as
+`https://kinesis.eu-central-1.amazonaws.com`, the option `region`, and the credential `access_key` and `secret_key`.
+
+### Stop a capture
+
+`"enabled": false` at the source, or `ETL_FEATURES_CHANGE_CAPTURE=false` for all of them, stops the connector
+within 15 seconds. **The replication slot stays, so that the capture can go on without a gap, and the database keeps
+its log until then.** If the capture will not go on, the administrator of the database removes the slot:
+
+```sql
+select pg_drop_replication_slot('etl_shop_db');
+drop publication etl_shop_db;
+```
+
+After that, forget the position, or the connector looks for a slot that is not there:
+
+```sh
+docker run --rm --network kbi-local_etl-capture curlimages/curl -sS -X DELETE \
+  http://etl-connect-admin:8083/connectors/shop-db/offsets
+```
+
+### A replication slot grows
+
+`EtlReplicationSlotGrows`: a source database keeps more than 5 GB of its log for the capture, and its disk may
+fill up.
+
+1. Is the source disabled, or the flag off? Turn it on again, or remove the slot as above.
+2. `docker logs kbi-local-etl-connect-1`: the connector cannot reach the database or Kafka, or it is slower than
+   the changes. Once it reads again, the slot shrinks within minutes.
+3. If the disk of the database is about to fill up, remove the slot. The changes since the last event are then
+   replaced by a new snapshot; rows deleted in between are not reported.
+
+### A source is not captured
+
+`EtlCaptureDown`: a source is registered and enabled, but its connector has not run for 10 minutes.
+`docker logs kbi-local-etl-ingest-1` names the reason:
+
+| Message | Action |
+|---|---|
+| `its user may do too much` | The user may read more than the file lists: take the right away. |
+| `The host is not on the operator's list` | Add it to the allowed hosts. |
+| `the source database cannot be asked` | Address, TLS certificate, user or password (`PostgreSQL answered 28P01`). |
+| none of these | `docker logs kbi-local-etl-connect-1` shows the error of the connector. It is started again every 15 seconds. |
+
 ### Read a topic
 
 ```sh
@@ -209,6 +287,7 @@ docker logs kbi-local-etl-1
 docker logs kbi-local-etl-extractor-1
 docker logs kbi-local-etl-ingest-1
 docker logs kbi-local-etl-stream-1
+docker logs kbi-local-etl-connect-1
 ```
 
 The readiness of `etl-stream` is `UP` only while events are processed.
@@ -225,11 +304,16 @@ The readiness of `etl-stream` is `UP` only while events are processed.
 | `kbi_etl_stream_dead_lettered_total` | events set aside, per `dataset_name` and `reason` |
 | `kbi_etl_stream_reference_missing_total` | clean events whose reference was not there |
 | `kbi_etl_stream_delay_milliseconds` | from the ingestion of an event until it is clean; the objective is 95% within 5 seconds |
+| `kbi_etl_cdc_changes_total` | clean changes of rows, per `dataset_name` and `operation` |
+| `kbi_etl_cdc_lag_milliseconds` | from the change in the database until it is clean; the objective is 95% within 10 seconds |
+| `kbi_etl_cdc_slot_retained_bytes` | the log that a database keeps for the capture, per `source_name` |
+| `kbi_etl_cdc_down` | 1 while a source should be captured but is not |
 
 After a crash the counters of the stream can hold events of a transaction that was not kept.
 
 Security events are log lines with `security.event`: `authentication_failed`, `authorization_denied`,
-`endpoint_refused`, `sender_refused`, `rate_limited`. The alerts `EtlAvailability` and `EtlLatency` come from [slo.yaml](slo.yaml).
+`endpoint_refused`, `sender_refused`, `rate_limited`. The alerts `EtlAvailability` and `EtlLatency` come from [slo.yaml](slo.yaml),
+`EtlReplicationSlotGrows` and `EtlCaptureDown` from [alert-rules.yaml](alert-rules.yaml).
 
 ## Common failures
 
@@ -282,7 +366,9 @@ rollback, set its flag, such as `ETL_FEATURES_SOURCE_REGISTRY=false`. Migrations
 previous version works with the newer schema. With `ETL_FEATURES_BATCH_EXTRACTION=false` the runs of
 sources wait in the queue; files in the lake and cursors stay. With `ETL_FEATURES_EVENT_INGESTION=false`
 senders get 401 or 404 and nothing is stored; events in Kafka stay until their retention ends. With
-`ETL_FEATURES_STREAM_PROCESSING=false` raw events wait up to 3 days and are processed once it is on again.
+`ETL_FEATURES_STREAM_PROCESSING=false` raw events wait up to 3 days and are processed once it is on again. With `ETL_FEATURES_CHANGE_CAPTURE=false`
+the connectors stop, but **the replication slots stay and make the databases keep their log**:
+[remove them](#stop-a-capture) unless the capture goes on soon.
 
 ## Secrets and keys
 
@@ -291,4 +377,5 @@ senders get 401 or 404 and nothing is stored; events in Kafka stay until their r
 | `ETL_DB_PASSWORD` | Flyway, as the owner `etl` | change the role's password in `etl-db`, update the item, deploy again |
 | `ETL_DB_RUNTIME_PASSWORD` | `etl`, as `etl_app` | update the item and deliver: delivery sets the role's password |
 | `ETL_VAULT_SECRET_ID` | `etl`, to sign in to Vault | update the item and deliver: Vault accepts the new one when it starts; remove the old one with `vault write auth/approle/role/etl/secret-id/destroy secret_id=-` |
+| `ETL_CONNECT_VAULT_SECRET_ID` | `etl-connect`, to read `secret/etl/captures/…` | as above, with the role `etl-connect` |
 | `ETL_LAKE_ACCESS_KEY`, `ETL_LAKE_SECRET_KEY` | `etl-extractor` and `etl-lake` | update the items and deliver: both containers get them |
