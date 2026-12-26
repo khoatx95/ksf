@@ -16,6 +16,7 @@ import com.kbi.etl.application.port.out.RecordChecks;
 import com.kbi.etl.application.port.out.SchemaStore;
 import com.kbi.etl.application.port.out.SecretStore;
 import com.kbi.etl.application.port.out.SourceStore;
+import com.kbi.etl.application.port.out.TopicContract;
 import com.kbi.etl.application.service.SchemaService;
 import com.kbi.etl.application.service.SourceService;
 import com.kbi.etl.application.service.ports.AuditPorts;
@@ -93,8 +94,9 @@ class SourceConfig {
   }
 
   @Bean
-  SourceService sourceService(SourcePorts ports, AllowedHosts allowed, AuditPorts audit) {
-    return new SourceService(ports, allowed, audit);
+  SourceService sourceService(
+      SourcePorts ports, AllowedHosts allowed, TopicContract topics, AuditPorts audit) {
+    return new SourceService(ports, allowed, topics, audit);
   }
 
   @Bean

@@ -28,6 +28,7 @@ import java.util.concurrent.Executors;
 import java.util.function.Function;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManagerFactory;
 
 /** An API over HTTPS that a test programs, with a certificate that only the tests trust. */
 public final class StubSource implements AutoCloseable {
@@ -137,6 +138,36 @@ public final class StubSource implements AutoCloseable {
       return "-----BEGIN CERTIFICATE-----\n"
           + Base64.getMimeEncoder().encodeToString(keys.getCertificate("stub").getEncoded())
           + "\n-----END CERTIFICATE-----\n";
+    } catch (IOException | GeneralSecurityException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /** The private key of the certificate, for another server of the tests. */
+  static String privateKey() {
+    try {
+      KeyStore keys = KeyStore.getInstance(STORE.toFile(), PASSWORD);
+      return "-----BEGIN PRIVATE KEY-----\n"
+          + Base64.getMimeEncoder().encodeToString(keys.getKey("stub", PASSWORD).getEncoded())
+          + "\n-----END PRIVATE KEY-----\n";
+    } catch (IOException | GeneralSecurityException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  /** Trusts this certificate and no other. */
+  static SSLContext trusting() {
+    try {
+      TrustManagerFactory managers =
+          TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+      KeyStore trusted = KeyStore.getInstance("PKCS12");
+      trusted.load(null, null);
+      KeyStore keys = KeyStore.getInstance(STORE.toFile(), PASSWORD);
+      trusted.setCertificateEntry("stub", keys.getCertificate("stub"));
+      managers.init(trusted);
+      SSLContext context = SSLContext.getInstance("TLS");
+      context.init(null, managers.getTrustManagers(), null);
+      return context;
     } catch (IOException | GeneralSecurityException e) {
       throw new IllegalStateException(e);
     }

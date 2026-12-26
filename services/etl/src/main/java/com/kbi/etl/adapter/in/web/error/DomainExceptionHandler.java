@@ -10,7 +10,6 @@ import com.kbi.etl.domain.exception.ResourceNotFoundException;
 import com.kbi.etl.domain.exception.SecretMissingException;
 import com.kbi.etl.domain.exception.SecretUnavailableException;
 import jakarta.servlet.http.HttpServletRequest;
-import java.security.Principal;
 import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,7 +34,7 @@ public class DomainExceptionHandler {
 
   @ExceptionHandler(OperationNotPermittedException.class)
   ProblemDetail forbidden(HttpServletRequest request) {
-    securityEvent("authorization_denied", request);
+    SecurityEvents.record("authorization_denied", request);
     return Problems.of(
         HttpStatus.FORBIDDEN, "OPERATION_NOT_PERMITTED", "Your role does not allow this operation");
   }
@@ -57,7 +56,7 @@ public class DomainExceptionHandler {
 
   @ExceptionHandler(EndpointRefusedException.class)
   ProblemDetail refusedEndpoint(EndpointRefusedException failure, HttpServletRequest request) {
-    securityEvent("endpoint_refused", request);
+    SecurityEvents.record("endpoint_refused", request);
     return Problems.of(HttpStatus.BAD_REQUEST, "ENDPOINT_REFUSED", message(failure));
   }
 
@@ -77,15 +76,5 @@ public class DomainExceptionHandler {
 
   private static String message(Exception failure) {
     return Objects.requireNonNullElse(failure.getMessage(), "The request was refused");
-  }
-
-  private static void securityEvent(String event, HttpServletRequest request) {
-    Principal principal = request.getUserPrincipal();
-    LOG.atInfo()
-        .addKeyValue("security.event", event)
-        .addKeyValue("user.id", principal == null ? "" : principal.getName())
-        .addKeyValue("http.request.method", request.getMethod())
-        .addKeyValue("url.path", request.getRequestURI())
-        .log("security event");
   }
 }

@@ -13,6 +13,12 @@ public class InvalidRequestException extends RuntimeException {
     this.code = code;
   }
 
+  /** Names the broken rule and keeps the failure that showed it. */
+  public InvalidRequestException(String code, String message, Throwable cause) {
+    super(message, cause);
+    this.code = code;
+  }
+
   /** The stable code of the rule. */
   public String code() {
     return code;

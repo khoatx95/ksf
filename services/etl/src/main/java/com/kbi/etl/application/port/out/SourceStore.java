@@ -3,6 +3,7 @@ package com.kbi.etl.application.port.out;
 import com.kbi.etl.domain.model.AuditEvent;
 import com.kbi.etl.domain.model.Source;
 import com.kbi.etl.domain.model.SourceName;
+import com.kbi.etl.domain.model.SourceType;
 import java.util.List;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
@@ -24,4 +25,7 @@ public interface SourceStore {
 
   /** The current versions whose names follow {@code after}, in name order. */
   List<Source> list(int limit, @Nullable String after);
+
+  /** The current versions of the sources of a type that are enabled, in name order. */
+  List<Source> enabled(SourceType type);
 }

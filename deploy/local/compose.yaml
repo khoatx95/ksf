@@ -546,6 +546,91 @@ services:
       - etl-secrets
       - etl-objects
 
+  # Takes the events that senders push, and subscribes to MQTT brokers (PRD-018). One instance: a
+  # broker keeps one session for each source.
+  etl-ingest:
+    image: ${ETL_IMAGE}
+    environment:
+      <<: *etl-environment
+      ETL_FEATURES_SOURCE_REGISTRY: "false"
+      ETL_FEATURES_ORCHESTRATOR: "false"
+      ETL_FEATURES_EVENT_INGESTION: ${ETL_FEATURES_EVENT_INGESTION:-false}
+      ETL_INGESTION_REGISTRY_URL: http://apicurio:8080
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      OTEL_RESOURCE_ATTRIBUTES: service.instance.id=etl-ingest
+    ports:
+      - "127.0.0.1:${ETL_INGEST_PORT:-18121}:8080"
+    depends_on:
+      # Which migrates the database.
+      etl:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      apicurio:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "/opt/java/bin/java", "-XX:TieredStopAtLevel=1", "-cp", "/probe", "HealthProbe",
+             "http://127.0.0.1:8080/actuator/health/readiness"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+    deploy:
+      resources:
+        limits:
+          memory: 768m
+          # Below 2, compiling after a start leaves too little for 500 requests per second.
+          cpus: "2"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - services
+      - etl-data
+      - etl-secrets
+      - events
+
+  # The schemas of the topics for their readers (PRD-018 FR-006), kept in Kafka itself. The contract
+  # services/etl/api/asyncapi.yaml is their source, so there is nothing to back up.
+  apicurio:
+    image: apicurio/apicurio-registry:3.4.1@sha256:b60915d376d026340cb677286017e4f1df9351a3e4f95acbe63e0d43ab7dd962
+    environment:
+      APICURIO_STORAGE_KIND: kafkasql
+      APICURIO_KAFKASQL_BOOTSTRAP_SERVERS: kafka:9092
+    depends_on:
+      kafka:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      # The image has no HTTP client.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9000;
+             printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3; grep -q '200 OK' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "1"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - events
+
   # The lake: what the extractors read, before any change (PRD-017). Not backed up: the sources can be
   # read again (DEC-033).
   etl-lake:

@@ -34,13 +34,17 @@ Each service's "test" settings in SERVICES of scripts/deliver-local.py, all opti
 "checks" (SQL on the service's database that must give true once the stack runs),
 "dependencies" (services its stack also runs), "excluded" (Schemathesis options for operations the
 fuzzer must not call), "identity" (the Keycloak container, realm, audience and test callers with
-their roles, of the realm or as "<client>:<role>"; fuzzing and the scan sign in as the first caller) and "previousRelease" (a path the previous release must answer with 200 on
-the new schema; the readiness probe by default).
+their roles, of the realm or as "<client>:<role>"; fuzzing and the scan sign in as the first caller), "modules" (containers that answer some paths of
+the API on a port of their own, given to the tests as <NAME>_E2E_<MODULE>_URL and fuzzed there),
+"vault" (random credentials written to the stack's Vault, given to the tests as
+<NAME>_E2E_SENDER_<FIELD>) and "previousRelease" (a path the previous release must answer with 200
+on the new schema; the readiness probe by default).
 
 Reports go to build/reports/deployed/. Exit codes: 0 every suite passed, 1 a suite failed,
 2 the stack could not start or a tool failed.
 """
 import argparse
+import base64
 import importlib.util
 import json
 import os
@@ -75,6 +79,16 @@ def settings(service):
 
 def service_url(service):
     return f"http://127.0.0.1:{settings(service)['port']}"
+
+
+def modules(service):
+    """The containers of a service that answer some paths of its API on a port of their own."""
+    return settings(service).get("modules", [])
+
+
+def port_variable(name):
+    """The Compose variable with the published port of a container."""
+    return f"{name.upper().replace('-', '_')}_PORT"
 
 
 def contract(service):
@@ -154,6 +168,18 @@ def identity_clients(sh, env, project, identity):
     return created
 
 
+def vault_credentials(sh, env, project, vault):
+    """Stores random credentials in the throwaway stack's Vault and returns them by field. They
+    travel on stdin; the token to write them is read inside the container."""
+    created = {field: base64.b64encode(secrets.token_bytes(24)).decode() for field in vault["fields"]}
+    script = ('export VAULT_ADDR=http://127.0.0.1:8200 VAULT_TOKEN='
+              '$(sed -n "s/^Initial Root Token: //p" /vault/file/keys); '
+              f"vault kv put secret/{vault['path']} - > /dev/null")
+    deliver.compose(sh, env, "exec", "-T", vault["container"], "sh", "-c", script,
+                    input=json.dumps(created), project=project)
+    return created
+
+
 def identity_users(sh, env, project, identity):
     """Creates the people of the browser tests in the throwaway stack's Keycloak, after
     identity_clients signed in, and returns their passwords by name. The passwords travel on
@@ -203,17 +229,25 @@ def end_to_end(service, env):
 
 
 def fuzz(service, token=None):
+    """Fuzzes the API; the paths of each module at the container that answers them."""
     schemathesis = subprocess.run([sys.executable, str(REPO / "scripts/tools.py"), "path", "schemathesis"],
                                   text=True, capture_output=True, check=True).stdout.strip()
     REPORTS.mkdir(parents=True, exist_ok=True)
-    result = run([schemathesis, "run", str(contract(service)), "--url", service_url(service),
-                  "--checks", "not_a_server_error,status_code_conformance,content_type_conformance,"
-                              "response_headers_conformance,response_schema_conformance",
-                  "--max-examples", "25", "--report", "junit", "--report-dir", str(REPORTS / "schemathesis" / service),
-                  # A token of the throwaway stack, worthless once the stack is removed.
-                  *(["--header", f"Authorization: Bearer {token}"] if token else []),
-                  *settings(service).get("excluded", [])])
-    return [] if result.returncode == 0 else ["contract fuzzing"]
+    targets = [(service, service_url(service),
+                [option for module in modules(service) for option in ("--exclude-path-regex", module["paths"])])]
+    targets += [(module["container"], f"http://127.0.0.1:{module['port']}", ["--include-path-regex", module["paths"]])
+                for module in modules(service)]
+    failed = False
+    for name, url, paths in targets:
+        result = run([schemathesis, "run", str(contract(service)), "--url", url, *paths,
+                      "--checks", "not_a_server_error,status_code_conformance,content_type_conformance,"
+                                  "response_headers_conformance,response_schema_conformance",
+                      "--max-examples", "25", "--report", "junit", "--report-dir", str(REPORTS / "schemathesis" / name),
+                      # A token of the throwaway stack, worthless once the stack is removed.
+                      *(["--header", f"Authorization: Bearer {token}"] if token else []),
+                      *settings(service).get("excluded", [])])
+        failed = failed or result.returncode != 0
+    return ["contract fuzzing"] if failed else []
 
 
 def dast(service, project, token=None):
@@ -333,7 +367,9 @@ def test_service(service, image, everything, keep, previous=None, given=None):
                 ["docker", "build", "--quiet", "-f", f"services/{name}/Dockerfile", "-t", images[name], "."]).returncode:
             return 2
     project = f"kbi-test-{service}"
-    env = {**PORTS, **{f"{name.upper().replace('-', '_')}_PORT": settings(name)["port"] for name in deliver.SERVICES},
+    env = {**PORTS, **{port_variable(name): settings(name)["port"] for name in deliver.SERVICES},
+           **{port_variable(module["container"]): module["port"]
+              for name in deliver.SERVICES for module in modules(name)},
            **{k: v for s in deliver.SERVICES.values() for k, v in s["settings"].items()}}
     for other in deliver.SERVICES.values():
         for name, kind in other["secrets"].items():
@@ -376,6 +412,12 @@ def test_service(service, image, everything, keep, previous=None, given=None):
                 caller = name.removeprefix("e2e-").upper().replace("-", "_")
                 e2e[f"{prefix}_{caller}_CLIENT_ID"] = name
                 e2e[f"{prefix}_{caller}_CLIENT_SECRET"] = secret
+        for module in modules(service):
+            name = module["container"].removeprefix(f"{service}-").upper().replace("-", "_")
+            e2e[f"{service.upper()}_E2E_{name}_URL"] = f"http://127.0.0.1:{module['port']}"
+        if vault := settings(service).get("vault"):
+            for field, value in vault_credentials(sh, env, project, vault).items():
+                e2e[f"{service.upper()}_E2E_SENDER_{field.upper()}"] = value
         users = identity_users(sh, env, project, identity) if identity else {}
         failed += end_to_end(service, e2e)
         failed += console_tests(service, users, e2e)

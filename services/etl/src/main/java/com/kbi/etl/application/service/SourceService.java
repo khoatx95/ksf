@@ -5,6 +5,7 @@ import com.kbi.etl.application.model.command.RegisterSourceCommand;
 import com.kbi.etl.application.model.identity.Caller;
 import com.kbi.etl.application.model.query.PageQuery;
 import com.kbi.etl.application.model.result.CredentialStatus;
+import com.kbi.etl.application.model.result.EventTopic;
 import com.kbi.etl.application.model.result.Page;
 import com.kbi.etl.application.model.result.Secret;
 import com.kbi.etl.application.port.in.ChangeSourceUseCase;
@@ -12,6 +13,7 @@ import com.kbi.etl.application.port.in.CheckCredentialUseCase;
 import com.kbi.etl.application.port.in.ListSourcesUseCase;
 import com.kbi.etl.application.port.in.ReadSourceUseCase;
 import com.kbi.etl.application.port.in.RegisterSourceUseCase;
+import com.kbi.etl.application.port.out.TopicContract;
 import com.kbi.etl.application.service.ports.AuditPorts;
 import com.kbi.etl.application.service.ports.SourcePorts;
 import com.kbi.etl.domain.exception.ConflictException;
@@ -20,6 +22,7 @@ import com.kbi.etl.domain.exception.ResourceNotFoundException;
 import com.kbi.etl.domain.model.AllowedHosts;
 import com.kbi.etl.domain.model.AuditAction;
 import com.kbi.etl.domain.model.AuditEvent;
+import com.kbi.etl.domain.model.EventSettings;
 import com.kbi.etl.domain.model.ExtractionSettings;
 import com.kbi.etl.domain.model.Role;
 import com.kbi.etl.domain.model.SecretReference;
@@ -39,12 +42,15 @@ public final class SourceService
 
   private final SourcePorts ports;
   private final SourceEndpoints endpoints;
+  private final TopicContract topics;
   private final AuditTrail audit;
 
   /** Keeps sources whose hosts are allowed. */
-  public SourceService(SourcePorts ports, AllowedHosts allowed, AuditPorts audit) {
+  public SourceService(
+      SourcePorts ports, AllowedHosts allowed, TopicContract topics, AuditPorts audit) {
     this.ports = ports;
     this.endpoints = new SourceEndpoints(allowed, ports.hosts());
+    this.topics = topics;
     this.audit = new AuditTrail(audit);
   }
 
@@ -122,6 +128,13 @@ public final class SourceService
     endpoints.check(definition.endpoint());
     if (ExtractionSettings.covers(definition.type())) {
       endpoints.check(ExtractionSettings.of(definition).access().endpoint());
+    }
+    if (EventSettings.covers(definition.type())) {
+      EventSettings.of(definition);
+      String topic = EventTopic.raw(definition.dataset());
+      if (!topics.has(topic)) {
+        throw new InvalidSourceException("The contract has no topic " + topic);
+      }
     }
     String schedule = definition.schedule();
     if (schedule != null && !ports.calendar().isValid(schedule)) {

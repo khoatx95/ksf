@@ -6,7 +6,8 @@ places in Vault and the audit trail
 ([PRD-015](../../docs/prd/PRD-015-etl-foundation-and-source-registry.md)), and runs jobs on schedules,
 after other jobs and on request ([PRD-016](../../docs/prd/PRD-016-etl-orchestrator.md)). The
 extractor reads REST and GraphQL sources into the lake
-([PRD-017](../../docs/prd/PRD-017-etl-batch-extraction.md)). Later milestones add modules.
+([PRD-017](../../docs/prd/PRD-017-etl-batch-extraction.md)), and events that senders push are kept in
+Kafka ([PRD-018](../../docs/prd/PRD-018-etl-event-ingestion.md)). Later milestones add modules.
 
 The service is one build and one image; each container turns its own modules on with feature flags
 ([DEC-032](../../knowledge/decisions/DEC-032-etl-platform.md) Q1). The choices that the PRDs leave
@@ -19,6 +20,7 @@ open are in [DEC-033](../../knowledge/decisions/DEC-033-etl-implementation-choic
 | `source-registry` | The sources, their versions, and the audit trail | [015](../../docs/prd/PRD-015-etl-foundation-and-source-registry.md) |
 | `orchestrator` | Jobs, schedules, runs and cursors, and the workers that run them | [016](../../docs/prd/PRD-016-etl-orchestrator.md) |
 | `batch-extraction` | Reads REST and GraphQL sources into the lake; needs `orchestrator`. On in the container `etl-extractor` | [017](../../docs/prd/PRD-017-etl-batch-extraction.md) |
+| `event-ingestion` | Takes webhooks, clickstream batches and MQTT messages into raw topics. On in the container `etl-ingest` | [018](../../docs/prd/PRD-018-etl-event-ingestion.md) |
 
 ## Layout
 
@@ -30,12 +32,17 @@ Base package `com.kbi.etl`, one Maven module,
 | `domain.model`, `domain.exception` | Sources, jobs, runs and their state machine, cursors, allowed hosts, roles, audit events |
 | `application.port.in`, `application.service` | The use cases, each naming the role it needs; the workers and the runners, one per kind of job |
 | `application.service.extraction` | How a source is read, chunk by chunk |
+| `application.service.events` | Who may send events, and how they are stored; the topics of the contract |
 | `application.port.out`, `application.model` | What the use cases need and exchange |
 | `adapter.in.scheduling` | The planner's timer, the lease heartbeat and the worker threads |
+| `adapter.in.messaging` | One session with the broker of each MQTT source |
 | `adapter.in.web` | REST controllers, request and response types, error answers, the request limit |
 | `adapter.out.persistence` | The PostgreSQL stores, in plain SQL, and the lake over the S3 API |
-| `adapter.out.client` | Vault, name lookups and the sources that are pulled |
-| `adapter.out.json`, `.validation` | The documents of an extraction, and the check of records against JSON Schemas |
+| `adapter.out.client` | Vault, name lookups, the sources that are pulled, and the schema registry |
+| `adapter.out.messaging` | The producer of the raw topics, and their creation |
+| `adapter.out.contract` | The topics and schemas of [api/asyncapi.yaml](api/asyncapi.yaml) |
+| `adapter.out.json`, `.validation` | The documents of an extraction, the cutting of batches into events, and the check of records against JSON Schemas |
+| `adapter.out.limit` | The request rate of each sender |
 | `adapter.out.calendar`, `.logging`, `.metrics`, `.tracing` | Cron expressions, audit log lines, business counters, the trace ID |
 | `bootstrap` | Entry point, configuration, security and wiring |
 
@@ -88,9 +95,42 @@ A source needs a **schema** (`PUT /v1/sources/{name}/schema`) before its first r
 | `auth` | `none` | `bearer` (credential field `token`), `header` (`key`, sent as `auth.header`) or `oauth2` (`client_id`, `client_secret`, with `oauth.endpoint` and `oauth.scope`) |
 | `graphql.query` | required for GraphQL | the query; parameters become its variables |
 
+## How events are taken
+
+An event is acknowledged only after all in-sync replicas of Kafka have it. Until then the sender hears
+503 with `Retry-After`, or the MQTT broker keeps the message.
+
+| Source type | How it comes | Fields of the credential in Vault |
+|---|---|---|
+| `WEBHOOK` | `POST /v1/events/webhooks/{source}`, one event, signed as [Standard Webhooks](https://www.standardwebhooks.com) define it; at most 5 minutes old | `signing_key`, in base64, with or without `whsec_` |
+| `CLICKSTREAM` | `POST /v1/events/clickstream/{source}`, a JSON list of 1 to 1000 events, with the header `X-Api-Key` | `key` |
+| `MQTT` | the service subscribes at `mqtts://…` with quality of service 1 | `username`, `password` |
+
+- Each event goes to `etl.raw-<dataset>.v1` with not a character changed. Its key is the value of the
+  source's `orderingKey` (a field name or a JSON pointer), so equal values keep their order; an event
+  without that value has its ID as key. The headers are `source`, `received-at`, `trace-id` and, when the
+  sender gave one, `event-id`.
+- A request body is at most 1 MB. The body is not checked against the schema here, and an event that is sent
+  twice is stored twice: the stream processor does both (PRD-019).
+- [api/asyncapi.yaml](api/asyncapi.yaml) describes every topic: its schema, partitions and retention (3
+  days). The service registers the schemas in the schema registry and then creates the topics. **A new
+  dataset needs a channel there first**; until then its source is refused. CI refuses a change of a schema
+  that breaks readers.
+- Every instance counts the requests of each source: 600 a minute, or its option `rate.per-minute`.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `rate.per-minute` | `600` | the most requests in a minute, up to 60000 |
+| `id.field` | `/id` | where an event has its ID, as a JSON pointer; a webhook uses the header `webhook-id` |
+| `mqtt.topic` | required for MQTT | the topic filter to subscribe to |
+
+The size and rate limits on events hold for each instance. Run one instance of `etl-ingest`: an MQTT broker
+keeps one session for each source.
+
 ## API
 
-Contract: [api/openapi.yaml](api/openapi.yaml).
+Contract: [api/openapi.yaml](api/openapi.yaml). In the local deployment `etl-ingest` answers `/v1/events/…`,
+at `http://127.0.0.1:18121`; `etl` answers the rest.
 
 | Operation | Role |
 |---|---|
@@ -101,6 +141,7 @@ Contract: [api/openapi.yaml](api/openapi.yaml).
 | `GET /v1/jobs`, `GET /v1/jobs/{name}`, `…/cursor`, `…/runs`, `GET /v1/runs/{id}` | reader |
 | `POST /v1/jobs/{name}/runs`, `PUT /v1/jobs/{name}/cursor`, `POST /v1/runs/{id}/stop`, `/restart`, `/abandon` | operator |
 | `PUT /v1/jobs/{name}` | administrator |
+| `POST /v1/events/…` | none: the signature or key of the source |
 
 - Callers present an access token of Keycloak for the audience `etl-api`. Its roles are those of the
   client `etl-api`; an administrator may do what an operator may, and an operator what a reader may.
@@ -129,6 +170,10 @@ Each setting is an environment variable too: `etl.vault.url` is `ETL_VAULT_URL`.
 | `extraction.chunk-size` | `32MB` | the text of a part before compression |
 | `extraction.retry-delay` | `1s` | the pause after the first failed request; it doubles |
 | `extraction.ssl-bundle` | none | a Spring SSL bundle with the certificates to trust in place of the public ones |
+| `ingestion.registry-url` | required with `event-ingestion` | the schema registry |
+| `ingestion.replicas` | `1` | on how many brokers each topic is kept; one of them may be away |
+| `ingestion.topic-interval`, `.subscription-interval` | `30s`, `5s` | how often topics are compared with the contract, and MQTT sources looked for |
+| `ingestion.ssl-bundle` | none | as for `extraction`, for MQTT brokers |
 | `lake.endpoint`, `lake.access-key`, `lake.secret-key` | required with `batch-extraction` | the object storage |
 | `lake.region`, `lake.bucket` | `us-east-1`, `etl-lake` | where in it |
 
@@ -147,6 +192,9 @@ From the repository root:
 python3 scripts/test-deployed.py etl    # the image in a throwaway stack
 python3 scripts/deliver-local.py etl    # build, check, sign and deploy (needs a clean tree)
 ```
+
+`performance/events.js` is the load test of the ingestion; [RUNBOOK.md](RUNBOOK.md#measure-the-ingestion)
+says how to run it. Kafka's address is `SPRING_KAFKA_BOOTSTRAP_SERVERS`.
 
 [RUNBOOK.md](RUNBOOK.md) describes how to run it and recover.
 

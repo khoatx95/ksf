@@ -104,6 +104,12 @@ class SourceApiIT extends ApiTest {
             definition(
                 "type",
                 "\"MQTT\"",
+                "dataset",
+                "\"device-readings\"",
+                "credentialPath",
+                "\"etl/sources/broker\"",
+                "options",
+                "{\"mqtt.topic\":\"plant/+\"}",
                 "schedule",
                 "null",
                 "endpoint",

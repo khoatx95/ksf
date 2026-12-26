@@ -1,0 +1,139 @@
+asyncapi: 3.0.0
+info:
+  title: ETL topics
+  version: 1.0.0
+  description: >-
+    The topics of the data platform. The service reads this document at startup: it registers each
+    schema in the schema registry and creates the topic with the settings below (PRD-018 FR-006).
+    A dataset that receives events needs a raw topic here before its source can be registered.
+    Raw topics carry events exactly as they were received, so a schema says what senders promise;
+    the stream processor checks it (PRD-019).
+defaultContentType: application/json
+channels:
+  rawWebClicks:
+    address: etl.raw-web-clicks.v1
+    description: Synthetic clickstream events of a website, for learning (DEC-032 Q7).
+    messages:
+      RawWebClick: {$ref: '#/components/messages/RawWebClick'}
+    bindings: &raw-topic
+      kafka:
+        partitions: 3
+        topicConfiguration:
+          # 3 days (PRD-018 NFR-003).
+          retention.ms: 259200000
+          # An event of 1 MB with its key and headers.
+          max.message.bytes: 2097152
+        bindingVersion: 0.5.0
+  rawOrders:
+    address: etl.raw-orders.v1
+    description: Synthetic order events that a shop sends as webhooks (DEC-032 Q7).
+    messages:
+      RawOrder: {$ref: '#/components/messages/RawOrder'}
+    bindings: *raw-topic
+  rawDeviceReadings:
+    address: etl.raw-device-readings.v1
+    description: Synthetic readings of devices that arrive over MQTT (DEC-032 Q7).
+    messages:
+      RawDeviceReading: {$ref: '#/components/messages/RawDeviceReading'}
+    bindings: *raw-topic
+operations:
+  sendRawWebClicks:
+    action: send
+    description: Stores clickstream events once their sender is known.
+    channel: {$ref: '#/channels/rawWebClicks'}
+    messages: [{$ref: '#/channels/rawWebClicks/messages/RawWebClick'}]
+  sendRawOrders:
+    action: send
+    description: Stores webhook events once their signature is verified.
+    channel: {$ref: '#/channels/rawOrders'}
+    messages: [{$ref: '#/channels/rawOrders/messages/RawOrder'}]
+  sendRawDeviceReadings:
+    action: send
+    description: Stores MQTT messages before they are acknowledged.
+    channel: {$ref: '#/channels/rawDeviceReadings'}
+    messages: [{$ref: '#/channels/rawDeviceReadings/messages/RawDeviceReading'}]
+components:
+  messages:
+    RawWebClick:
+      name: com.kbi.etl.raw-web-clicks.v1
+      title: Click on a website
+      contentType: application/json
+      headers: {$ref: '#/components/schemas/RawHeaders'}
+      payload: {$ref: '#/components/schemas/WebClick'}
+      examples:
+        - payload:
+            id: 0f7c1a52-7f0e-4f3f-9b0f-5a7a3f3f1c11
+            sessionId: s-1042
+            action: view
+            page: /pricing
+            occurredAt: '2026-12-26T09:30:00Z'
+    RawOrder:
+      name: com.kbi.etl.raw-orders.v1
+      title: Change of an order
+      contentType: application/json
+      headers: {$ref: '#/components/schemas/RawHeaders'}
+      payload: {$ref: '#/components/schemas/Order'}
+      examples:
+        - payload:
+            orderId: o-7731
+            status: PAID
+            amountCents: 129900
+            currency: EUR
+            occurredAt: '2026-12-26T09:30:00Z'
+    RawDeviceReading:
+      name: com.kbi.etl.raw-device-readings.v1
+      title: Reading of a device
+      contentType: application/json
+      headers: {$ref: '#/components/schemas/RawHeaders'}
+      payload: {$ref: '#/components/schemas/DeviceReading'}
+      examples:
+        - payload:
+            id: r-90211
+            deviceId: pump-7
+            metric: temperature
+            value: 71.4
+            unit: Cel
+            occurredAt: '2026-12-26T09:30:00Z'
+  schemas:
+    RawHeaders:
+      type: object
+      description: >-
+        What the service knows about an event besides its body. The record key is the value of the
+        source's ordering key, so events that share it stay in order. Without one it is the event's ID.
+      required: [source, received-at, trace-id]
+      properties:
+        source: {type: string, description: Name of the registered source.}
+        received-at: {type: string, format: date-time, description: When the service received the event.}
+        trace-id: {type: string, description: W3C trace ID of the request that brought the event.}
+        event-id:
+          type: string
+          description: ID that the sender gave the event; absent when it gave none.
+        traceparent: {type: string, description: W3C trace context.}
+    WebClick:
+      type: object
+      required: [id, sessionId, action, page, occurredAt]
+      properties:
+        id: {type: string, minLength: 1, maxLength: 256, description: Unique for the sender.}
+        sessionId: {type: string, minLength: 1, maxLength: 256, description: Visit that the click belongs to.}
+        action: {type: string, enum: [view, click, submit], description: What the visitor did.}
+        page: {type: string, minLength: 1, maxLength: 2000, description: Path of the page.}
+        occurredAt: {type: string, format: date-time, description: When it happened.}
+    Order:
+      type: object
+      required: [orderId, status, amountCents, currency, occurredAt]
+      properties:
+        orderId: {type: string, minLength: 1, maxLength: 256, description: The order that changed.}
+        status: {type: string, enum: [PLACED, PAID, SHIPPED, CANCELLED], description: Its new status.}
+        amountCents: {type: integer, minimum: 0, description: Total in the smallest unit of the currency.}
+        currency: {type: string, minLength: 3, maxLength: 3, description: ISO 4217 code.}
+        occurredAt: {type: string, format: date-time, description: When it happened.}
+    DeviceReading:
+      type: object
+      required: [id, deviceId, metric, value, occurredAt]
+      properties:
+        id: {type: string, minLength: 1, maxLength: 256, description: Unique for the sender.}
+        deviceId: {type: string, minLength: 1, maxLength: 256, description: Device that measured.}
+        metric: {type: string, minLength: 1, maxLength: 100, description: What was measured.}
+        value: {type: number, description: Measured value.}
+        unit: {type: string, maxLength: 20, description: UCUM code of the unit.}
+        occurredAt: {type: string, format: date-time, description: When it was measured.}

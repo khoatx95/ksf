@@ -2,6 +2,7 @@ package com.kbi.etl.bootstrap;
 
 import com.kbi.etl.adapter.in.web.error.ApiExceptionHandler;
 import com.kbi.etl.adapter.in.web.error.DomainExceptionHandler;
+import com.kbi.etl.adapter.in.web.error.EventExceptionHandler;
 import com.kbi.etl.adapter.in.web.error.NullCharacterAdvice;
 import com.kbi.etl.adapter.in.web.error.ProblemWriter;
 import com.kbi.etl.adapter.in.web.filter.RequestSizeLimitFilter;
@@ -17,6 +18,9 @@ class WebConfig {
   /** No request of the management API comes near this size. */
   private static final int MAX_REQUEST_BYTES = 128 * 1024;
 
+  /** One webhook or batch of events (PRD-018 NFR-003). */
+  private static final int MAX_EVENT_BYTES = 1024 * 1024;
+
   @Bean
   ApiExceptionHandler apiExceptionHandler() {
     return new ApiExceptionHandler();
@@ -25,6 +29,11 @@ class WebConfig {
   @Bean
   DomainExceptionHandler domainExceptionHandler() {
     return new DomainExceptionHandler();
+  }
+
+  @Bean
+  EventExceptionHandler eventExceptionHandler() {
+    return new EventExceptionHandler();
   }
 
   @Bean
@@ -41,6 +50,11 @@ class WebConfig {
   @Bean
   FilterRegistrationBean<RequestSizeLimitFilter> requestSizeLimit(ProblemWriter writer) {
     return new FilterRegistrationBean<>(
-        new RequestSizeLimitFilter(request -> MAX_REQUEST_BYTES, writer));
+        new RequestSizeLimitFilter(
+            request ->
+                request.getRequestURI().startsWith("/v1/events/")
+                    ? MAX_EVENT_BYTES
+                    : MAX_REQUEST_BYTES,
+            writer));
   }
 }

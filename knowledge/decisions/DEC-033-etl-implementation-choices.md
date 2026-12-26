@@ -85,6 +85,30 @@ Measured for NFR-001 on 2026-12-26: 1 million records of 1 KB from a stub over H
 partition. The test suite repeats it with 20,000 records. On the same day the deployed container was killed while
 it read 200,000 records from a stub: another took the run over after the lease and stored every record once.
 
+### PRD-018: event ingestion
+
+| ID | Choice | Alternatives |
+|---|---|---|
+| 018-1 | A third container `etl-ingest` takes the events, on a port of its own; `etl` keeps the registry. **Both ports are open to this machine only**, so a real sender needs a hosted environment first | Events at the container `etl`, which then needs Kafka |
+| 018-2 | Webhooks are signed as the open specification Standard Webhooks defines it (HMAC-SHA256 over ID, time and body), because no first sender is chosen. A sender with another scheme needs an adapter | A scheme of our own; that of one provider |
+| 018-3 | The contract `api/asyncapi.yaml` in Git is the only source of topics and schemas. CI compares it with the version before, by [DEC-011](DEC-011-event-payload-checks.md) Q2; the service registers it in Apicurio and creates the topics. **A dataset of events therefore needs a release first**, and a source without a topic is refused | Registering schemas with the API, where no CI check sees them |
+| 018-4 | The registry itself checks no compatibility: its rule disagrees with ours on additional fields, and two judges could block a start | Its `FORWARD` rule as a second check |
+| 018-5 | Apicurio keeps its data in Kafka and has no sign-in, as Kafka has none ([DEC-010](DEC-010-sfpm-done-by-events.md) Q5): both are on the network `events` only | A database of its own |
+| 018-6 | One client key per source. An own source for each client gives each its own rate, owner and switch | Several keys for one source |
+| 018-7 | Only requests of a sender that proved who it is count toward its rate, so nobody else can use it up. The rate is counted per instance and starts anew each minute from the first request: at a turn of the minute up to twice the rate can pass | A limit per network address as well |
+| 018-8 | An event that is no valid JSON is stored too, without a key; the processor sets it aside (PRD-019). MQTT messages that are not UTF-8 or above 1 MB can never be stored: they are counted, logged and acknowledged | Leaving them with the broker, where they block all later ones |
+| 018-9 | After a message could not be stored, the MQTT session takes nothing more and is opened again, so the broker sends everything in order. One message at a time is stored | Storing in parallel, which loses the order |
+| 018-10 | If one event of a batch is not confirmed, the whole batch is answered 503. The part that was stored is stored again when it is repeated | A Kafka transaction for each batch, which costs about a request more |
+| 018-11 | With one broker, "all in-sync replicas" is one copy: a lost disk loses events. `etl.ingestion.replicas` sets more where there are more brokers | Three brokers on this machine |
+| 018-12 | An event without the value of its ordering key gets its ID as key, so that repetitions meet in one partition, where the processor can drop them | No key, as the PRD does not say |
+| 018-13 | Two libraries that Kafka's client brings, lz4-java and snappy-java, are pinned to newer versions, because its own have known vulnerabilities of level HIGH | Waiting for the next release of Kafka |
+| 018-14 | The first datasets are synthetic: `orders` (webhook), `web-clicks` and `device-readings` (MQTT) | Waiting for real senders (DEC-032 Q7) |
+
+Measured for NFR-001 on 2026-12-26 with the deployed container (2 CPUs), one broker and k6 on one machine: 500
+requests per second for 60 seconds, 95% within 21 ms, none refused. With 1 CPU a container that just started missed
+the objective for its first two minutes. AC-006 was tried on the contract itself: `check-api.sh` refuses the
+removal of a required field of `orders` and accepts a new optional one.
+
 ## Trade-offs
 
 Going on without asking finishes the milestones sooner; a choice the owner rejects later has to be

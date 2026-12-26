@@ -25,6 +25,27 @@ spring:
       pool:
         # Planning and heartbeats never wait for each other.
         size: 2
+  kafka:
+    # Where the brokers are: SPRING_KAFKA_BOOTSTRAP_SERVERS.
+    template:
+      observation-enabled: true
+    admin:
+      operation-timeout: 10s
+      properties:
+        # Asks the known brokers again; the default starts over without a pause while all are away.
+        metadata.recovery.strategy: none
+    producer:
+      # An event is acknowledged only after all in-sync replicas have it (PRD-018 FR-004).
+      acks: all
+      properties:
+        enable.idempotence: true
+        # A sender hears 503 within these times when Kafka does not answer.
+        max.block.ms: 2000
+        request.timeout.ms: 2000
+        delivery.timeout.ms: 5000
+        linger.ms: 2
+        # An event of 1 MB with its key and headers.
+        max.request.size: 2097152
   lifecycle:
     timeout-per-shutdown-phase: 20s
 
@@ -64,6 +85,9 @@ management:
         enabled: false
 
 logging:
+  level:
+    # Kafka's clients report each connection and their whole configuration at INFO.
+    org.apache.kafka: warn
   structured:
     format:
       console: ecs
@@ -73,6 +97,7 @@ etl:
     source-registry: false
     orchestrator: false
     batch-extraction: false
+    event-ingestion: false
   sources:
     # The hosts that sources may use (PRD-015 FR-005): ETL_SOURCES_ALLOWED_HOSTS, a comma-separated
     # list of names or *.example.com. An exact name may lead to a private address; a wildcard not.
@@ -96,6 +121,14 @@ etl:
     # The pause after the first failed request; it doubles.
     retry-delay: 1s
     # A Spring SSL bundle, for sources whose certificates no public authority signed.
+    ssl-bundle: ""
+  ingestion:
+    # ETL_INGESTION_REGISTRY_URL names the schema registry.
+    # On how many brokers each topic is kept; with 3, one may be away (min.insync.replicas is 2).
+    replicas: 1
+    topic-interval: 30s
+    subscription-interval: 5s
+    # A Spring SSL bundle, for MQTT brokers whose certificates no public authority signed.
     ssl-bundle: ""
   lake:
     # ETL_LAKE_ENDPOINT, _ACCESS_KEY and _SECRET_KEY name the object storage.

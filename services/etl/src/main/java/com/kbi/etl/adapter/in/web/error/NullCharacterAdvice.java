@@ -27,7 +27,8 @@ public class NullCharacterAdvice extends RequestBodyAdviceAdapter {
   @Override
   public boolean supports(
       MethodParameter parameter, Type target, Class<? extends HttpMessageConverter<?>> converter) {
-    return true;
+    // Events are kept as they are, and not in PostgreSQL.
+    return target != byte[].class;
   }
 
   @Override

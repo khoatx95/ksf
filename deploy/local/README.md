@@ -66,6 +66,8 @@ written to a file or put on a command line.
 | sandbox-mirror | only the runner and the sandboxes | The [library mirror](../sandbox/mirror/README.md) of the builds, volume `kbi-local_sandbox-mirror-data`, a cache |
 | etl | `http://127.0.0.1:18120` | The data platform ([runbook](../../services/etl/RUNBOOK.md)); database `etl-db`, volumes `kbi-local_etl-db-data` and `-backups`; the throwaway test stack publishes it on `127.0.0.1:28120` |
 | etl-extractor, etl-lake | none | The container of etl that reads sources, and its object storage; volume `kbi-local_etl-lake-data`, not backed up ([DEC-033](../../knowledge/decisions/DEC-033-etl-implementation-choices.md) 017-2) |
+| etl-ingest | `http://127.0.0.1:18121` | The container of etl that takes events (`/v1/events/…`); the throwaway test stack publishes it on `127.0.0.1:28121` |
+| Schema registry | none | Apicurio Registry 3.4 with the schemas of etl's topics, on the `events` network; it keeps them in Kafka |
 | Vault | only etl | HashiCorp Vault with the credentials of etl's sources, image built from `vault/`; volume `kbi-local_vault-data`, which also holds its unseal key; not backed up ([DEC-033](../../knowledge/decisions/DEC-033-etl-implementation-choices.md) 015-3) |
 | Keycloak | `http://127.0.0.1:18180` | Single sign-on of factory and etl ([DEC-016](../../knowledge/decisions/DEC-016-factory-identity.md)), image built from `keycloak/`; database `keycloak-db`, volume `kbi-local_keycloak-db-data`, not backed up by delivery; the throwaway test stack publishes it on `127.0.0.1:28180` |
 | Mailpit | `http://127.0.0.1:18025` | The SMTP server of the stack (`mailpit:1025`): keeps the newest 500 mails in memory, nothing leaves the machine. The throwaway test stack publishes it on `127.0.0.1:28025` |

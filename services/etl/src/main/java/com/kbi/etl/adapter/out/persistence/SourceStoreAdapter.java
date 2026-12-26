@@ -148,6 +148,15 @@ public final class SourceStoreAdapter implements SourceStore {
         .list();
   }
 
+  @Override
+  public List<Source> enabled(SourceType type) {
+    return jdbc.sql(
+            CURRENT + " where v.source_type = :type and v.is_enabled order by s.source_name")
+        .param("type", type.name())
+        .query((row, number) -> source(row))
+        .list();
+  }
+
   private Source source(ResultSet row) throws SQLException {
     String endpoint = row.getString("endpoint_uri");
     String credential = row.getString("credential_path");

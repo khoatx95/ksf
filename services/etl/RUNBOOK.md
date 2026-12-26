@@ -8,6 +8,9 @@ For the local deployment on Docker Compose ([deploy/local](../../deploy/local/RE
 |---|---|---|
 | `etl` | `http://127.0.0.1:18120` | none of its own |
 | `etl-extractor` | no published port | none of its own; the same image as `etl` |
+| `etl-ingest` | `http://127.0.0.1:18121`, only `/v1/events/…` | none of its own; the same image as `etl` |
+| `kafka` | `127.0.0.1:19094` | volume `kbi-local_kafka-data`: the events of the last 3 days |
+| `apicurio` (Apicurio Registry) | only containers on the network `events` reach it | in Kafka, topic `kafkasql-journal` |
 | `etl-lake` (SeaweedFS) | only `etl-extractor` reaches it | volume `kbi-local_etl-lake-data` |
 | `etl-db` (PostgreSQL with pgvector) | only the containers of etl reach it | volume `kbi-local_etl-db-data` |
 | `vault` (HashiCorp Vault) | only the containers of etl reach it | volume `kbi-local_vault-data`, with its unseal key |
@@ -17,9 +20,11 @@ For the local deployment on Docker Compose ([deploy/local](../../deploy/local/RE
 
 ```sh
 python3 scripts/deliver-local.py etl                                 # deploy the committed version
-docker compose -f deploy/local/compose.yaml stop etl-extractor etl etl-lake vault           # stop, keeping the data
+docker compose -f deploy/local/compose.yaml stop etl-ingest etl-extractor etl \
+  apicurio kafka etl-lake vault                               # stop, keeping the data
 docker start kbi-local-etl-db-1 kbi-local-vault-1 kbi-local-keycloak-1 \
-  kbi-local-etl-lake-1 kbi-local-etl-1 kbi-local-etl-extractor-1     # start again
+  kbi-local-etl-lake-1 kbi-local-kafka-1 kbi-local-apicurio-1 \
+  kbi-local-etl-1 kbi-local-etl-extractor-1 kbi-local-etl-ingest-1   # start again
 ```
 
 To change a setting of the deployed version, follow
@@ -95,6 +100,56 @@ public repository, without the people in them. Any public repository works; DEC-
 
    `"user": false` refuses a record that still names its author.
 
+### Take the events of a sender
+
+1. The dataset needs a topic in [api/asyncapi.yaml](api/asyncapi.yaml): add a channel, a message and a
+   schema, and deliver. The synthetic datasets `orders`, `web-clicks` and `device-readings` have one.
+2. Store the credential, as above. A signing key for webhooks and a key for clickstream:
+
+   ```sh
+   docker exec -it kbi-local-vault-1 sh -c 'export VAULT_ADDR=http://127.0.0.1:8200
+     VAULT_TOKEN=$(sed -n "s/^Initial Root Token: //p" /vault/file/keys); export VAULT_TOKEN
+     head -c 24 /dev/urandom | base64 | tr -d "\n" | vault kv put secret/etl/sources/shop signing_key=-
+     vault kv get -field=signing_key secret/etl/sources/shop'
+   ```
+
+   Give the value to the sender over a safe way. For an MQTT broker store `username` and `password`, and add
+   its host to the allowed hosts.
+3. `POST /v1/sources`, for example
+
+   ```json
+   {"name": "shop", "definition": {"type": "WEBHOOK", "dataset": "orders", "owner": "data",
+     "classification": "CONFIDENTIAL", "enabled": true, "orderingKey": "orderId",
+     "credentialPath": "etl/sources/shop"}}
+   ```
+
+A sender on another machine cannot reach `127.0.0.1:18121`: that needs a hosted environment or a proxy with
+TLS in front, which this deployment has not.
+
+**Rotate a key:** store the new value, then give it to the sender. The old one stops to work within 60
+seconds, and what the sender signs with it until then is refused with 401.
+
+**Stop a sender:** change the source to `"enabled": false`; it is refused within 5 seconds.
+
+### Read a topic
+
+```sh
+docker exec kbi-local-kafka-1 /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 \
+  --topic etl.raw-orders.v1 --from-beginning --timeout-ms 5000 --property print.key=true \
+  --property print.headers=true
+```
+
+### Measure the ingestion
+
+With a clickstream source `load` that has the option `rate.per-minute` `60000`:
+
+```sh
+BASE_URL=http://127.0.0.1:18121 SOURCE=load API_KEY=… ./scripts/check-performance.sh services
+```
+
+It fills the topic with synthetic events, so use the throwaway stack (`scripts/test-deployed.py etl --keep`,
+port `28121`).
+
 ### Look into the lake
 
 ```sh
@@ -122,6 +177,7 @@ count: without it the registry works, and only reading credentials fails.
 ```sh
 docker logs kbi-local-etl-1
 docker logs kbi-local-etl-extractor-1
+docker logs kbi-local-etl-ingest-1
 ```
 
 | Metric | Meaning |
@@ -130,9 +186,11 @@ docker logs kbi-local-etl-extractor-1
 | `kbi_etl_runs_started_total`, `kbi_etl_runs_failed_total` | runs that a worker took and runs that used up their attempts, per `job_kind` |
 | `kbi_etl_runs_start_delay_milliseconds` | how long after its scheduled time a run started; the objective is 60 seconds |
 | `kbi_etl_extractions_records_total`, `kbi_etl_extractions_rejected_total` | records stored and refused by finished runs, per `source_name` |
+| `kbi_etl_events_received_total` | events stored in raw topics, per `source_name` |
+| `kbi_etl_events_rejected_total` | refused requests and messages, per `reason`: `unauthenticated`, `rate_limited`, `invalid`, `too_large` (MQTT only; HTTP answers 413 before the counter) and `unavailable` |
 
 Security events are log lines with `security.event`: `authentication_failed`, `authorization_denied`,
-`endpoint_refused`. The alerts `EtlAvailability` and `EtlLatency` come from [slo.yaml](slo.yaml).
+`endpoint_refused`, `sender_refused`, `rate_limited`. The alerts `EtlAvailability` and `EtlLatency` come from [slo.yaml](slo.yaml).
 
 ## Common failures
 
@@ -151,6 +209,12 @@ Security events are log lines with `security.event`: `authentication_failed`, `a
 | `The source allows no request for over 10 minutes` | The limit of the source is used up. Restart the run later, or lower `rate.per-minute`. |
 | Many rejected records | The source changed its records. Compare the `violations` in the rejected part, register a new schema and run a backfill. |
 | `The lake does not take or give data` | `docker logs kbi-local-etl-lake-1`; restart the run once it is healthy. |
+| A sender gets 401 | The answer never says why: the source is unknown, disabled or of another type, its credential is missing or different, or the sender's clock is more than 5 minutes off. |
+| A sender gets 429 | It sends more than the source's `rate.per-minute`. |
+| `EVENTS_NOT_STORED` | The log says what is away: Kafka (`docker logs kbi-local-kafka-1`) or Vault. Senders repeat; nothing that was answered 202 is lost. After failures the service waits 4 seconds before it asks Kafka again. |
+| `The topics cannot be prepared` | The schema registry or Kafka is away. It is tried again every 30 seconds; existing topics keep working. |
+| `a broker cannot be reached` or `a source cannot be subscribed to` | The MQTT broker refuses the credential, its certificate is not trusted, or its host is not allowed. It is tried again every 5 seconds; the broker keeps up to 3 days of messages if it is set up to. |
+| `The contract has no topic` | Add the dataset to `api/asyncapi.yaml` and deliver. |
 | `CREDENTIAL_UNAVAILABLE`, `The credential cannot be read from Vault` | Vault does not answer or refuses the AppRole: `docker logs kbi-local-vault-1`. After 5 failures the service waits 30 seconds before it asks again. |
 | `vault` stays unhealthy | It could not open its storage. Its log says why; the unseal key is in the volume. |
 
@@ -165,12 +229,16 @@ registry.
 **The lake is not backed up either.** If its volume is lost, reset the cursor of each `extract-…` job to
 the beginning (`PUT /v1/jobs/{name}/cursor` with `{}`) and run it: the source is read again as it is now.
 
+**Kafka is not backed up.** If its volume is lost, the events of the last 3 days that nobody has read yet are
+lost. The service creates the topics and registers the schemas again by itself.
+
 ## Rollback
 
 Delivery rolls back by itself when the new version is unhealthy. To turn a module off without a
 rollback, set its flag, such as `ETL_FEATURES_SOURCE_REGISTRY=false`. Migrations only add, so the
 previous version works with the newer schema. With `ETL_FEATURES_BATCH_EXTRACTION=false` the runs of
-sources wait in the queue; files in the lake and cursors stay.
+sources wait in the queue; files in the lake and cursors stay. With `ETL_FEATURES_EVENT_INGESTION=false`
+senders get 401 or 404 and nothing is stored; events in Kafka stay until their retention ends.
 
 ## Secrets and keys
 

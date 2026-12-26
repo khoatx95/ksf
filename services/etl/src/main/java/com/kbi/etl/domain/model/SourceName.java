@@ -11,8 +11,13 @@ public record SourceName(String value) {
 
   /** Refuses a name that a topic or a path could not carry. */
   public SourceName {
-    if (value.length() > MAX_LENGTH || !SHAPE.matcher(value).matches()) {
+    if (!isValid(value)) {
       throw new InvalidSourceException("A source name is lowercase words joined by hyphens");
     }
+  }
+
+  /** Whether the text could be the name of a source. */
+  public static boolean isValid(String value) {
+    return value.length() <= MAX_LENGTH && SHAPE.matcher(value).matches();
   }
 }

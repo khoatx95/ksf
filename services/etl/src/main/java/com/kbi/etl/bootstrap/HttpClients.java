@@ -64,6 +64,11 @@ public final class HttpClients {
 
   /** Opens after half of the last 10 calls failed, and tries again after 30 seconds. */
   public static CircuitBreaker breaker(String name) {
+    return breaker(name, Duration.ofSeconds(30));
+  }
+
+  /** Opens after half of the last 10 calls failed, and tries again after the pause. */
+  public static CircuitBreaker breaker(String name, Duration pause) {
     return CircuitBreaker.of(
         name,
         CircuitBreakerConfig.custom()
@@ -72,7 +77,7 @@ public final class HttpClients {
             .failureRateThreshold(50)
             // The other system works; what was asked for is not there.
             .ignoreExceptions(SecretMissingException.class)
-            .waitDurationInOpenState(Duration.ofSeconds(30))
+            .waitDurationInOpenState(pause)
             .permittedNumberOfCallsInHalfOpenState(1)
             .build());
   }
