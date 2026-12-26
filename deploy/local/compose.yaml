@@ -454,6 +454,7 @@ services:
       ETL_SECURITY_JWK_SET_URI: http://keycloak:8080/realms/factory/protocol/openid-connect/certs
       ETL_SECURITY_AUDIENCE: etl-api
       ETL_FEATURES_SOURCE_REGISTRY: ${ETL_FEATURES_SOURCE_REGISTRY:-false}
+      ETL_FEATURES_ORCHESTRATOR: ${ETL_FEATURES_ORCHESTRATOR:-false}
       # The hosts that sources may use (PRD-015 FR-005), separated by commas.
       ETL_SOURCES_ALLOWED_HOSTS: ${ETL_SOURCES_ALLOWED_HOSTS:-api.github.com}
       ETL_VAULT_URL: http://vault:8200

@@ -52,6 +52,20 @@ Each entry gives the choice and what else was possible.
 | 015-9 | The settings that only one module needs (pagination, masking) are the source's `options`: up to 40 names with text values. A name that sounds like a credential is refused | A column per setting; free JSON |
 | 015-10 | The database image is PostgreSQL 17 with pgvector from the start, because changing the image under existing data later changes its operating system and text ordering | `postgres:17-alpine` until PRD-029 |
 
+### PRD-016: batch orchestrator
+
+| ID | Choice | Alternatives |
+|---|---|---|
+| 016-1 | The orchestrator is the service's own: runs, leases and schedules in its PostgreSQL tables, as `factory` runs its steps, with Spring's cron parser. **[DEC-032](DEC-032-etl-platform.md) Q5 allowed the tables of Quartz and Spring Batch; neither library is used, so that exception is unused.** The rules of the PRD (one live run per source, one catch-up run, declared states, take-over within 2 minutes, runs waiting for each other) would have needed own tables beside those of the libraries | Quartz for schedules and Spring Batch for steps, as the architecture picture shows |
+| 016-2 | A run consists of numbered steps. A step may run twice after a crash, so its output must be the same both times; its result is stored once, by the worker that holds the lease | One transaction over the output and the state, which object storage and Kafka cannot join |
+| 016-3 | The lease lasts 60 seconds and is renewed every 15. A stopping container hands its runs back without using up an attempt; a silent worker uses up one, so a step that kills its workers ends after 3 | Waiting for the lease at every deployment |
+| 016-4 | A run keeps the version of the source or job that it began with | Using changes in the middle of a run |
+| 016-5 | A job that waits for others starts when the latest run of each has completed and it has not read that run yet. While the latest run of one is queued, running, failed or stopped, it waits | Reading the last completed run although a newer one failed |
+| 016-6 | A failed run cannot be restarted once the job ran again, because it could move the cursor back. Backfills can | Allowing it and comparing cursors, which only each source's module understands |
+| 016-7 | A disabled job misses its times; when it is enabled again it starts at the next one. After an outage each job gets one run | A catch-up run after enabling |
+| 016-8 | The job kind `PROBE` does nothing but take steps. It lets operators and the tests of the deployed image check the orchestrator without a source | Testing only with real sources |
+| 016-9 | All modules still run in one container; further containers come when a module needs one, from PRD-017 on | A separate orchestrator container now |
+
 ## Trade-offs
 
 Going on without asking finishes the milestones sooner; a choice the owner rejects later has to be

@@ -151,7 +151,7 @@ SERVICES = {
         "secrets": {"ETL_DB_PASSWORD": "password", "ETL_DB_RUNTIME_PASSWORD": "password",
                     # How the service signs in to Vault, which holds the credentials of the sources.
                     "ETL_VAULT_SECRET_ID": "password"},
-        "settings": {"ETL_FEATURES_SOURCE_REGISTRY": "true"},
+        "settings": {"ETL_FEATURES_SOURCE_REGISTRY": "true", "ETL_FEATURES_ORCHESTRATOR": "true"},
         "sbom": "/app/META-INF/sbom/application.cdx.json",
         "health": "http://127.0.0.1:18120/actuator/health",
         "smoke": ["http://127.0.0.1:18120/actuator/health/readiness"],

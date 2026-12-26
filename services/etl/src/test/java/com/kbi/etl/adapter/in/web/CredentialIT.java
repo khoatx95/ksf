@@ -86,10 +86,15 @@ class CredentialIT extends ApiTest {
     String absent = registered("orders", "credentialPath", "\"etl/sources/absent\"");
     MvcResult missing =
         getPath(operator(), "/v1/sources/" + absent + "/credential")
-            .andExpect(status().isServiceUnavailable())
-            .andExpect(jsonPath("$.code").value("CREDENTIAL_UNAVAILABLE"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.code").value("CREDENTIAL_MISSING"))
             .andReturn();
     assertThat(Contract.violations(missing)).isEmpty();
+    // Many missing credentials do not keep the others from being read.
+    for (int i = 0; i < 10; i++) {
+      getPath(operator(), "/v1/sources/" + absent + "/credential")
+          .andExpect(jsonPath("$.code").value("CREDENTIAL_MISSING"));
+    }
     getPath(operator(), "/v1/sources/" + registered("orders") + "/credential")
         .andExpect(status().isNotFound());
     getPath(reader(), "/v1/sources/" + absent + "/credential").andExpect(status().isForbidden());

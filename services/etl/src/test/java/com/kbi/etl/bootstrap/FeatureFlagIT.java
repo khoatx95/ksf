@@ -41,7 +41,7 @@ class FeatureFlagIT {
   @Tag("CFG-006")
   @Tag("CFG-007")
   void hasNoModuleButKeepsSecurityAndHealth() throws Exception {
-    absent("/v1/sources", "/v1/audit-events");
+    absent("/v1/sources", "/v1/audit-events", "/v1/jobs", "/v1/runs/1");
     mvc.perform(
             org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
                 "/actuator/health"))

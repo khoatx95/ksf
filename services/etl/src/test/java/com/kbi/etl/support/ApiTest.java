@@ -31,6 +31,10 @@ import tools.jackson.databind.json.JsonMapper;
     classes = EtlApplication.class,
     properties = {
       "etl.features.source-registry=true",
+      "etl.features.orchestrator=true",
+      "etl.orchestrator.plan-interval=200ms",
+      "etl.orchestrator.poll-interval=50ms",
+      "etl.orchestrator.retry-delay=10ms",
       "etl.vault.refresh-after=1s",
       "etl.sources.allowed-hosts=api.example.com,*.example.org,*.localhost,mqtt.internal"
     })

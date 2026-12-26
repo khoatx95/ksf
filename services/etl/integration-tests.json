@@ -18,6 +18,7 @@
     "rbac",
     "relational-database",
     "rest-api",
+    "scheduled-job",
     "security"
   ],
   "notApplicable": {
@@ -35,8 +36,7 @@
     "AUTHZ-03": "Sources belong to the organization, not to a person; the role alone decides",
     "AUTHZ-05": "No method-level annotations; the use cases check the role, tested through every endpoint",
     "CFG-005": "No profile-specific beans (DEC-013 K11 Q13c)",
-    "CON-005": "No pessimistic lock; a change is a compare-and-set on the version",
-    "CON-008": "No explicit lock whose contention could time out",
+    "CON-008": "No lock is waited for: workers skip a locked run, and every other change is a compare-and-set",
     "DB-004": "Nothing is deleted: a source is disabled in a new version",
     "DB-008": "Rows are mapped without JPA relationships",
     "INPUT-07": "The service runs no operating system command",
@@ -50,7 +50,6 @@
     "RES-004": "A call to another service is not retried automatically",
     "RES-007": "No bulkhead: the only call to another service reads a cached credential",
     "RES-009": "No fallback is configured",
-    "RESOURCE-004": "No worker pool whose capacity bounds work",
     "TX-004": "Only the default REQUIRED propagation (DEC-013 K11 Q5) and no nested transaction",
     "TX-005": "The default READ COMMITTED isolation; no operation specifies another",
     "TX-007": "No transaction timeout is configured"

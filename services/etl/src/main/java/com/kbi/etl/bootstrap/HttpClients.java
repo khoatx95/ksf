@@ -1,5 +1,6 @@
 package com.kbi.etl.bootstrap;
 
+import com.kbi.etl.domain.exception.SecretMissingException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.micrometer.observation.ObservationRegistry;
@@ -43,6 +44,8 @@ public final class HttpClients {
             .slidingWindowSize(10)
             .minimumNumberOfCalls(5)
             .failureRateThreshold(50)
+            // The other system works; what was asked for is not there.
+            .ignoreExceptions(SecretMissingException.class)
             .waitDurationInOpenState(Duration.ofSeconds(30))
             .permittedNumberOfCallsInHalfOpenState(1)
             .build());

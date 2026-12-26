@@ -3,9 +3,11 @@ package com.kbi.etl.adapter.in.web.error;
 import com.kbi.etl.domain.exception.ConflictException;
 import com.kbi.etl.domain.exception.EndpointRefusedException;
 import com.kbi.etl.domain.exception.InvalidCursorException;
+import com.kbi.etl.domain.exception.InvalidRequestException;
 import com.kbi.etl.domain.exception.InvalidSourceException;
 import com.kbi.etl.domain.exception.OperationNotPermittedException;
 import com.kbi.etl.domain.exception.ResourceNotFoundException;
+import com.kbi.etl.domain.exception.SecretMissingException;
 import com.kbi.etl.domain.exception.SecretUnavailableException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.security.Principal;
@@ -48,6 +50,11 @@ public class DomainExceptionHandler {
     return Problems.of(HttpStatus.BAD_REQUEST, "INVALID_SOURCE", message(failure));
   }
 
+  @ExceptionHandler(InvalidRequestException.class)
+  ProblemDetail invalidRequest(InvalidRequestException failure) {
+    return Problems.of(HttpStatus.BAD_REQUEST, failure.code(), message(failure));
+  }
+
   @ExceptionHandler(EndpointRefusedException.class)
   ProblemDetail refusedEndpoint(EndpointRefusedException failure, HttpServletRequest request) {
     securityEvent("endpoint_refused", request);
@@ -61,6 +68,9 @@ public class DomainExceptionHandler {
 
   @ExceptionHandler(SecretUnavailableException.class)
   ProblemDetail secretUnavailable(SecretUnavailableException failure) {
+    if (failure instanceof SecretMissingException) {
+      return Problems.of(HttpStatus.NOT_FOUND, "CREDENTIAL_MISSING", message(failure));
+    }
     LOG.warn("A credential cannot be read: {}", failure.getMessage());
     return Problems.of(HttpStatus.SERVICE_UNAVAILABLE, "CREDENTIAL_UNAVAILABLE", message(failure));
   }

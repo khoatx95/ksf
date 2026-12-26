@@ -20,6 +20,11 @@ spring:
   servlet:
     multipart:
       enabled: false
+  task:
+    scheduling:
+      pool:
+        # Planning and heartbeats never wait for each other.
+        size: 2
   lifecycle:
     timeout-per-shutdown-phase: 20s
 
@@ -66,10 +71,22 @@ logging:
 etl:
   features:
     source-registry: false
+    orchestrator: false
   sources:
     # The hosts that sources may use (PRD-015 FR-005): ETL_SOURCES_ALLOWED_HOSTS, a comma-separated
     # list of names or *.example.com. An exact name may lead to a private address; a wildcard not.
     allowed-hosts: []
+  orchestrator:
+    # How many runs this container works on at the same time.
+    workers: 4
+    # A due run is queued and a queued one taken within these times (PRD-016 NFR-001: 60 s).
+    plan-interval: 5s
+    poll-interval: 1s
+    # A silent worker loses its runs after the lease and the next plan (NFR-002: 2 minutes).
+    lease: 60s
+    heartbeat-interval: 15s
+    max-step-duration: 30m
+    retry-delay: 5s
   vault:
     # The address and the AppRole come from ETL_VAULT_URL, _ROLE_ID and _SECRET_ID.
     mount: secret

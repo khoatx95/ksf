@@ -57,6 +57,18 @@ use within 60 seconds. `GET /v1/sources/{name}/credential` shows the version the
 Set `ETL_SOURCES_ALLOWED_HOSTS` to the whole list, separated by commas. Prefer exact names: a name such
 as `*.example.com` accepts every host of that domain that has public addresses.
 
+### Work with jobs and runs
+
+Operators start, stop and restart runs with the API ([README](README.md#api)); `etl-cli` gives the token.
+
+- **Run a job now:** `POST /v1/jobs/{name}/runs` with `{}`.
+- **Read days again:** the same with `{"backfill":{"from":"2026-11-01","to":"2026-11-30"}}`. The cursor
+  stays where it is.
+- **Read from the beginning, or from a known place:** stop the live run, then `PUT /v1/jobs/{name}/cursor`
+  with `{}` or `{"position":"…"}`. `GET` shows the position that a module uses.
+- **Stop all schedules:** `ETL_FEATURES_ORCHESTRATOR=false`. When it is on again, each job that missed
+  times gets one run.
+
 ## Health and diagnostics
 
 `http://127.0.0.1:18120/actuator/health/readiness` is `UP` while the database answers. Vault does not
@@ -69,6 +81,8 @@ docker logs kbi-local-etl-1
 | Metric | Meaning |
 |---|---|
 | `kbi_etl_sources_registered_total`, `kbi_etl_sources_disabled_total` | sources registered and disabled |
+| `kbi_etl_runs_started_total`, `kbi_etl_runs_failed_total` | runs that a worker took and runs that used up their attempts, per `job_kind` |
+| `kbi_etl_runs_start_delay_milliseconds` | how long after its scheduled time a run started; the objective is 60 seconds |
 
 Security events are log lines with `security.event`: `authentication_failed`, `authorization_denied`,
 `endpoint_refused`. The alerts `EtlAvailability` and `EtlLatency` come from [slo.yaml](slo.yaml).
@@ -80,7 +94,11 @@ Security events are log lines with `security.event`: `authentication_failed`, `a
 | Every call answers 403 | The token has no role of the client `etl-api`: assign one and sign in again. |
 | Every call answers 401 | The token is for another audience or expired. Sign in with `etl-cli`. |
 | `ENDPOINT_REFUSED` | The host is not on the list, or a wildcard covers it but it leads to a private address. |
-| `CREDENTIAL_UNAVAILABLE`, `Vault has no such credential` | Nothing is stored at the source's path. |
+| `CREDENTIAL_MISSING` | Nothing is stored at the source's path. |
+| `RUN_LIVE` | The job has a queued or running run: wait for it or stop it. |
+| `NEWER_RUN` | The job ran again after the failed run. Start a new run: it continues from the cursor. |
+| A run stays `QUEUED` | No container that runs has the module for that kind of job, or every worker is busy. The run starts by itself once one is free. |
+| A run is `FAILED` | Its `failure` says why the third attempt failed. Fix the cause, then restart it: it continues after the last committed step. |
 | `CREDENTIAL_UNAVAILABLE`, `The credential cannot be read from Vault` | Vault does not answer or refuses the AppRole: `docker logs kbi-local-vault-1`. After 5 failures the service waits 30 seconds before it asks again. |
 | `vault` stays unhealthy | It could not open its storage. Its log says why; the unseal key is in the volume. |
 

@@ -1,12 +1,9 @@
 package com.kbi.etl.adapter.out.persistence;
 
 import com.kbi.etl.application.port.out.AuditStore;
-import com.kbi.etl.domain.exception.InvalidCursorException;
 import com.kbi.etl.domain.model.AuditAction;
 import com.kbi.etl.domain.model.AuditEvent;
 import java.sql.Timestamp;
-import java.time.Instant;
-import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -51,23 +48,6 @@ public final class AuditStoreAdapter implements AuditStore {
 
   @Override
   public String position(AuditEvent event) {
-    return event.occurredAt() + "_" + event.id();
-  }
-
-  private record Position(Instant at, UUID id) {
-
-    private static final Position LATEST =
-        new Position(Instant.parse("9999-01-01T00:00:00Z"), new UUID(-1, -1));
-
-    private static Position parse(String text) {
-      int split = text.indexOf('_');
-      try {
-        return new Position(
-            Instant.parse(text.substring(0, Math.max(split, 0))),
-            UUID.fromString(text.substring(split + 1)));
-      } catch (DateTimeParseException | IllegalArgumentException e) {
-        throw new InvalidCursorException(e);
-      }
-    }
+    return new Position(event.occurredAt(), event.id()).toString();
   }
 }

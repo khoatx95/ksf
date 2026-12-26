@@ -2,9 +2,9 @@ openapi: 3.0.3
 info:
   title: etl API
   version: 0.1.0
-  description: 'The ETL service: which sources it reads (PRD-015). Every request needs an access token
-    from the single sign-on provider with a role of this service. Each group of endpoints exists only
-    while its feature flag is on.'
+  description: 'The ETL service: which sources it reads (PRD-015) and the jobs that read them (PRD-016).
+    Every request needs an access token from the single sign-on provider with a role of this service.
+    Each group of endpoints exists only while its feature flag is on.'
   contact:
     name: etl maintainers
     url: https://github.com/khoatx95/ksf
@@ -16,6 +16,10 @@ security:
 tags:
   - name: sources
     description: The registry of sources.
+  - name: jobs
+    description: Jobs, their schedules and cursors.
+  - name: runs
+    description: Runs of jobs.
   - name: audit
     description: The audit trail.
 paths:
@@ -294,6 +298,442 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalError'
+  /v1/jobs:
+    get:
+      tags:
+        - jobs
+      operationId: listJobs
+      summary: List the jobs
+      description: The current version of each, in name order; the jobs of sources come from the registry.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Page size.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 600
+            pattern: '^[A-Za-z0-9_-]+$'
+          description: The nextCursor of the previous page.
+      responses:
+        '200':
+          description: List the jobs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobPage'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/jobs/{name}:
+    get:
+      tags:
+        - jobs
+      operationId: getJob
+      summary: Read a job
+      description: Its current version.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 71
+            pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+          description: Name of the job; extract-<source> for the job of a source.
+      responses:
+        '200':
+          description: Read a job.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      tags:
+        - jobs
+      operationId: saveJob
+      summary: Create or change a job
+      description: Administrators only. The job of a source is changed through its source.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 71
+            pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+          description: Name of the job; extract-<source> for the job of a source.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveJob'
+      responses:
+        '200':
+          description: Create or change a job.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/jobs/{name}/cursor:
+    get:
+      tags:
+        - jobs
+      operationId: getCursor
+      summary: Read the cursor of a job
+      description: 404 until a run or a person has set it.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 71
+            pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+          description: Name of the job; extract-<source> for the job of a source.
+      responses:
+        '200':
+          description: Read the cursor of a job.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cursor'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      tags:
+        - jobs
+      operationId: resetCursor
+      summary: Reset the cursor of a job
+      description: Operators only, and not while the job has a live run.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 71
+            pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+          description: Name of the job; extract-<source> for the job of a source.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetCursor'
+      responses:
+        '200':
+          description: Reset the cursor of a job.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cursor'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/jobs/{name}/runs:
+    post:
+      tags:
+        - runs
+      operationId: startRun
+      summary: Start a job
+      description: Operators only. A job has at most one live run.
+      x-idempotency: natural-key
+      x-idempotency-reason: A job has one live run, so a repeated request answers 409.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 71
+            pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+          description: Name of the job; extract-<source> for the job of a source.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartRun'
+      responses:
+        '201':
+          description: Start a job.
+          headers:
+            Location:
+              schema:
+                type: string
+              description: Path of the new run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    get:
+      tags:
+        - runs
+      operationId: listRuns
+      summary: List the runs of a job
+      description: Newest first.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 71
+            pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+          description: Name of the job; extract-<source> for the job of a source.
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Page size.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 600
+            pattern: '^[A-Za-z0-9_-]+$'
+          description: The nextCursor of the previous page.
+      responses:
+        '200':
+          description: List the runs of a job.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunPage'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/runs/{id}:
+    get:
+      tags:
+        - runs
+      operationId: getRun
+      summary: Read a run
+      description: With its history.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: The run.
+      responses:
+        '200':
+          description: Read a run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunDetails'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/runs/{id}/stop:
+    post:
+      tags:
+        - runs
+      operationId: stopRun
+      summary: Stop a run
+      description: Operators only. A queued or running one; what its worker still does is not kept.
+      x-idempotency: natural-key
+      x-idempotency-reason: The state machine takes the event once; a repeated request answers 409.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: The run.
+      responses:
+        '200':
+          description: Stop a run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/runs/{id}/restart:
+    post:
+      tags:
+        - runs
+      operationId: restartRun
+      summary: Restart a failed run
+      description: Operators only. It continues after the last committed step. Refused when the job ran
+        again since.
+      x-idempotency: natural-key
+      x-idempotency-reason: The state machine takes the event once; a repeated request answers 409.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: The run.
+      responses:
+        '200':
+          description: Restart a failed run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /v1/runs/{id}/abandon:
+    post:
+      tags:
+        - runs
+      operationId: abandonRun
+      summary: Give up a failed run
+      description: Operators only. It ends as STOPPED.
+      x-idempotency: natural-key
+      x-idempotency-reason: The state machine takes the event once; a repeated request answers 409.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+          description: The run.
+      responses:
+        '200':
+          description: Give up a failed run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Run'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
 components:
   securitySchemes:
     singleSignOn:
@@ -552,6 +992,285 @@ components:
         nextCursor:
           type: string
           description: Cursor of the next page; absent on the last.
+    SaveJob:
+      type: object
+      description: The whole definition of a job.
+      required:
+        - version
+        - kind
+        - enabled
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          format: int32
+          minimum: 0
+          description: The version that was read; 0 creates the job.
+        kind:
+          type: string
+          enum:
+            - EXTRACT
+            - PROBE
+          description: What the job does.
+        enabled:
+          type: boolean
+          description: Whether the job starts by itself.
+        schedule:
+          type: string
+          maxLength: 100
+          description: 'When it runs: a cron expression of five fields, in UTC.'
+        dependsOn:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 71
+            pattern: '^[a-z][a-z0-9]*(-[a-z0-9]+)*$'
+          description: The jobs whose completed runs it reads; it starts after each has a new one.
+        options:
+          type: object
+          maxProperties: 40
+          additionalProperties:
+            type: string
+            maxLength: 2000
+          description: Settings of the module that runs the job.
+    Job:
+      type: object
+      description: A job in its current version.
+      required:
+        - name
+        - version
+        - kind
+        - dependsOn
+        - options
+        - enabled
+      properties:
+        name:
+          type: string
+        version:
+          type: integer
+          format: int32
+        kind:
+          type: string
+          enum:
+            - EXTRACT
+            - PROBE
+          description: What the job does.
+        dependsOn:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+        options:
+          type: object
+          maxProperties: 40
+          additionalProperties:
+            type: string
+            maxLength: 2000
+        enabled:
+          type: boolean
+        schedule:
+          type: string
+    JobPage:
+      type: object
+      description: One page.
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Job'
+        nextCursor:
+          type: string
+          description: Cursor of the next page; absent on the last.
+    Cursor:
+      type: object
+      description: How far a job has read its source.
+      required:
+        - changedAt
+        - changedBy
+      properties:
+        changedAt:
+          type: string
+          format: date-time
+        changedBy:
+          type: string
+        position:
+          type: string
+          description: What the module of the source continues from; absent for the beginning.
+    ResetCursor:
+      type: object
+      description: Where the job continues from.
+      additionalProperties: false
+      properties:
+        position:
+          type: string
+          minLength: 1
+          maxLength: 4000
+          description: The beginning when absent.
+    Backfill:
+      type: object
+      description: The days to read again.
+      required:
+        - from
+        - to
+      additionalProperties: false
+      properties:
+        from:
+          type: string
+          format: date
+          description: First day.
+        to:
+          type: string
+          format: date
+          description: Last day.
+    StartRun:
+      type: object
+      description: 'What to run: the job as usual, or a backfill, which never moves the cursor.'
+      additionalProperties: false
+      properties:
+        backfill:
+          $ref: '#/components/schemas/Backfill'
+    Run:
+      type: object
+      description: One execution of a job.
+      required:
+        - id
+        - job
+        - definitionVersion
+        - trigger
+        - state
+        - committedSteps
+        - failedAttempts
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        job:
+          type: string
+        definitionVersion:
+          type: integer
+          format: int32
+          description: The version of the job, or of its source, that the run uses.
+        trigger:
+          type: string
+          enum:
+            - SCHEDULE
+            - DEPENDENCY
+            - OPERATOR
+            - BACKFILL
+        state:
+          type: string
+          enum:
+            - QUEUED
+            - RUNNING
+            - COMPLETED
+            - FAILED
+            - STOPPED
+        committedSteps:
+          type: integer
+          format: int32
+          description: The steps whose output is kept.
+        failedAttempts:
+          type: integer
+          format: int32
+          description: The failed attempts of the step under way.
+        createdAt:
+          type: string
+          format: date-time
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        failure:
+          type: string
+          description: Why the last attempt failed.
+        scheduledFor:
+          type: string
+          format: date-time
+          description: The time of the schedule that the run answers.
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+    RunPage:
+      type: object
+      description: One page.
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Run'
+        nextCursor:
+          type: string
+          description: Cursor of the next page; absent on the last.
+    RunTransition:
+      type: object
+      description: One entry of the history.
+      required:
+        - from
+        - event
+        - to
+        - actor
+        - at
+      properties:
+        from:
+          type: string
+          enum:
+            - QUEUED
+            - RUNNING
+            - COMPLETED
+            - FAILED
+            - STOPPED
+        event:
+          type: string
+          enum:
+            - START
+            - WORKER_LOST
+            - COMPLETE
+            - ATTEMPTS_EXHAUSTED
+            - STOP
+            - RESTART
+            - ABANDON
+        to:
+          type: string
+          enum:
+            - QUEUED
+            - RUNNING
+            - COMPLETED
+            - FAILED
+            - STOPPED
+        actor:
+          type: string
+        at:
+          type: string
+          format: date-time
+        note:
+          type: string
+    RunDetails:
+      type: object
+      description: A run with its history, oldest first.
+      required:
+        - run
+        - history
+      properties:
+        run:
+          $ref: '#/components/schemas/Run'
+        history:
+          type: array
+          maxItems: 10000
+          items:
+            $ref: '#/components/schemas/RunTransition'
     Problem:
       type: object
       description: RFC 9457 problem details.

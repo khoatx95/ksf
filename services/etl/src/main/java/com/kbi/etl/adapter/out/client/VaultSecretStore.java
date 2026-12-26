@@ -6,6 +6,7 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.kbi.etl.application.model.result.Secret;
 import com.kbi.etl.application.port.out.SecretStore;
+import com.kbi.etl.domain.exception.SecretMissingException;
 import com.kbi.etl.domain.exception.SecretUnavailableException;
 import com.kbi.etl.domain.model.SecretReference;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
@@ -103,7 +104,7 @@ public final class VaultSecretStore implements SecretStore {
             .onStatus(
                 status -> status.value() == HttpStatus.NOT_FOUND.value(),
                 (request, response) -> {
-                  throw new SecretUnavailableException("Vault has no such credential", null);
+                  throw new SecretMissingException();
                 })
             .body(Read.class);
     if (answer == null) {
