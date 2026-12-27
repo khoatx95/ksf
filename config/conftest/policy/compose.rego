@@ -26,7 +26,7 @@ secret_name := `(?i)(password|passwd|secret|credentials?|_keys?|_token|apikey)$`
 variable := `^\$\{[A-Z0-9_]+(:[?-][^}]*)?\}$`
 
 # Variables that a framework or an image defines keep their names (DEC-013 K28 Q4).
-framework_prefixes := ["SPRING_", "MANAGEMENT_", "OTEL_", "POSTGRES_", "JAVA_TOOL_OPTIONS"]
+framework_prefixes := ["SPRING_", "MANAGEMENT_", "OTEL_", "POSTGRES_", "LLDAP_", "MB_", "MAX_SESSION_AGE", "JAVA_TOOL_OPTIONS"]
 
 # Docker's default of 10 seconds would cut the application's shutdown phase short.
 minimum_stop_grace := time.parse_duration_ns("30s")

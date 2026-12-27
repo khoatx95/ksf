@@ -72,6 +72,13 @@ def held_back(key, manifest, held):
     return sorted(names[node.split(".")[-1]] for node in seen if node.split(".")[-1] in names)
 
 
+def restricted(node):
+    """The columns that only the data API may read, for clients with the right to them (PRD-026 FR-002)."""
+    return sorted(name for name, column in node["columns"].items()
+                  if {**column.get("meta", {}), **column.get("config", {}).get("meta", {})}.get("classification")
+                  == "RESTRICTED")
+
+
 def judge(results, manifest, held):
     """What dbt says about each mart: its description in the project and what speaks against it."""
     states = {result["unique_id"]: result["status"] for result in results["results"]}
@@ -92,7 +99,8 @@ def judge(results, manifest, held):
         meta = node["config"].get("meta", {})
         marts.append({"name": node["name"], "owner": meta.get("owner", ""),
                       "refreshedWithinHours": meta.get("refreshed_within_hours", 0),
-                      "failures": failures[:20], "rows": 0, "held": bool(waiting)})
+                      "failures": failures[:20], "rows": 0, "held": bool(waiting),
+                      "restricted": restricted(node)})
     return marts
 
 
@@ -106,7 +114,20 @@ def undescribed(connection, name):
         return [f"column {row[0]} has no description" for row in cursor.fetchall()]
 
 
-def publish(connection, name):
+def grant_open(cursor, table, hidden):
+    """Lets dashboards and analysts read the table, or its open columns if it has restricted ones."""
+    columns = sql.SQL("")
+    if hidden:
+        cursor.execute("select attname from pg_attribute where attrelid = %s::regclass and attnum > 0"
+                       " and not attisdropped and attname <> all (%s)", (table.as_string(cursor), hidden))
+        names = [sql.Identifier(row[0]) for row in cursor.fetchall()]
+        if not names:
+            return
+        columns = sql.SQL("({})").format(sql.SQL(", ").join(names))
+    cursor.execute(sql.SQL("grant select {} on {} to etl_open_reader").format(columns, table))
+
+
+def publish(connection, name, hidden):
     """Puts the new table in place of the published one, in one transaction; returns its rows."""
     tables = {"new": sql.Identifier(NEXT, name), "old": sql.Identifier(PUBLISHED, name),
               "schema": sql.Identifier(PUBLISHED)}
@@ -116,9 +137,11 @@ def publish(connection, name):
                 cursor.execute("set local lock_timeout = %s", (LOCK_MILLISECONDS,))
                 cursor.execute(sql.SQL("select count(*) from {new}").format(**tables))
                 rows = cursor.fetchone()[0]
-                cursor.execute(sql.SQL("drop table if exists {old}").format(**tables))
+                # An analyst can have a column with the type of the table, which must not hold it.
+                cursor.execute(sql.SQL("drop table if exists {old} cascade").format(**tables))
                 cursor.execute(sql.SQL("alter table {new} set schema {schema}").format(**tables))
                 cursor.execute(sql.SQL("grant select on {old} to etl_reader").format(**tables))
+                grant_open(cursor, tables["old"], hidden)
                 return rows
         except errors.LockNotAvailable:
             if attempt == SWAP_ATTEMPTS:
@@ -134,11 +157,12 @@ def build(held):
         dbname="warehouse", user="etl_dbt", password=setting("WAREHOUSE_PASSWORD"), connect_timeout=10)
     try:
         for mart in marts:
+            hidden = mart.pop("restricted")
             if not mart["failures"]:
                 mart["failures"] = undescribed(connection, mart["name"])[:20]
             if not mart["failures"]:
                 try:
-                    mart["rows"] = publish(connection, mart["name"])
+                    mart["rows"] = publish(connection, mart["name"], hidden)
                 except errors.LockNotAvailable:
                     mart["failures"] = ["readers did not let go of the published table"]
     finally:

@@ -57,6 +57,11 @@ class LakehouseE2E {
   @CsvSource({"orders, order-totals", "shipments, shipment-states"})
   @DisplayName("PRD-021: events are in a gold table soon, made by the worker and by Spark")
   void makesTables(String dataset, String table) {
+    make(dataset, table);
+  }
+
+  /** Sends an event and waits until it is in the gold table. */
+  static void make(String dataset, String table) {
     String source = Events.register("WEBHOOK", dataset);
     String key = Stack.setting("SENDER_SIGNING_KEY");
     String event = dataset.equals("orders") ? ORDER : SHIPMENT;

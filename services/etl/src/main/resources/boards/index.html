@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live board</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="board.css">
+  <script type="module" src="board.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Live board</h1>
+    <p class="filters"><label for="dataset">Dataset</label> <select id="dataset"></select></p>
+    <p id="problem" role="alert" hidden></p>
+    <section class="tiles" aria-label="Now">
+      <div class="tile hero"><h2>Age of the data</h2><p id="age">–</p><p class="note" id="latest"></p></div>
+      <div class="tile"><h2>Events in 5 minutes</h2><p id="recent">–</p></div>
+      <div class="tile"><h2>Events in 60 minutes</h2><p id="total">–</p></div>
+    </section>
+    <section class="card">
+      <h2>Events per minute</h2>
+      <div id="chart"></div>
+      <p id="tip" role="status" class="note">Point at a minute to read it.</p>
+      <details><summary>Show as a table</summary>
+        <table><thead><tr><th scope="col">Minute</th><th scope="col">Events</th></tr></thead><tbody id="rows"></tbody></table>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

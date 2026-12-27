@@ -243,3 +243,39 @@ tests:
       - alertname: EtlWarehouseFull
         eval_time: 8m
         exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'kbi_etl_shares_failed{job="kbi/etl"}'
+        values: '0 0 1x8 0x5'
+    alert_rule_test:
+      - alertname: EtlSharesNotApplied
+        eval_time: 6m
+        exp_alerts: []
+      - alertname: EtlSharesNotApplied
+        eval_time: 7m
+        exp_alerts:
+          - exp_labels: {owner: "etl", severity: "page"}
+            exp_annotations:
+              summary: The rights of 1 recipients of shares could not be changed.
+              runbook: services/etl/RUNBOOK.md#a-share-cannot-be-applied
+      - alertname: EtlSharesNotApplied
+        eval_time: 12m
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'kbi_etl_workspaces_used_ratio{job="kbi/etl",workspace_name="an.analyst"}'
+        values: '0.9 0.9 1.2x8 0.1x5'
+    alert_rule_test:
+      - alertname: EtlWorkspaceFull
+        eval_time: 6m
+        exp_alerts: []
+      - alertname: EtlWorkspaceFull
+        eval_time: 7m
+        exp_alerts:
+          - exp_labels: {owner: "etl", severity: "ticket", workspace_name: "an.analyst"}
+            exp_annotations:
+              summary: The workspace an.analyst is full, so its analyst cannot write.
+              runbook: services/etl/RUNBOOK.md#a-workspace-is-full
+      - alertname: EtlWorkspaceFull
+        eval_time: 12m
+        exp_alerts: []

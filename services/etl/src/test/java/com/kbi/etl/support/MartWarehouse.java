@@ -94,9 +94,11 @@ public final class MartWarehouse {
   /** Points the application at it. */
   public void register(DynamicPropertyRegistry registry) {
     registry.add("etl.warehouse.url", container::getJdbcUrl);
-    for (String user : List.of("owner", "sink", "dbt", "reader", "api")) {
+    for (String user : List.of("owner", "sink", "dbt", "reader", "api", "dashboards")) {
       registry.add("etl.warehouse.passwords." + user, () -> PASSWORD);
     }
+    // The same for every application of the JVM, because all of them watch the workspaces.
+    registry.add("etl.sharing.workspace-limit", () -> "2MB");
     registry.add("etl.warehouse.dbt.url", () -> "http://localhost:" + port);
     registry.add("etl.warehouse.dbt.password", () -> PASSWORD);
   }
@@ -104,6 +106,11 @@ public final class MartWarehouse {
   /** A connection with one of the roles. */
   public Connection as(String role) throws SQLException {
     return DriverManager.getConnection(container.getJdbcUrl(), role, PASSWORD);
+  }
+
+  /** Gives an analyst the password that the directory has in the deployment. */
+  public void admit(String analyst) {
+    execute("alter role \"" + analyst + "\" password '" + PASSWORD + "'");
   }
 
   /** Connections with one of the roles. */

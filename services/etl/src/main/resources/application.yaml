@@ -108,6 +108,8 @@ etl:
     data-quality: false
     # Published marts and gold tables for other applications (PRD-024).
     data-api: false
+    # Dashboards, analysts, live boards and shares with partners (PRD-026). Off: every share ends.
+    dashboards-and-sharing: false
   sources:
     # The hosts that sources may use (PRD-015 FR-005): ETL_SOURCES_ALLOWED_HOSTS, a comma-separated
     # list of names or *.example.com. An exact name may lead to a private address; a wildcard not.
@@ -202,3 +204,14 @@ etl:
     # Of a GraphQL query (NFR-002): its levels, and how many values it asks for at most.
     max-depth: 8
     max-cost: 2000
+  sharing:
+    # ETL_SHARING_KEYCLOAK_TOKEN_URI, _ADMIN_URI, _CLIENT_ID and _CLIENT_SECRET turn the shares on, which
+    # are reviewed files.
+    files: classpath:shares/*.yaml
+    # People sign in to /boards/ with this client.
+    board-client-id: etl-boards
+    # A share ends within this time after its day or a revocation (PRD-026 NFR-002: 1 hour).
+    apply-interval: 1m
+    # Who gets a workspace: ETL_SHARING_ANALYSTS, a comma-separated list of names in the directory.
+    analysts: []
+    workspace-limit: 1GB

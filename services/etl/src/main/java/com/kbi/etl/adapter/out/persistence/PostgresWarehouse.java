@@ -76,14 +76,16 @@ public final class PostgresWarehouse implements Warehouse {
 
   @Override
   public int stopLongQueries(Duration allowed) {
-    // Whoever is none of the service's own roles is a reader.
+    // Whoever is none of the service's own roles is a reader. An open transaction counts as well:
+    // it can hold more than a workspace may, and nobody else sees how much.
     return (int)
         number(
-            "select count(*) from (select pg_cancel_backend(a.pid) from pg_stat_activity a"
+            "select count(*) from (select case a.state when 'active' then pg_cancel_backend(a.pid)"
+                + " else pg_terminate_backend(a.pid) end from pg_stat_activity a"
                 + " join pg_roles r on r.rolname = a.usename"
-                + " where a.datname = current_database() and a.state = 'active'"
+                + " where a.datname = current_database() and a.state <> 'idle'"
                 + " and a.usename not in ('etl_sink', 'etl_dbt') and not r.rolsuper"
-                + " and a.query_start < now() - make_interval(secs => ?)) stopped",
+                + " and a.xact_start < now() - make_interval(secs => ?)) stopped",
             allowed.toSeconds());
   }
 

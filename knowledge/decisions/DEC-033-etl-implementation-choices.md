@@ -261,6 +261,34 @@ the others are tested up to their gauge, and from the gauge to the alert and its
 NFR-001 (500 ms) holds in the test that reads 1,000 records in 10 pages; **it has not been measured with the volumes
 of DEC-031** or with many clients at once.
 
+### PRD-026: dashboards, analytics and data sharing
+
+This PRD came before PRD-025, because both need the shares and the sign-on of people.
+
+| ID | Choice | Alternatives |
+|---|---|---|
+| 026-1 | The directory is LLDAP 0.6.4: small, and with a page for the owner. It is an image that is run and not changed (GPL-3.0) | OpenLDAP or 389 Directory Server, which are managed with LDIF files; FreeIPA, which is far larger |
+| 026-2 | Membership in the group `people` is what enables a person, because LLDAP has no other switch. Keycloak, Metabase and the warehouse look for members only | An attribute that each of the three would have to know |
+| 026-3 | Keycloak reads the directory and writes nothing to it. The accounts of factory in Keycloak stay as they are | Moving all people into the directory now |
+| 026-4 | `scripts/people_access.py` sets up the directory, Keycloak and Metabase after each delivery, also in a realm that exists. The realm file of factory is unchanged | More steps by hand in the runbook |
+| 026-5 | Metabase is the open source edition 0.66 (AGPL-3.0), an image that is run and not changed, with 1.5 GB of memory. With 1.25 GB it was killed | Superset or Grafana; DEC-030 chose Metabase |
+| 026-6 | One mart, `business_metrics`, has a row for each metric, day and currency. Each metric is a part of its SQL and is described in words in `marts.yml` | The semantic layer of dbt, whose server needs an account at dbt Labs; metrics of Metabase, which notebooks cannot read |
+| 026-7 | `gross_revenue` counts every order that is not `CANCELLED`, on the day of its latest change. **The owner should confirm this definition** | Only orders that were paid or shipped; the day of the order, which the gold table does not have |
+| 026-8 | Dashboards and analysts read the marts without their restricted columns; dbt grants the others column by column | Leaving out a whole mart with one restricted column |
+| 026-9 | Analysts are named in the configuration and sign in to PostgreSQL with their password of the directory. Their schema belongs to the service | A shared role for all analysts; passwords of their own |
+| 026-10 | A workspace may take 1 GB and a query or transaction 60 seconds. PostgreSQL has no limit for space, so the service measures every 10 seconds and takes the right to write away; an analyst can go over the limit in between | A database or a disk for each analyst |
+| 026-11 | A workspace holds tables only. A view on a mart would keep dbt from replacing it | Refreshing marts in place, which readers would see half done |
+| 026-12 | Tables of analysts are deleted after 30 days, like the data they were copied from (PRD-023). For the erasure of a person the service looks for the identifier as a whole word in every row; **a copy that hides it, such as a hash, is found by nobody** and ends with its 30 days | Forbidding copies |
+| 026-13 | A live board counts the events of the last hour in the memory of the service and reads them from Kafka again after a start, with a consumer group of its own that Kafka forgets after a week. The page asks every 2 seconds | Kafka Streams with a store; WebSockets |
+| 026-14 | The service changes scopes with a client that may manage every client of the realm, as factory has one (DEC-025). Keycloak's finer permissions need a feature that is off | Only commands for the owner, who would have to end shares on time |
+| 026-15 | A share without its file has ended, and one that was revoked never comes back | Deleting shares through the API, without a review |
+| 026-16 | Who read what is counted for each client, dataset and minute, and kept for 400 days, so that a year's share can be looked at after it ended. A request fails when it cannot be logged | A line for each request; log files, which are not kept |
+| 026-17 | The port of the warehouse is open on this machine for notebooks. Notebooks run on the analyst's machine; there is no JupyterHub | JupyterHub, a further service with its own access |
+| 026-18 | Metabase, the directory and Vault speak no TLS inside the deployment's own networks, like all containers here | Certificates for each container |
+
+Neither the directory nor Metabase is backed up, and their images are not scanned by the vulnerability gate, which
+checks only images that this repository builds.
+
 ## Trade-offs
 
 Going on without asking finishes the milestones sooner; a choice the owner rejects later has to be

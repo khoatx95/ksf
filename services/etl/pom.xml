@@ -556,6 +556,8 @@
                   <includes>
                     <include>**/*E2E.java</include>
                   </includes>
+                  <!-- The same order on every machine, because the tests share one deployment. -->
+                  <runOrder>alphabetical</runOrder>
                   <reportsDirectory>${project.build.directory}/e2e-reports</reportsDirectory>
                   <summaryFile>${project.build.directory}/e2e-reports/failsafe-summary.xml</summaryFile>
                 </configuration>

@@ -761,6 +761,15 @@ services:
       ETL_WAREHOUSE_PASSWORDS_DBT: ${ETL_WAREHOUSE_DBT_PASSWORD}
       ETL_WAREHOUSE_PASSWORDS_READER: ${ETL_WAREHOUSE_READER_PASSWORD}
       ETL_WAREHOUSE_PASSWORDS_API: ${ETL_WAREHOUSE_API_PASSWORD}
+      ETL_WAREHOUSE_PASSWORDS_DASHBOARDS: ${ETL_WAREHOUSE_DASHBOARDS_PASSWORD}
+      # Live boards, workspaces and shares (PRD-026).
+      ETL_FEATURES_DASHBOARDS_AND_SHARING: ${ETL_FEATURES_DASHBOARDS_AND_SHARING:-false}
+      # Names in the directory, separated by commas, of those who get a workspace in the warehouse.
+      ETL_SHARING_ANALYSTS: ${ETL_SHARING_ANALYSTS:-}
+      ETL_SHARING_KEYCLOAK_TOKEN_URI: http://keycloak:8080/realms/factory/protocol/openid-connect/token
+      ETL_SHARING_KEYCLOAK_ADMIN_URI: http://keycloak:8080/admin/realms/factory
+      ETL_SHARING_KEYCLOAK_CLIENT_ID: etl-provisioner
+      ETL_SHARING_KEYCLOAK_CLIENT_SECRET: ${ETL_KEYCLOAK_CLIENT_SECRET}
       ETL_WAREHOUSE_DBT_URL: http://etl-dbt:8080
       ETL_WAREHOUSE_DBT_PASSWORD: ${ETL_DBT_PASSWORD}
       OTEL_RESOURCE_ATTRIBUTES: service.instance.id=etl-transform
@@ -903,6 +912,21 @@ services:
       POSTGRES_DB: warehouse
       POSTGRES_USER: etl_warehouse
       POSTGRES_PASSWORD: ${ETL_WAREHOUSE_PASSWORD}
+      # Analysts sign in with their password of the directory, as long as they are in its group "people"
+      # (PRD-026). Every other role has a password of its own.
+      ETL_WAREHOUSE_ACCESS: |
+        local all all trust
+        host warehouse +etl_analyst all ldap ldapserver=directory ldapport=3890 ldapbasedn="ou=people,dc=kbi,dc=example" ldapbinddn="uid=service-reader,ou=people,dc=kbi,dc=example" ldapbindpasswd="${DIRECTORY_READER_PASSWORD}" ldapsearchfilter="(&(uid=$$username)(memberof=cn=people,ou=groups,dc=kbi,dc=example))"
+        host all all all scram-sha-256
+    entrypoint:
+      - bash
+      - -c
+      - >-
+        umask 077 && printf '%s' "$$ETL_WAREHOUSE_ACCESS" > /tmp/pg_hba.conf && unset ETL_WAREHOUSE_ACCESS
+        && exec docker-entrypoint.sh postgres -c hba_file=/tmp/pg_hba.conf
+    ports:
+      # For the notebooks of analysts on this machine.
+      - "127.0.0.1:${ETL_WAREHOUSE_PORT:-15433}:5432"
     volumes:
       - etl-warehouse-data:/var/lib/postgresql/data
     read_only: true
@@ -927,6 +951,8 @@ services:
     restart: unless-stopped
     networks:
       - etl-marts
+      - etl-notebooks
+      - people
 
   # dbt behind an API with one method (PRD-022 FR-003), an image of its own from services/etl/dbt.
   etl-dbt:
@@ -1155,6 +1181,7 @@ services:
     networks:
       - services
       - keycloak-data
+      - people
 
   keycloak-db:
     image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
@@ -1188,6 +1215,148 @@ services:
     networks:
       - keycloak-data
 
+  # The people of the deployment (PRD-026 FR-002): Keycloak, Metabase and the warehouse ask it who may sign
+  # in. Taking a person out of the group "people" locks them out of all three.
+  directory:
+    image: lldap/lldap:stable@sha256:e788c81d3533c9af927d0ec077103f36c298b542223366da965d39ad3af89703
+    user: "1000:1000"
+    entrypoint: ["/app/lldap", "run"]
+    environment:
+      LLDAP_LDAP_HOST: 0.0.0.0
+      LLDAP_HTTP_HOST: 0.0.0.0
+      LLDAP_DATABASE_URL: sqlite:///data/users.db?mode=rwc
+      LLDAP_LDAP_BASE_DN: dc=kbi,dc=example
+      # Without a file for its key it takes the seed.
+      LLDAP_KEY_FILE: ""
+      LLDAP_KEY_SEED: ${DIRECTORY_KEY_SEED}
+      LLDAP_JWT_SECRET: ${DIRECTORY_JWT_SECRET}
+      LLDAP_LDAP_USER_PASS: ${DIRECTORY_ADMIN_PASSWORD}
+    ports:
+      # Its web page, where the administrator adds and removes people.
+      - "127.0.0.1:${DIRECTORY_PORT:-18170}:17170"
+    volumes:
+      - directory-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "/app/lldap", "healthcheck"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+          cpus: "0.5"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - people
+      - services
+
+  # Dashboards on the marts (PRD-026 FR-002). It reads the warehouse as etl_dashboards, which can read
+  # nothing but the open columns of the marts.
+  metabase:
+    image: metabase/metabase:v0.66.3.4@sha256:da29289d0ef13444c6e78384812dfc0f3190297e900b4367552970172ad67f9c
+    user: "2000:2000"
+    entrypoint: ["java", "--add-opens", "java.base/java.nio=ALL-UNNAMED", "-jar", "/app/metabase.jar"]
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx768m
+      MB_DB_TYPE: postgres
+      MB_DB_HOST: metabase-db
+      MB_DB_PORT: "5432"
+      MB_DB_DBNAME: metabase
+      MB_DB_USER: metabase
+      MB_DB_PASS: ${METABASE_DB_PASSWORD}
+      MB_PLUGINS_DIR: /plugins
+      MB_SESSION_SECRET_KEY: ${METABASE_SESSION_KEY}
+      # Eight hours, in minutes.
+      MAX_SESSION_AGE: "480"
+      MB_ANON_TRACKING_ENABLED: "false"
+      MB_CHECK_FOR_UPDATES: "false"
+      MB_LOAD_SAMPLE_CONTENT: "false"
+      MB_ENABLE_PUBLIC_SHARING: "false"
+      MB_LDAP_ENABLED: "true"
+      MB_LDAP_HOST: directory
+      MB_LDAP_PORT: "3890"
+      MB_LDAP_SECURITY: none
+      MB_LDAP_BIND_DN: uid=service-reader,ou=people,dc=kbi,dc=example
+      MB_LDAP_PASSWORD: ${DIRECTORY_READER_PASSWORD}
+      MB_LDAP_USER_BASE: ou=people,dc=kbi,dc=example
+      MB_LDAP_USER_FILTER: "(&(objectClass=person)(memberof=cn=people,ou=groups,dc=kbi,dc=example)(|(uid={login})(mail={login})))"
+    ports:
+      - "127.0.0.1:${METABASE_PORT:-18130}:3000"
+    depends_on:
+      metabase-db:
+        condition: service_healthy
+      directory:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    volumes:
+      # The drivers that it unpacks at its start.
+      - metabase-plugins:/plugins
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+    deploy:
+      resources:
+        limits:
+          memory: 1536m
+          cpus: "1"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - services
+      - people
+      - etl-marts
+      - metabase-data
+
+  metabase-db:
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    user: postgres
+    environment:
+      POSTGRES_DB: metabase
+      POSTGRES_USER: metabase
+      POSTGRES_PASSWORD: ${METABASE_DB_PASSWORD}
+    volumes:
+      - metabase-db-data:/var/lib/postgresql/data
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "metabase", "-d", "metabase"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+          cpus: "0.5"
+    stop_grace_period: 30s
+    restart: unless-stopped
+    networks:
+      - metabase-data
+
 # Services and Jaeger talk on "services"; each database is on an internal network that only its own
 # service joins, so no other service can reach it (DEC-013 K9, config/conftest/policy/compose.rego).
 # The broker is on "events", which the services that publish or consume events join (DEC-010). The
@@ -1215,6 +1384,13 @@ networks:
   # The warehouse, what loads it and what builds its marts.
   etl-marts:
     internal: true
+  # Only a way to the published port of the warehouse; it has no other member.
+  etl-notebooks:
+  # The directory and whoever asks it about people.
+  people:
+    internal: true
+  metabase-data:
+    internal: true
   # Vault and the service that reads credentials from it.
   etl-secrets:
     internal: true
@@ -1238,6 +1414,9 @@ volumes:
   etl-transform-data:
   etl-spark-data:
   etl-warehouse-data:
+  directory-data:
+  metabase-db-data:
+  metabase-plugins:
   # Vault's storage with its unseal key (deploy/local/vault/start.sh).
   vault-data:
   registry-data:

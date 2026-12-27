@@ -71,9 +71,9 @@ test_literal_secrets_are_denied if {
 }
 
 test_environment_names_follow_the_service_or_a_framework if {
-	count(compose.deny) == 0 with input as {"services": {"app-db": object.union(object.remove(service, ["environment"]), {"environment": {"APP_DB_MODE": "x", "POSTGRES_DB": "app", "OTEL_SERVICE_NAME": "app", "JAVA_TOOL_OPTIONS": "-Xss1m"}, "networks": ["app-data"]})}, "networks": {"app-data": {"internal": true}}}
-	compose.deny["app: DB_URL must be named APP_<NAME> or start with a framework prefix (SPRING_, MANAGEMENT_, OTEL_, POSTGRES_, JAVA_TOOL_OPTIONS) (STD-CFG-03)"] with input as with_service({"environment": {"DB_URL": "x"}})
-	compose.deny["app: OTHER_MODE must be named APP_<NAME> or start with a framework prefix (SPRING_, MANAGEMENT_, OTEL_, POSTGRES_, JAVA_TOOL_OPTIONS) (STD-CFG-03)"] with input as with_service({"environment": ["OTHER_MODE=x"]})
+	count(compose.deny) == 0 with input as {"services": {"app-db": object.union(object.remove(service, ["environment"]), {"environment": {"APP_DB_MODE": "x", "POSTGRES_DB": "app", "LLDAP_LDAP_PORT": "3890", "MB_DB_TYPE": "postgres", "OTEL_SERVICE_NAME": "app", "JAVA_TOOL_OPTIONS": "-Xss1m"}, "networks": ["app-data"]})}, "networks": {"app-data": {"internal": true}}}
+	compose.deny["app: DB_URL must be named APP_<NAME> or start with a framework prefix (SPRING_, MANAGEMENT_, OTEL_, POSTGRES_, LLDAP_, MB_, MAX_SESSION_AGE, JAVA_TOOL_OPTIONS) (STD-CFG-03)"] with input as with_service({"environment": {"DB_URL": "x"}})
+	compose.deny["app: OTHER_MODE must be named APP_<NAME> or start with a framework prefix (SPRING_, MANAGEMENT_, OTEL_, POSTGRES_, LLDAP_, MB_, MAX_SESSION_AGE, JAVA_TOOL_OPTIONS) (STD-CFG-03)"] with input as with_service({"environment": ["OTHER_MODE=x"]})
 	compose.deny["app: app_mode must be upper snake case (STD-CFG-03)"] with input as with_service({"environment": {"app_mode": "x"}})
 }
 

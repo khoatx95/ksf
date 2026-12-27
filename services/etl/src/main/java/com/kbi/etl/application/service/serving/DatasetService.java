@@ -8,11 +8,9 @@ import com.kbi.etl.application.model.result.MartState;
 import com.kbi.etl.application.model.result.Page;
 import com.kbi.etl.application.model.result.PublishedDataset;
 import com.kbi.etl.application.port.in.ReadDatasetsUseCase;
-import com.kbi.etl.application.port.out.MartStore;
-import com.kbi.etl.application.port.out.PublishedCatalog;
-import com.kbi.etl.application.port.out.PublishedRows;
-import com.kbi.etl.application.port.out.ServingMetrics;
+import com.kbi.etl.application.service.ports.ServingPorts;
 import com.kbi.etl.domain.exception.ResourceNotFoundException;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -24,23 +22,18 @@ import org.jspecify.annotations.Nullable;
 /** Serves the published datasets; what a client may not read does not exist for it (FR-002). */
 public final class DatasetService implements ReadDatasetsUseCase {
 
-  private final PublishedCatalog catalog;
-  private final PublishedRows rows;
-  private final MartStore marts;
-  private final ServingMetrics metrics;
+  private final ServingPorts ports;
+  private final Clock clock;
 
   /** Reads with the ports. */
-  public DatasetService(
-      PublishedCatalog catalog, PublishedRows rows, MartStore marts, ServingMetrics metrics) {
-    this.catalog = catalog;
-    this.rows = rows;
-    this.marts = marts;
-    this.metrics = metrics;
+  public DatasetService(ServingPorts ports, Clock clock) {
+    this.ports = ports;
+    this.clock = clock;
   }
 
   @Override
   public List<PublishedDataset> visible(DataClient client) {
-    return catalog.datasets().stream()
+    return ports.catalog().datasets().stream()
         .flatMap(dataset -> dataset.visibleTo(client).stream())
         .toList();
   }
@@ -48,8 +41,8 @@ public final class DatasetService implements ReadDatasetsUseCase {
   @Override
   public Optional<Instant> refreshedAt(PublishedDataset dataset) {
     return dataset.isGold()
-        ? rows.loadedAt(dataset.source())
-        : marts.list().stream()
+        ? ports.rows().loadedAt(dataset.source())
+        : ports.marts().list().stream()
             .filter(mart -> mart.name().equals(dataset.source()))
             .findFirst()
             .map(MartState::refreshedAt);
@@ -67,23 +60,27 @@ public final class DatasetService implements ReadDatasetsUseCase {
     int limit = query.page().limit();
     String after = query.page().after();
     List<List<@Nullable Object>> found =
-        rows.read(
-            new RowQuery(
-                dataset,
-                DatasetValues.filters(dataset, query.filters()),
-                after == null ? List.of() : DatasetValues.parsed(dataset, after),
-                limit + 1));
+        ports
+            .rows()
+            .read(
+                new RowQuery(
+                    dataset,
+                    DatasetValues.filters(dataset, query.filters()),
+                    after == null ? List.of() : DatasetValues.parsed(dataset, after),
+                    limit + 1));
     Page<Map<String, @Nullable Object>> page =
         Page.of(
             found.stream().map(row -> named(dataset, row)).toList(),
             limit,
             row -> DatasetValues.key(dataset, row));
-    metrics.read(dataset.name(), client.name());
+    // Before the answer: nobody gets records without a trace (PRD-026 FR-007).
+    ports.accesses().add(client.name(), dataset.name(), page.items().size(), clock.instant());
+    ports.metrics().read(dataset.name(), client.name());
     return new DatasetPage(page.items(), refreshedAt, page.next());
   }
 
   private ResourceNotFoundException missing() {
-    metrics.refused("not-found");
+    ports.metrics().refused("not-found");
     return new ResourceNotFoundException("Dataset");
   }
 

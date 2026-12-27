@@ -13,7 +13,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.time.Duration;
-import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -88,7 +87,7 @@ public final class YamlLakeDesign implements LakeDesign {
             rule(quality, Kind.UNIQUE, rule -> 0L),
             rule(quality, Kind.REQUIRED, rule -> 0L)),
         texts(dataset.path("persons")),
-        retired == null ? null : LocalDate.parse(retired.asString()));
+        retired == null ? null : YamlDays.day(retired));
   }
 
   private static QualityRule rule(JsonNode rules, Kind kind, ToLongFunction<JsonNode> limit) {

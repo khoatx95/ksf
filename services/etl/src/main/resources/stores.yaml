@@ -14,6 +14,10 @@ stores:
     holds: Clean events for 30 days, copies of gold tables, and the marts that are made of both.
     module: warehouse
     volumes: etl-warehouse-data
+  workspaces:
+    holds: Tables that analysts made from the marts, for 30 days.
+    module: warehouse
+    volumes: etl-warehouse-data
   event-topics:
     holds: Raw and clean events for 3 days and dead letters for 7, in Kafka.
     module: lakehouse

@@ -15,7 +15,9 @@ Events and batches meet in the tables of the lakehouse
 ([PRD-022](../../docs/prd/PRD-022-etl-warehouse-and-marts.md)). Rules check the data, alerts go to its owners, and what
 has expired or belongs to an erased person is deleted everywhere
 ([PRD-023](../../docs/prd/PRD-023-etl-data-quality-and-retention.md)).
-Applications and partners read the published data through an API ([PRD-024](../../docs/prd/PRD-024-etl-data-api.md)). Later milestones add modules.
+Applications and partners read the published data through an API ([PRD-024](../../docs/prd/PRD-024-etl-data-api.md)).
+People see it on dashboards, in notebooks and on live boards, and partners get it for a time
+([PRD-026](../../docs/prd/PRD-026-etl-dashboards-and-sharing.md)). Later milestones add modules.
 
 The service is one build and one image; each container turns its own modules on with feature flags
 ([DEC-032](../../knowledge/decisions/DEC-032-etl-platform.md) Q1). The choices that the PRDs leave
@@ -35,6 +37,7 @@ open are in [DEC-033](../../knowledge/decisions/DEC-033-etl-implementation-choic
 | `warehouse` | Loads clean events and gold tables into the warehouse and has the marts built there; needs `lakehouse`, and its job `orchestrator`. On in the container `etl-transform`, with dbt in `etl-dbt` | [022](../../docs/prd/PRD-022-etl-warehouse-and-marts.md) |
 | `data-quality` | Lets blocking rules hold data back and deletes expired and erased data in every store; needs `lakehouse` and `orchestrator`. On in the container `etl-transform` | [023](../../docs/prd/PRD-023-etl-data-quality-and-retention.md) |
 | `data-api` | Answers applications that read marts and gold tables, with REST and GraphQL. On in the container `etl-data-api` | [024](../../docs/prd/PRD-024-etl-data-api.md) |
+| `dashboards-and-sharing` | Serves the live boards, gives analysts their workspaces in the warehouse, and gives recipients the rights of their shares; needs `warehouse`. On in the container `etl-transform`, with the containers `directory` and `metabase` | [026](../../docs/prd/PRD-026-etl-dashboards-and-sharing.md) |
 
 ## Layout
 
@@ -52,6 +55,8 @@ Base package `com.kbi.etl`, one Maven module,
 | `application.service.quality` | The results of the quality rules, and the watch that finds what is wrong for the alerts |
 | `application.service.deletion` | One keeper for each store, which deletes expired data and erased persons there; the requests to erase a person |
 | `application.service.warehouse` | The loading of clean events, the job that brings the marts up to date, and the watch over size, queries and age |
+| `application.service.serving`, `application.service.live` | What a client of the data API gets; the counts of the live boards |
+| `application.service.sharing` | Which rights the shares give, and the limits of workspaces |
 | `application.port.out`, `application.model` | What the use cases need and exchange |
 | `adapter.in.scheduling` | The planner's timer, the lease heartbeat, the worker threads and the supervisor of the connectors |
 | `adapter.in.messaging` | One session with the broker of each MQTT source, the reader that puts raw topics into the lake, and the one that puts clean topics into the warehouse |
@@ -299,11 +304,43 @@ curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
 in `api/openapi.yaml` and in `api/schema.graphqls`. `PublishedDatasetsTest` compares them, and writes the schema it
 expects to `target/schema.graphqls`. A removed field fails `scripts/check-api.sh`.
 
+## Dashboards, notebooks and shares
+
+**Metrics** are defined in the dbt project and nowhere else: `dbt/models/marts/business_metrics.sql`, in words in
+`marts.yml`. Dashboards and notebooks read the mart `business_metrics` and calculate nothing.
+
+**Dashboards** are in Metabase, `http://127.0.0.1:18130`. **Live boards** are at `http://127.0.0.1:18123/boards/`: how
+many clean events of a dataset came in each of the last 60 minutes, and how old the newest is. No
+table keeps these counts; after a start the service reads the last hour from Kafka again.
+
+**Notebooks** read the marts at `127.0.0.1:15433`, as in [business-metrics.ipynb](notebooks/business-metrics.ipynb).
+Each analyst has a workspace, a schema of their own that holds tables, up to 1 GB together, for 30 days.
+A query or an open transaction takes at most 60 seconds. Restricted columns stay with the data API.
+
+People have one account for all of it, in the directory. [Add a person](RUNBOOK.md#add-or-remove-a-person).
+
+**A share** gives a partner published datasets for a time. It is a file in `src/main/resources/shares`, reviewed like
+code:
+
+```yaml
+recipient: pretend-partner     # its client in Keycloak
+datasets: [orders-by-day]      # published, and without a restricted column
+purpose: Shows how data is shared.
+owner: "@khoatx95"
+starts-on: 2026-12-26
+ends-on: 2027-06-30            # the first day without access, at most 365 days later
+```
+
+The service compares the files with the scopes of the recipients in Keycloak every minute. A share ends on its day,
+when it is [revoked](RUNBOOK.md#end-a-share), when its file is gone, or when the module is turned off. A token that the
+recipient already has works until it expires, after 5 minutes. **The service looks after every scope `dataset:…` of a
+recipient**: one that was added by hand is removed. `GET /v1/shares/{name}/accesses` tells what a recipient read.
+
 ## API
 
 Contract: [api/openapi.yaml](api/openapi.yaml). In the local deployment `etl-ingest` answers `/v1/events/…`
 at `http://127.0.0.1:18121`, `etl-stream` answers `/v1/dead-letters/…` at `http://127.0.0.1:18122`, `etl-transform` answers
-`/v1/tables/…`, `/v1/quality-results` and `/v1/erasures` at `http://127.0.0.1:18123`, `etl-data-api` answers
+`/v1/tables/…`, `/v1/quality-results`, `/v1/erasures`, `/v1/shares/…` and `/v1/live-boards/…` at `http://127.0.0.1:18123`, `etl-data-api` answers
 `/v1/datasets/…` and `/v1/graphql` at `http://127.0.0.1:18124`, and `etl` answers the rest.
 
 | Operation | Role |
@@ -321,6 +358,9 @@ at `http://127.0.0.1:18121`, `etl-stream` answers `/v1/dead-letters/…` at `htt
 | `POST /v1/tables/{layer}/{name}/restores` | operator |
 | `GET /v1/erasures`, `GET /v1/erasures/{id}` | operator |
 | `POST /v1/erasures` | administrator |
+| `GET /v1/live-boards/{dataset}` | reader |
+| `GET /v1/shares`, `GET /v1/shares/{name}/accesses` | operator |
+| `POST /v1/shares/{name}/revocations` | administrator |
 | `GET /v1/datasets/…`, `POST /v1/graphql` | none: the scopes of the client |
 
 - Callers present an access token of Keycloak for the audience `etl-api`. Its roles are those of the

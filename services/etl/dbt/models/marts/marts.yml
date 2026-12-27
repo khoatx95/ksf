@@ -17,6 +17,26 @@ models:
       - {name: order_count, description: Number of orders.}
       - {name: amount_cents, description: Total of the orders in hundredths of the currency.}
 
+  - name: business_metrics
+    description: >-
+      The figures that dashboards and notebooks show, each defined here and nowhere else (PRD-026 FR-001).
+      gross_revenue is the total of all orders that were not cancelled, in the unit of the currency.
+      order_count is the number of these orders. average_order_value is the first divided by the second.
+    config:
+      meta: {owner: "@khoatx95", refreshed_within_hours: 3}
+      indexes: [{columns: [metric_name, measured_on, currency_code]}]
+    data_tests:
+      - unique_together: {arguments: {columns: [metric_name, measured_on, currency_code]}}
+    columns:
+      - name: metric_name
+        description: Which figure it is; the description of the mart defines each one.
+        data_tests:
+          - not_null
+          - accepted_values: {arguments: {values: [gross_revenue, order_count, average_order_value]}}
+      - {name: measured_on, description: Day of the latest change of the orders (UTC)., data_tests: [not_null]}
+      - {name: currency_code, description: Currency of the orders as ISO 4217., data_tests: [not_null]}
+      - {name: metric_value, description: The figure for the day and the currency., data_tests: [not_null]}
+
   - name: order_deliveries
     description: Each order that changed in the last 30 days, with how much of it was delivered.
     config:

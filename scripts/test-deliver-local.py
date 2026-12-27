@@ -491,6 +491,123 @@ with patch.dict(deployed.deliver.SERVICES, {"demo": checks}), redirect_stdout(io
         expect(deployed.stack_checks("demo", "p", {}, None, wait=lambda seconds: None, attempts=2)
                == ["the worker asked"], "a check that never holds fails")
 
+
+# PRD-026: the people of the deployment, with the directory, Keycloak and Metabase replaced by fakes.
+spec = importlib.util.spec_from_file_location("people_access", REPO / "scripts/people_access.py")
+access = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(access)
+
+
+class FakePeople:
+    """Keeps what the directory, Keycloak and Metabase were told."""
+
+    def __init__(self):
+        self.groups, self.users, self.realm, self.commands = {access.READERS: 1}, {}, {}, []
+        self.setup, self.databases, self.boards, self.cards = False, {}, {}, []
+
+    def http(self, method, url, body=None, headers=None):
+        path = url.split("28000", 1)[1]
+        if path == "/auth/simple/login":
+            return {"token": "directory-token"}
+        if path == "/api/graphql":
+            return {"data": self.directory(body["query"], body["variables"])}
+        if path == "/api/session/properties":
+            return {"has-user-setup": self.setup, "setup-token": "setup"}
+        if path == "/api/setup":
+            self.setup = True
+            return {}
+        if path == "/api/session":
+            return {"id": "session"}
+        expect(headers == {"X-Metabase-Session": "session"}, "Metabase is asked as its administrator")
+        if path == "/api/database" and method == "GET":
+            return {"data": [{"name": name, "id": 7} for name in self.databases]}
+        if path.startswith("/api/database"):
+            self.databases[body["name"]] = body
+            return {"id": 7}
+        if path == "/api/dashboard" and method == "GET":
+            return [{"id": key, "name": access.DASHBOARD} for key in self.boards]
+        if path == "/api/dashboard":
+            self.boards[3] = []
+            return {"id": 3}
+        if path == "/api/card":
+            self.cards.append(body)
+            return {"id": len(self.cards)}
+        expect(path == "/api/dashboard/3", f"unexpected request {method} {path}")
+        if method == "PUT":
+            self.boards[3] = body["dashcards"]
+        return {"dashcards": self.boards[3]}
+
+    def directory(self, query, values):
+        if query.startswith("{groups"):
+            return {"groups": [{"id": key, "displayName": name} for name, key in self.groups.items()]}
+        if query.startswith("{users"):
+            return {"users": [{"id": name, "groups": [{"displayName": group} for group in groups]}
+                              for name, groups in self.users.items()]}
+        if "createGroup" in query:
+            self.groups[values["name"]] = len(self.groups) + 1
+            return {"createGroup": {"id": self.groups[values["name"]]}}
+        if "createUser" in query:
+            self.users[values["user"]["id"]] = []
+            return {}
+        self.users[values["user"]].append(next(n for n, key in self.groups.items() if key == values["group"]))
+        return {}
+
+    def compose(self, *arguments, input=None):
+        self.commands.append((" ".join(arguments), input))
+        expect("secret-" not in " ".join(arguments), "no password is on a command line")
+        script = arguments[-1]
+        if "kcadm.sh get " in script:
+            kind, name = re.search(r"get (\w+) .*?=(\S+)", script).groups()
+            query = "name" if kind == "components" else "clientId"
+            return json.dumps([{"id": f"id-{name}", query: name}] if name in self.realm else [])
+        if "kcadm.sh create " in script or "kcadm.sh update " in script:
+            wanted = json.loads(input)
+            self.realm[wanted.get("clientId") or wanted["name"]] = wanted
+        return ""
+
+
+fake = FakePeople()
+env = {name: f"secret-{name}" for name in (
+    "DIRECTORY_ADMIN_PASSWORD", "DIRECTORY_READER_PASSWORD", "ETL_KEYCLOAK_CLIENT_SECRET",
+    "METABASE_ADMIN_PASSWORD", "ETL_WAREHOUSE_DASHBOARDS_PASSWORD")}
+ports = {name: "28000" for name in ("DIRECTORY_PORT", "ETL_TRANSFORM_PORT", "METABASE_PORT")}
+config = {"realm": "factory", "recipients": ["pretend-partner"]}
+defaults = (access.Directory.__init__.__defaults__, access.provision_dashboards.__defaults__)
+access.Directory.__init__.__defaults__ = access.provision_dashboards.__defaults__ = (fake.http,)
+access.provision(env, fake.compose, ports, config, people={"a-person": "secret-person"})
+expect(fake.users == {access.READER: [access.READERS], "a-person": [access.GROUP]},
+       "only people are in the group that can sign in")
+expect(any("lldap_set_password" in command and text.endswith("secret-person\n") for command, text in fake.commands),
+       "passwords of people reach the directory on stdin")
+source = fake.realm["directory"]["config"]
+expect(source["editMode"] == ["READ_ONLY"] and f"cn={access.GROUP}," in source["customUserSearchFilter"][0]
+       and source["cachePolicy"] == ["NO_CACHE"], "Keycloak asks the directory each time, for its members only")
+expect(fake.realm["etl-boards"]["publicClient"] and not fake.realm["etl-boards"]["directAccessGrantsEnabled"]
+       and fake.realm["etl-boards"]["redirectUris"] == ["http://127.0.0.1:28000/boards/"],
+       "the live boards never see a password")
+expect("secret" not in fake.realm["pretend-partner"] and not fake.realm["pretend-partner"]["fullScopeAllowed"],
+       "a recipient starts without rights")
+expect(fake.databases[access.DATABASE]["details"]["user"] == "etl_dashboards", "dashboards have a role of their own")
+expect([card["name"] for card in fake.cards] == [title for title, _ in access.CHARTS.values()], "one chart a metric")
+
+fake.realm["pretend-partner"]["secret"] = "made-by-keycloak"
+fake.commands.clear()
+access.provision(env, fake.compose, ports, config)
+expect(fake.realm["pretend-partner"].get("secret") == "made-by-keycloak", "a recipient keeps its secret")
+expect(any("kcadm.sh update clients/id-etl-provisioner" in command for command, _ in fake.commands),
+       "the secret of the service is renewed")
+expect(len(fake.cards) == len(access.CHARTS) and len(fake.users) == 2, "a second run adds nothing")
+fake.boards[3] = []
+access.provision(env, fake.compose, ports, config)
+expect(len(fake.boards) == 1 and fake.boards[3], "a dashboard without charts is completed")
+access.Directory.__init__.__defaults__, access.provision_dashboards.__defaults__ = defaults
+with patch.object(access.urllib.request, "urlopen", side_effect=OSError("refused")):
+    try:
+        access.call("POST", "http://127.0.0.1:1/x", {"password": "secret-x"})
+        raise AssertionError("an unreachable service is an error")
+    except access.AccessError as error:
+        expect("secret-x" not in str(error), "an error names no password")
+
 print("Delivery checks passed: release versions from commit types and per-service tags; build once, check, "
       "sign and attest before deploying by digest; secrets only in the Keychain and never on a command line; "
       "the runtime role, a backup and its restore drill before deploying; rollback to the previous digest keeping "

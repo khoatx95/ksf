@@ -21,6 +21,8 @@ class DataApiE2E {
 
   @BeforeAll
   static void publish() {
+    // Neither the lake nor the warehouse has a table before.
+    LakehouseE2E.make("orders", "order-totals");
     WarehouseE2E.build();
   }
 

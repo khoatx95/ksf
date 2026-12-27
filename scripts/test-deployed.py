@@ -19,7 +19,9 @@ Usage: test-deployed.py [service] [--image REF] [--companion NAME=REF ...] [--al
    keeps the mails the services send): any failure fails. A service with "identity" settings also
    gets <NAME>_E2E_TOKEN_URL and, for each test caller, <NAME>_E2E_<CALLER>_CLIENT_ID and
    _CLIENT_SECRET: confidential clients with service accounts, created in the stack's Keycloak
-   with secrets generated in memory (DEC-016). Tokens come from the client credentials grant.
+   with secrets generated in memory (DEC-016). Tokens come from the client credentials grant. A
+   service with "access" (scripts/people_access.py) also gets the "people" of its test settings, the
+   first with the "personRoles", and <NAME>_E2E_<PERSON>_PASSWORD.
 5. With --all, then (they send arbitrary requests):
    - contract fuzzing with Schemathesis from the OpenAPI contract: a 5xx response or a response
      that breaks the contract fails;
@@ -38,7 +40,8 @@ fuzzer must not call), "identity" (the Keycloak container, realm, audience and t
 their roles, of the realm or as "<client>:<role>"; fuzzing and the scan sign in as the first
 caller), "modules" (containers that answer some paths of the API on a port of their own, given to
 the tests as <NAME>_E2E_<MODULE>_URL and fuzzed there), "vault" (random credentials written to the
-stack's Vault, given to the tests as <NAME>_E2E_SENDER_<FIELD>) and "previousRelease" (a path the
+stack's Vault, given to the tests as <NAME>_E2E_SENDER_<FIELD>), "settings" (instead of those of the
+deployment), "people" and "personRoles" (see step 4) and "previousRelease" (a path the
 previous release must answer with 200 on the new schema; the readiness probe by default).
 
 Reports go to build/reports/deployed/. Exit codes: 0 every suite passed, 1 a suite failed,
@@ -70,7 +73,8 @@ spec.loader.exec_module(deliver)
 
 # Ports of the shared infrastructure in a throwaway stack, beside the persistent deployment.
 PORTS = {"JAEGER_PORT": "26686", "PROMETHEUS_PORT": "29090", "KAFKA_PORT": "29094", "MAILPIT_PORT": "28025",
-         "KEYCLOAK_PORT": "28180", "ALERTMANAGER_PORT": "29093"}
+         "KEYCLOAK_PORT": "28180", "ALERTMANAGER_PORT": "29093", "DIRECTORY_PORT": "28170",
+         "METABASE_PORT": "28130", "ETL_WAREHOUSE_PORT": "25433"}
 
 
 def settings(service):
@@ -203,6 +207,30 @@ def identity_users(sh, env, project, identity):
         deliver.compose(sh, env, "exec", "-T", identity["container"], "bash", "-c", script,
                         input=json.dumps(user), project=project)
     return created
+
+
+def access_people(service, sh, env, project, access):
+    """Prepares the directory, the sign-on and the dashboards with the people of the tests, and returns
+    how the tests reach them. The administrator's password lets a test lock a person out."""
+    prefix, test = f"{service.upper()}_E2E", settings(service)
+    people = {name: secrets.token_urlsafe(32) for name in test.get("people", [])}
+    ports = {**PORTS, **{port_variable(module["container"]): module["port"] for module in modules(service)}}
+    sh.provision_access(env, access, ports=ports, project=project, people=people)
+    # A person exists in Keycloak once it looked them up in the directory; then they can have a role.
+    for name in list(people)[:1]:
+        for role in test.get("personRoles", []):
+            client, _, role_name = role.rpartition(":")
+            script = (f"/opt/keycloak/bin/kcadm.sh get users -r {access['realm']} -q username={name} "
+                      f"--config /tmp/kcadm.config > /dev/null && /opt/keycloak/bin/kcadm.sh add-roles -r "
+                      f"{access['realm']} --uusername {name} --cclientid {client} --rolename {role_name} "
+                      "--config /tmp/kcadm.config")
+            deliver.compose(sh, env, "exec", "-T", "keycloak", "bash", "-c", script, project=project)
+    e2e = {f"{prefix}_{name.removeprefix('e2e-').upper()}_PASSWORD": password for name, password in people.items()}
+    return {**e2e, f"{prefix}_KEYCLOAK_URL": f"http://127.0.0.1:{PORTS['KEYCLOAK_PORT']}/realms/{access['realm']}",
+            f"{prefix}_DIRECTORY_URL": f"http://127.0.0.1:{PORTS['DIRECTORY_PORT']}",
+            f"{prefix}_DIRECTORY_PASSWORD": env["DIRECTORY_ADMIN_PASSWORD"],
+            f"{prefix}_METABASE_URL": f"http://127.0.0.1:{PORTS['METABASE_PORT']}",
+            f"{prefix}_WAREHOUSE_PORT": PORTS["ETL_WAREHOUSE_PORT"]}
 
 
 def console_tests(service, users, env):
@@ -386,7 +414,8 @@ def test_service(service, image, everything, keep, previous=None, given=None, be
     env = {**PORTS, **{port_variable(name): settings(name)["port"] for name in deliver.SERVICES},
            **{port_variable(module["container"]): module["port"]
               for name in deliver.SERVICES for module in modules(name)},
-           **{k: v for s in deliver.SERVICES.values() for k, v in s["settings"].items()}}
+           **{k: v for s in deliver.SERVICES.values() for k, v in s["settings"].items()},
+           **settings(service).get("settings", {})}
     for other in deliver.SERVICES.values():
         for name, kind in other["secrets"].items():
             env[name] = deliver.generate(kind, sh)
@@ -430,6 +459,8 @@ def test_service(service, image, everything, keep, previous=None, given=None, be
                 caller = name.removeprefix("e2e-").upper().replace("-", "_")
                 e2e[f"{prefix}_{caller}_CLIENT_ID"] = name
                 e2e[f"{prefix}_{caller}_CLIENT_SECRET"] = secret
+        if access := config.get("access"):
+            e2e.update(access_people(service, sh, env, project, access))
         for module in modules(service):
             name = module["container"].removeprefix(f"{service}-").upper().replace("-", "_")
             e2e[f"{service.upper()}_E2E_{name}_URL"] = f"http://127.0.0.1:{module['port']}"

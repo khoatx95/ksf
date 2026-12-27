@@ -65,14 +65,14 @@ class DeletionConfig {
   }
 
   @Bean
-  @Order(4)
+  @Order(5)
   TopicKeeper topicKeeper(
       AdminClientAccess kafka, TopicContract contract, LakehousePorts lakehouse) {
     return new TopicKeeper(new KafkaTopicCleaner(kafka), contract, lakehouse.design());
   }
 
   @Bean
-  @Order(5)
+  @Order(6)
   DatabaseKeeper databaseKeeper(ErasureStore requests) {
     return new DatabaseKeeper(requests);
   }

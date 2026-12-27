@@ -1,0 +1,9 @@
+# A share gives the client of a recipient the scopes of published datasets, from starts-on up to the day
+# before ends-on (PRD-026 FR-005). The service does not start, and its tests fail, when a share is longer
+# than 365 days or has a dataset with a restricted column. Deleting the file ends the share.
+recipient: pretend-partner
+datasets: [orders-by-day]
+purpose: Shows how data is shared, until there is a real partner (DEC-030).
+owner: "@khoatx95"
+starts-on: 2026-12-26
+ends-on: 2027-06-30

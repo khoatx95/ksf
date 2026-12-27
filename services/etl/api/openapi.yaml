@@ -34,6 +34,10 @@ tags:
     description: Requests to erase a person.
   - name: datasets
     description: Published data for other applications.
+  - name: shares
+    description: Who else may read published data, and what they read.
+  - name: live-boards
+    description: Clean events as they arrive.
   - name: audit
     description: The audit trail.
 paths:
@@ -1829,6 +1833,169 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /v1/shares:
+    get:
+      tags:
+        - shares
+      operationId: listShares
+      summary: List the shares of published data
+      description: Operators only; by name, with those that have ended.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Page size.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 600
+            pattern: '^[A-Za-z0-9_-]+$'
+          description: The nextCursor of the previous page.
+      responses:
+        '200':
+          description: One page of shares.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SharePage'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/shares/{name}/accesses:
+    get:
+      tags:
+        - shares
+      operationId: listShareAccesses
+      summary: List what the recipient of a share read
+      description: Operators only; the latest minute first, for 400 days.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Name of the share.
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Page size.
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 600
+            pattern: '^[A-Za-z0-9_-]+$'
+          description: The nextCursor of the previous page.
+      responses:
+        '200':
+          description: One page of accesses.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataAccessPage'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/shares/{name}/revocations:
+    post:
+      tags:
+        - shares
+      operationId: revokeShare
+      summary: End a share before its day
+      description: >-
+        Administrators only. The recipient loses its access within an hour, and the share never comes back.
+      x-idempotency: repeatable
+      x-idempotency-reason: A share that has been revoked stays as it is.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Name of the share.
+      responses:
+        '200':
+          description: The share as it is now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Share'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /v1/live-boards/{dataset}:
+    get:
+      tags:
+        - live-boards
+      operationId: getLiveBoard
+      summary: Show how many clean events of a dataset arrive
+      description: Readers and above; the last 60 minutes as they are now.
+      parameters:
+        - name: dataset
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Name of the dataset.
+      responses:
+        '200':
+          description: The board.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LiveBoard'
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/Unavailable'
 components:
   securitySchemes:
     singleSignOn:
@@ -3227,3 +3394,132 @@ components:
         traceId:
           type: string
           description: Correlation ID of the request.
+    Share:
+      type: object
+      description: Published data that a recipient may read for a time.
+      required:
+        - name
+        - recipient
+        - datasets
+        - purpose
+        - owner
+        - startsOn
+        - endsOn
+        - isActive
+      properties:
+        name:
+          type: string
+        recipient:
+          type: string
+          description: The client of the recipient in Keycloak.
+        datasets:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+        purpose:
+          type: string
+        owner:
+          type: string
+          description: Who answers for the share.
+        startsOn:
+          type: string
+          format: date
+          description: The first day of access (UTC).
+        endsOn:
+          type: string
+          format: date
+          description: The first day without access (UTC).
+        isActive:
+          type: boolean
+          description: Whether the days of the share include today and nobody revoked it.
+        revokedAt:
+          type: string
+          format: date-time
+          description: When it was ended before its day; absent when it was not.
+    DataAccess:
+      type: object
+      description: What the recipient read of a dataset in one minute.
+      required:
+        - dataset
+        - accessedAt
+        - requestCount
+        - recordCount
+      properties:
+        dataset:
+          type: string
+        accessedAt:
+          type: string
+          format: date-time
+          description: The minute.
+        requestCount:
+          type: integer
+          format: int64
+        recordCount:
+          type: integer
+          format: int64
+    LiveBoard:
+      type: object
+      description: The clean events of a dataset in the last 60 minutes.
+      required:
+        - dataset
+        - measuredAt
+        - minutes
+      properties:
+        dataset:
+          type: string
+        measuredAt:
+          type: string
+          format: date-time
+        latestEventAt:
+          type: string
+          format: date-time
+          description: When the newest event was received; absent when none came.
+        ageSeconds:
+          type: integer
+          format: int64
+          description: How old the newest event is; absent when none came.
+        minutes:
+          type: array
+          description: The oldest first, up to the minute that is not over yet.
+          maxItems: 60
+          items:
+            type: object
+            required:
+              - startedAt
+              - events
+            properties:
+              startedAt:
+                type: string
+                format: date-time
+              events:
+                type: integer
+                format: int64
+    SharePage:
+      type: object
+      description: One page.
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Share'
+        nextCursor:
+          type: string
+          description: Cursor of the next page; absent on the last.
+    DataAccessPage:
+      type: object
+      description: One page.
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/DataAccess'
+        nextCursor:
+          type: string
+          description: Cursor of the next page; absent on the last.

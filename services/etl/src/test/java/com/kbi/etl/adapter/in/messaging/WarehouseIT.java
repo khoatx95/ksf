@@ -196,6 +196,7 @@ class WarehouseIT extends StreamTest {
                     + " order by 1"))
         .isEqualTo(
             List.of(
+                List.of("business_metrics"),
                 List.of("customer_changes"),
                 List.of("order_deliveries"),
                 List.of("orders_by_day")));
@@ -203,7 +204,7 @@ class WarehouseIT extends StreamTest {
             database.count(
                 "select count(*) from mart where failed_tests = '' and refreshed_at is not null"
                     + " and owner_name = '@khoatx95'"))
-        .isEqualTo(3);
+        .isEqualTo(4);
   }
 
   @Test

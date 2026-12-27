@@ -7,17 +7,20 @@ import com.kbi.etl.adapter.in.web.security.RequestRateInterceptor;
 import com.kbi.etl.adapter.out.contract.YamlPublishedCatalog;
 import com.kbi.etl.adapter.out.limit.BucketRequestRates;
 import com.kbi.etl.adapter.out.metrics.MicrometerServingMetrics;
+import com.kbi.etl.adapter.out.persistence.AccessLogAdapter;
 import com.kbi.etl.adapter.out.persistence.MartStoreAdapter;
 import com.kbi.etl.adapter.out.persistence.PostgresPublishedRows;
 import com.kbi.etl.application.port.in.AdmitQueryUseCase;
 import com.kbi.etl.application.port.in.ReadDatasetsUseCase;
 import com.kbi.etl.application.port.out.ServingMetrics;
+import com.kbi.etl.application.service.ports.ServingPorts;
 import com.kbi.etl.application.service.serving.DatasetService;
 import com.kbi.etl.application.service.serving.QueryGate;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import io.github.bucket4j.TimeMeter;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.time.Clock;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -98,12 +101,16 @@ class ServingConfig implements WebMvcConfigurer {
       JdbcClient jdbc,
       TransactionOperations transactions,
       ServingMetrics metrics,
-      JsonMapper json) {
+      JsonMapper json,
+      Clock clock) {
     return new DatasetService(
-        new YamlPublishedCatalog(new ClassPathResource("datasets.yaml"), json),
-        new PostgresPublishedRows(database.pool()),
-        new MartStoreAdapter(jdbc, transactions),
-        metrics);
+        new ServingPorts(
+            new YamlPublishedCatalog(new ClassPathResource("datasets.yaml"), json),
+            new PostgresPublishedRows(database.pool()),
+            new MartStoreAdapter(jdbc, transactions),
+            new AccessLogAdapter(jdbc),
+            metrics),
+        clock);
   }
 
   @Bean

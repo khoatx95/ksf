@@ -161,7 +161,7 @@ class DataCareIT extends StreamTest {
         .atMost(Duration.ofSeconds(60))
         .untilAsserted(() -> {
           JsonNode found = body(getPath(operator(), path).andReturn());
-          assertThat(found.at("/stores")).hasSize(5);
+          assertThat(found.at("/stores")).hasSize(6);
           assertThat(found.toString())
               .contains("{\"name\":\"lake-tables\",\"erasedRecords\":2,\"isClean\":true");
         });

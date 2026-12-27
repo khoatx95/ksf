@@ -136,3 +136,25 @@ groups:
         annotations:
           summary: The warehouse takes {{ $value | humanizePercentage }} of its disk limit.
           runbook: services/etl/RUNBOOK.md#the-warehouse-is-almost-full
+  # PRD-026.
+  - name: etl-sharing
+    rules:
+      # A share that has ended may still give access. A round is a minute.
+      - alert: EtlSharesNotApplied
+        expr: max(kbi_etl_shares_failed{job="kbi/etl"}) > 0
+        for: 5m
+        labels:
+          severity: page
+          owner: etl
+        annotations:
+          summary: The rights of {{ $value }} recipients of shares could not be changed.
+          runbook: services/etl/RUNBOOK.md#a-share-cannot-be-applied
+      - alert: EtlWorkspaceFull
+        expr: max by (workspace_name) (kbi_etl_workspaces_used_ratio{job="kbi/etl"}) >= 1
+        for: 5m
+        labels:
+          severity: ticket
+          owner: etl
+        annotations:
+          summary: The workspace {{ $labels.workspace_name }} is full, so its analyst cannot write.
+          runbook: services/etl/RUNBOOK.md#a-workspace-is-full

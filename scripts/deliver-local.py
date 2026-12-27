@@ -53,6 +53,7 @@ import uuid
 
 import changelog
 import object_storage
+import people_access
 import release_version
 import verification_mode as verification
 
@@ -86,6 +87,8 @@ SAFE = re.compile(r"^[A-Za-z0-9+/=_.-]+$")
 #               "image" (the one Compose runs), "network" (only the service and its store join),
 #               "backups" (the volume), "accessKey" and "secretKey" (names of secrets), "table" and
 #               "listing" (SQL giving "<key> <SHA-256>" of every object that must be restorable);
+#   "access":   optional: the deployment has people (scripts/people_access.py): the "realm" they sign in
+#               to and the clients of the "recipients" of shares;
 #   "test":     settings of its throwaway test stack (scripts/test-deployed.py).
 # A service without a database has no "database" entry: nothing is backed up or drilled for it.
 DATASETS = ["dataset:orders-by-day", "dataset:order-deliveries", "dataset:customer-changes", "dataset:order-totals"]
@@ -160,16 +163,28 @@ SERVICES = {
                     # The roles of the warehouse, and what the service shows to dbt (PRD-022).
                     "ETL_WAREHOUSE_PASSWORD": "password", "ETL_WAREHOUSE_SINK_PASSWORD": "password",
                     "ETL_WAREHOUSE_DBT_PASSWORD": "password", "ETL_WAREHOUSE_READER_PASSWORD": "password",
-                    "ETL_WAREHOUSE_API_PASSWORD": "password",
+                    "ETL_WAREHOUSE_API_PASSWORD": "password", "ETL_WAREHOUSE_DASHBOARDS_PASSWORD": "password",
+                    # How the service changes the scopes of recipients in Keycloak (PRD-026).
+                    "ETL_KEYCLOAK_CLIENT_SECRET": "password",
+                    # The directory of people and the dashboards that they sign in to (PRD-026).
+                    "DIRECTORY_ADMIN_PASSWORD": "password", "DIRECTORY_READER_PASSWORD": "password",
+                    "DIRECTORY_JWT_SECRET": "password", "DIRECTORY_KEY_SEED": "password",
+                    "METABASE_DB_PASSWORD": "password", "METABASE_ADMIN_PASSWORD": "password",
+                    "METABASE_SESSION_KEY": "password",
                     "ETL_DBT_PASSWORD": "password"},
         "settings": {"ETL_FEATURES_SOURCE_REGISTRY": "true", "ETL_FEATURES_ORCHESTRATOR": "true",
                      "ETL_FEATURES_BATCH_EXTRACTION": "true", "ETL_FEATURES_EVENT_INGESTION": "true",
                      "ETL_FEATURES_STREAM_PROCESSING": "true", "ETL_FEATURES_CHANGE_CAPTURE": "true",
                      "ETL_FEATURES_LAKEHOUSE": "true", "ETL_FEATURES_WAREHOUSE": "true",
-                     "ETL_FEATURES_DATA_QUALITY": "true", "ETL_FEATURES_DATA_API": "true"},
+                     "ETL_FEATURES_DATA_QUALITY": "true", "ETL_FEATURES_DATA_API": "true",
+                     "ETL_FEATURES_DASHBOARDS_AND_SHARING": "true",
+                     # Who gets a workspace in the warehouse, by name in the directory, separated by commas.
+                     "ETL_SHARING_ANALYSTS": ""},
         # More containers of the same image, each with its own modules on (DEC-032 Q1).
         "containers": ["etl-extractor", "etl-ingest", "etl-stream", "etl-connect", "etl-transform",
-                       "etl-spark", "etl-warehouse", "etl-dbt", "etl-data-api"],
+                       "etl-spark", "etl-warehouse", "etl-dbt", "etl-data-api", "directory", "metabase", "metabase-db"],
+        # People, their sign-on and the dashboards (scripts/people_access.py), with the clients of recipients.
+        "access": {"realm": "factory", "recipients": ["pretend-partner"]},
         # Images of its own beside the service's, released with it: Kafka Connect with the reviewed
         # connectors (PRD-020), Spark (PRD-021) and dbt (PRD-022).
         "companions": {"etl-connect": {"image": "ETL_CONNECT_IMAGE",
@@ -196,7 +211,9 @@ SERVICES = {
                          # "<client>:<role>" is a role of a client, here of the service itself.
                          "clients": {"e2e-admin": ["etl-api:administrator"],
                                      "e2e-operator": ["etl-api:operator"], "e2e-user": ["etl-api:reader"],
-                                     "e2e-application": [], "e2e-partner": []},
+                                     "e2e-application": [], "e2e-partner": [],
+                                     # Its rights come from a share (PRD-026).
+                                     "pretend-partner": []},
                          # What each may read through the data API (PRD-024); the first caller, whom the
                          # fuzzer uses, everything.
                          "scopes": {"e2e-admin": DATASETS + ["dataset:customer-changes:restricted"],
@@ -204,10 +221,14 @@ SERVICES = {
             # Containers that answer some paths of the API, on ports of their own.
             "modules": [{"container": "etl-ingest", "port": "28121", "paths": "^/v1/events/"},
                         {"container": "etl-stream", "port": "28122", "paths": "^/v1/dead-letters/"},
-                        {"container": "etl-transform", "port": "28123", "paths": "^/v1/(tables/|quality-results|erasures)"},
+                        {"container": "etl-transform", "port": "28123", "paths": "^/v1/(tables/|quality-results|erasures|shares|live-boards/)"},
                         {"container": "etl-data-api", "port": "28124", "paths": "^/v1/(datasets|graphql)"}],
             # Credentials that the end-to-end tests need in the throwaway stack's Vault.
             "vault": {"container": "vault", "path": "etl/e2e/sender", "fields": ["signing_key", "key"]},
+            # People in the stack's directory; the first one is an analyst and may see the live boards.
+            "people": ["e2e-analyst", "e2e-leaver"],
+            "personRoles": ["etl-api:reader"],
+            "settings": {"ETL_SHARING_ANALYSTS": "e2e-analyst"},
         },
     },
 }
@@ -218,6 +239,8 @@ PROMETHEUS_IMAGE = "prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba
 ALERTMANAGER_IMAGE = "prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36"
 DATABASE_IMAGE = "postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73"
 BACKUPS_KEPT = 5
+# Where people_access.py reaches the containers of the local deployment.
+ACCESS_PORTS = {"DIRECTORY_PORT": "18170", "METABASE_PORT": "18130", "ETL_TRANSFORM_PORT": "18123"}
 COMMAND_TIMEOUT = 1800  # seconds; a Docker that stopped answering must not hang a run for hours
 
 
@@ -248,6 +271,16 @@ class Shell:
             return error.code, ""
         except OSError as error:
             return 0, str(error)
+
+    def provision_access(self, env, config, ports=ACCESS_PORTS, project=None, people=None):
+        """Prepares the directory, the sign-on and the dashboards (scripts/people_access.py)."""
+        def execute(*args, input=None):
+            return compose(self, env, *args, input=input, project=project).stdout
+
+        try:
+            people_access.provision(env, execute, ports, config, people)
+        except people_access.AccessError as error:
+            raise DeliveryError(str(error)) from None
 
     def tool(self, name):
         return self.run([sys.executable, str(REPO / "scripts/tools.py"), "path", name]).stdout.strip()
@@ -673,6 +706,9 @@ def deliver(service, sh=None, say=print):
     problem = None
     try:
         compose(sh, env, "up", "-d", "--wait", "--wait-timeout", "300", *containers(service, config))
+        if config.get("access"):
+            say("- people: directory, sign-on and dashboards")
+            sh.provision_access(env, config["access"])
     except DeliveryError as error:
         problem = f"not healthy: {error}"
     problem = problem or healthy(sh, config)

@@ -11,10 +11,12 @@ For the local deployment on Docker Compose ([deploy/local](../../deploy/local/RE
 | `etl-ingest` | `http://127.0.0.1:18121`, only `/v1/events/…` | none of its own; the same image as `etl` |
 | `etl-stream` | `http://127.0.0.1:18122`, only `/v1/dead-letters/…` | volume `kbi-local_etl-stream-data`: the IDs of 24 hours, with a copy in Kafka |
 | `etl-connect` (Kafka Connect) | only `etl-ingest` reaches its API | none of its own: settings and positions are in Kafka, topics `etl-connect-…` |
-| `etl-transform` | `http://127.0.0.1:18123`, only `/v1/tables/…`, `/v1/quality-results` and `/v1/erasures` | volume `kbi-local_etl-transform-data`: files during a run; the same image as `etl` |
+| `etl-transform` | `http://127.0.0.1:18123`, `/v1/tables/…`, `/v1/quality-results`, `/v1/erasures`, `/v1/shares/…`, `/v1/live-boards/…` and the page `/boards/` | volume `kbi-local_etl-transform-data`: files during a run; the same image as `etl` |
 | `etl-data-api` | `http://127.0.0.1:18124`, only `/v1/datasets/…` and `/v1/graphql` | none of its own; the same image as `etl` |
 | `etl-spark` | only `etl-transform` reaches it, with a password | volume `kbi-local_etl-spark-data`: files during a job |
-| `etl-warehouse` (PostgreSQL) | only `etl-transform`, `etl-dbt` and `etl-data-api` reach it | volume `kbi-local_etl-warehouse-data`: the marts and what they are made of |
+| `directory` (LLDAP) | `http://127.0.0.1:18170` | volume `kbi-local_directory-data`: the people with their passwords, hashed |
+| `metabase`, `metabase-db` | `http://127.0.0.1:18130` | volume `kbi-local_metabase-db-data`: dashboards, and no data of the marts |
+| `etl-warehouse` (PostgreSQL) | `127.0.0.1:15433`, for analysts | volume `kbi-local_etl-warehouse-data`: the marts and what they are made of |
 | `etl-dbt` | only `etl-transform` reaches it, with a password | none |
 | `kafka` | `127.0.0.1:19094` | volume `kbi-local_kafka-data`: the events of the last 3 days, and dead letters of 7 |
 | `apicurio` (Apicurio Registry) | only containers on the network `events` reach it | in Kafka, topic `kafkasql-journal` |
@@ -49,6 +51,57 @@ variables that begin with `ETL_`.
 2. Under **Role mapping**, assign the role `administrator`, `operator` or `reader` of the client
    `etl-api`.
 3. The person signs in with the client `etl-cli` (device authorization grant) and uses the access token.
+
+People of the directory can sign in as well; Keycloak shows one after searching for the name.
+
+### Add or remove a person
+
+1. Open `http://127.0.0.1:18170` and sign in as `admin`. The password is in the Keychain:
+   `security find-generic-password -s kbi-local/DIRECTORY_ADMIN_PASSWORD -w`.
+2. Create the user with an email address, a first and a last name (Keycloak needs all three) and a password.
+3. Add the user to the group `people`. From now on the person can sign in to Metabase and Keycloak.
+4. For the live boards, [give the person a role](#first-use-give-people-access).
+
+To lock a person out, take them out of the group `people`. New sign-ins fail at once everywhere, and Keycloak renews no
+session. **A session at Metabase goes on for up to 8 hours**: to end it now, sign in to Metabase as
+`admin@kbi.example` (`kbi-local/METABASE_ADMIN_PASSWORD`) and deactivate the person under **Admin settings**, **People**.
+
+### Give an analyst a workspace
+
+1. Add the person to the directory, with a name of lowercase letters, digits, `.` and `-`.
+2. Add the name to `ETL_SHARING_ANALYSTS` in `scripts/deliver-local.py`, separated by commas, and deliver.
+3. The analyst signs in to the database `warehouse` at `127.0.0.1:15433` with the password of the directory. Tables
+   without a schema in their name go to the workspace.
+
+Take the name out and deliver to end it. The tables are deleted when they are 30 days old.
+
+### A workspace is full
+
+The workspace takes more than 1 GB (`kbi_etl_workspaces_used_ratio` is above 1). Its running query was stopped, and
+the analyst can read, empty and delete rows, but not write. Within 10 seconds after `truncate` or after the service's
+owner dropped a table, writing works again. Deleted rows free their space only after a vacuum, so prefer `truncate`.
+
+### Add a share
+
+1. In the Keycloak console, realm `factory`, create the client of the recipient as for
+   [a client of the data API](#add-a-client-of-the-data-api), without step 4. `pretend-partner` is there already.
+2. Add a file to `src/main/resources/shares`, have it reviewed and deliver. `ReviewedSharesTest` refuses one that is
+   too long or has a restricted column.
+3. `GET /v1/shares` shows it as active; the recipient has its rights within a minute. Give it the client's secret, from
+   the tab **Credentials**.
+
+### End a share
+
+`POST /v1/shares/{name}/revocations` as an administrator. The scopes are gone at once, and tokens that the recipient has
+work for 5 minutes at most. A revoked share never comes back; for a new one, use another name. Then remove its file.
+
+### A share cannot be applied
+
+The alert `EtlSharesNotApplied`: the rights of a recipient could not be changed, so **an ended share may still work**.
+
+- The log of `etl-transform` says `The rights of a recipient cannot be changed`: Keycloak is away or refuses the client
+  `etl-provisioner`. Deliver again to renew its secret and its role. Until then, disable the recipient's client by hand.
+- Nothing in the log: the client that a share names does not exist. Create it.
 
 ### Upgrade a realm created before etl
 
@@ -548,7 +601,10 @@ The readiness of `etl-stream` is `UP` only while events are processed.
 | `kbi_etl_quality_erasures_completed_total`, `kbi_etl_quality_erasure_age_seconds` | requests that are complete, and how long the oldest open one waits |
 | `kbi_etl_warehouse_mart_refused`, `kbi_etl_warehouse_mart_overdue` | 1 while the last build did not replace a mart, or while it is older than its limit, per `mart_name` |
 | `kbi_etl_warehouse_disk_used_ratio` | the share of its disk limit that the warehouse takes |
-| `kbi_etl_warehouse_queries_stopped_total` | queries of readers that took more than 60 seconds |
+| `kbi_etl_warehouse_queries_stopped_total` | queries and transactions of readers that took more than 60 seconds |
+| `kbi_etl_workspaces_used_ratio` | the share of its limit that a workspace takes, per `workspace_name` |
+| `kbi_etl_shares_active`, `kbi_etl_shares_revoked` | shares that give rights today, and those that were revoked |
+| `kbi_etl_shares_failed` | recipients whose rights could not be changed |
 
 After a crash the counters of the stream can hold events of a transaction that was not kept.
 
@@ -581,6 +637,10 @@ Alertmanager mails an alert to the label `owner` and mails again when it is over
 | `The topics cannot be prepared` | The schema registry or Kafka is away. It is tried again every 30 seconds; existing topics keep working. |
 | `a broker cannot be reached` or `a source cannot be subscribed to` | The MQTT broker refuses the credential, its certificate is not trusted, or its host is not allowed. It is tried again every 5 seconds; the broker keeps up to 3 days of messages if it is set up to. |
 | A client of the data API gets 404 | Its token lacks the scope of the dataset, or the mart was never built. The answer does not tell which. |
+| Metabase or Keycloak refuses a person | They are not in the group `people` of the directory, or the directory is away: `docker logs kbi-local-directory-1`. |
+| The live board says that a role is needed | Give the person the role `reader` of `etl-api`, and load the page again. |
+| `A workspace holds tables only` | An analyst tried to create a view, a function or a type. `create table … as select …` works. |
+| `permission denied for table customer_changes` | The table has a restricted column: name the others instead of `*`. |
 | A GraphQL tool cannot load the schema | Its query has more than 8 levels: give it [api/schema.graphqls](api/schema.graphqls). |
 | Many dead letters `SCHEMA_VIOLATED` | A sender changed its events. The message names the rule and the place. |
 | Dead letters `PROCESSING_FAILED` | An error of the service: the log has the stack trace. Replay them after the fix. |
@@ -617,6 +677,9 @@ Start `etl-transform` and the job `build-marts`. Marts from gold tables are comp
 **Kafka is not backed up.** If its volume is lost, the events of the last 3 days that nobody has read yet are
 lost. The service creates the topics and registers the schemas again by itself.
 
+**The directory and Metabase are not backed up.** If a volume is lost, the next delivery creates the group, the
+connections and the dashboard `Business metrics` again; the people and all other dashboards have to be made again.
+
 ## Rollback
 
 Delivery rolls back by itself when the new version is unhealthy. To turn a module off without a
@@ -629,7 +692,8 @@ the connectors stop, but **the replication slots stay and make the databases kee
 [remove them](#stop-a-capture) unless the capture goes on soon. With `ETL_FEATURES_WAREHOUSE=false` the marts keep
 their last version, and clean events wait up to 3 days. With `ETL_FEATURES_DATA_QUALITY=false` the rules only report,
 nothing is deleted, and requests to erase a person stay open. With `ETL_FEATURES_DATA_API=false` applications get 401 or
-404 from the data API; dashboards and jobs go on.
+404 from the data API; dashboards and jobs go on. With `ETL_FEATURES_DASHBOARDS_AND_SHARING=false` **every share ends**
+within a minute, analysts cannot sign in to the warehouse, and the live boards are gone; dashboards in Metabase go on.
 
 ## Secrets and keys
 
@@ -642,5 +706,13 @@ nothing is deleted, and requests to erase a person stay open. With `ETL_FEATURES
 | `ETL_WAREHOUSE_PASSWORD` | `etl-transform`, as the owner `etl_warehouse` | change the role's password in `etl-warehouse`, update the item, deliver again |
 | `ETL_WAREHOUSE_SINK_PASSWORD`, `ETL_WAREHOUSE_DBT_PASSWORD`, `ETL_WAREHOUSE_READER_PASSWORD` | the roles `etl_sink`, `etl_dbt` and `etl_reader` | update the item and deliver: `etl-transform` sets the passwords when it starts |
 | `ETL_WAREHOUSE_API_PASSWORD` | `etl-data-api`, as `etl_api` | as above |
+| `ETL_WAREHOUSE_DASHBOARDS_PASSWORD` | `metabase`, as `etl_dashboards` | as above |
+| `ETL_KEYCLOAK_CLIENT_SECRET` | `etl-transform`, to change the scopes of recipients as `etl-provisioner`, which may change every client of the realm | update the item and deliver |
+| `DIRECTORY_READER_PASSWORD` | `keycloak`, `metabase` and `etl-warehouse`, to look people up | update the item and deliver |
+| `DIRECTORY_ADMIN_PASSWORD` | the administrator of the directory | change it on its page, then update the item |
+| `DIRECTORY_KEY_SEED` | the key that protects the passwords in the directory | not possible: every person would need a new password |
+| `DIRECTORY_JWT_SECRET`, `METABASE_SESSION_KEY` | sessions of the directory and of Metabase | update the item and deliver: everybody signs in again |
+| `METABASE_ADMIN_PASSWORD` | the administrator of Metabase | change it in Metabase, then update the item |
+| `METABASE_DB_PASSWORD` | `metabase` and `metabase-db` | change the role's password in `metabase-db`, update the item, deliver again |
 | `ETL_DBT_PASSWORD` | `etl-transform`, to ask `etl-dbt` for a build | update the item and deliver |
 | `ETL_LAKE_ACCESS_KEY`, `ETL_LAKE_SECRET_KEY` | `etl-extractor` and `etl-lake` | update the items and deliver: both containers get them |
